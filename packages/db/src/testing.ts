@@ -19,3 +19,19 @@ export async function resetTestDb(): Promise<pg.Pool> {
   await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
   return pool;
 }
+
+let seq = 0;
+/** Cria um usuário de teste (plano beta) e devolve o id. */
+export async function seedUser(
+  db: Pick<pg.Pool, "query">,
+  o: { role?: "user" | "admin"; status?: "active" | "suspended"; login?: string } = {},
+): Promise<string> {
+  seq++;
+  const login = o.login ?? `user${seq}_${Date.now() % 100000}`;
+  const r = await db.query(
+    `INSERT INTO users (twitch_user_id, twitch_login, role, status, plan_id)
+     VALUES ($1, $2, $3, $4, 'beta') RETURNING id`,
+    [`tw_${login}`, login, o.role ?? "user", o.status ?? "active"],
+  );
+  return r.rows[0].id as string;
+}
