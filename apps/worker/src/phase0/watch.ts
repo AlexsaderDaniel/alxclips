@@ -14,7 +14,7 @@ const POLL_STREAM_MS = 60_000;
 const HISTORY_MAX = 120; // scoreWindow só olha as últimas 60
 
 export type WatchSummary =
-  | { status: "offline"; windows: 0; moments: 0 }
+  | { status: "offline"; windows: 0; moments: 0; monitorId?: undefined; error?: undefined }
   | { status: "stopped" | "error"; monitorId: string; windows: number; moments: number; error?: string };
 
 export type WatchOptions = {
@@ -39,6 +39,8 @@ export type WatchOptions = {
     sleep: (ms: number) => Promise<void>;
   };
   log?: (line: string) => void;
+  /** Ctrl+C: encerra o laço de forma limpa (grava o que há e fecha o monitor como 'stopped'). */
+  signal?: AbortSignal;
 };
 
 async function ensureProfile(pool: Pool, userId: string): Promise<{ id: string; detector: DetectorProfile }> {
@@ -141,7 +143,7 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
     await deps.sleep(WINDOW_MS);
     queue.push(...aggregator.flush(deps.now()));
     await processQueue();
-    if (chatError) break;
+    if (chatError || o.signal?.aborted) break;
     if (deps.now() - lastPoll >= POLL_STREAM_MS) {
       lastPoll = deps.now();
       try {

@@ -127,6 +127,23 @@ describe("runWatch", () => {
     expect((await pool.query("SELECT status FROM monitors WHERE id = $1", [r.monitorId])).rows[0].status).toBe("stopped");
   });
 
+  it("abortar (Ctrl+C) encerra de forma limpa: grava o que há, fecha o chat e marca 'stopped'", async () => {
+    const w = world({ events: twentyMinutes() }); // a live não acaba sozinha
+    const ctl = new AbortController();
+    const inner = w.deps.sleep;
+    w.deps.sleep = async (ms: number) => {
+      await inner(ms);
+      if (w.deps.now() >= START + 10 * MIN) ctl.abort();
+    };
+    const r = await runWatch({ ...base(w), signal: ctl.signal });
+    expect(r.status).toBe("stopped");
+    expect(r.windows).toBeGreaterThanOrEqual(120);
+    expect(w.chatClosed()).toBe(true);
+    const mon = (await pool.query("SELECT status, stopped_at FROM monitors WHERE id = $1", [r.status === "offline" ? null : r.monitorId])).rows[0];
+    expect(mon.status).toBe("stopped");
+    expect(mon.stopped_at).not.toBeNull();
+  });
+
   it("canal inexistente rejeita com mensagem em pt-BR", async () => {
     await expect(runWatch({ ...base(world({})), channelLogin: "inexistente" })).rejects.toThrow(/não encontrado/);
   });

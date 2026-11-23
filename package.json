@@ -9,7 +9,9 @@
   "scripts": {
     "test": "vitest run",
     "db:up": "docker compose up -d postgres",
-    "db:migrate": "pnpm --filter @alx/db migrate"
+    "db:migrate": "pnpm --filter @alx/db migrate",
+    "phase0": "pnpm --filter @alx/worker phase0",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

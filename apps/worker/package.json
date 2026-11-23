@@ -4,11 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "phase0": "tsx --env-file=../../.env src/phase0/cli.ts"
+    "phase0": "tsx --env-file-if-exists=../../.env src/phase0/cli.ts"
   },
   "dependencies": {
     "@alx/db": "workspace:*",
     "@alx/scoring": "workspace:*",
-    "@alx/twitch": "workspace:*"
+    "@alx/twitch": "workspace:*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }
