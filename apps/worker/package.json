@@ -14,6 +14,7 @@
     "@alx/costs": "workspace:*",
     "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
+    "@alx/storage": "workspace:*",
     "@alx/scoring": "workspace:*",
     "@alx/twitch": "workspace:*",
     "pg": "^8.23.1"
