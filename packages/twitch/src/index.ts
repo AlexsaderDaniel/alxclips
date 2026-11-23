@@ -4,3 +4,5 @@ export { createHelix, HelixError, HelixAuthError, HelixRateLimitError } from "./
 export type { Helix } from "./helix";
 export { connectChat } from "./eventsub";
 export type { ChatMessage, ChatStatus } from "./eventsub";
+export { parseChannelLink } from "./channel-link";
+export { makeUserTokenProvider } from "./user-token";

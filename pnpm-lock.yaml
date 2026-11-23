@@ -123,10 +123,19 @@ importers:
 
   packages/twitch:
     dependencies:
+      '@alx/db':
+        specifier: workspace:*
+        version: link:../db
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       ws:
         specifier: ^8.23.0
         version: 8.23.0
     devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
