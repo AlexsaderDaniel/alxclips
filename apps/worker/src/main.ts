@@ -1,5 +1,7 @@
 import pg from "pg";
+import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds } from "@alx/twitch";
+import { sweepExpired } from "./sweeper/sweep";
 import { spawnChild } from "./monitor/child";
 import { Supervisor } from "./monitor/supervisor";
 
@@ -31,6 +33,14 @@ const supervisor = new Supervisor({
   log: (l) => console.log(`[supervisor] ${l}`),
 });
 
+const s3 = createS3(s3ConfigFromEnv());
+await s3.ensureBucket();
+const sweeper = setInterval(() => {
+  sweepExpired(pool, s3, Date.now(), (l) => console.log(`[sweeper] ${l}`))
+    .then((r) => (r.segments || r.assets) && console.log(`[sweeper] apagados: ${r.segments} segmentos, ${r.assets} arquivos`))
+    .catch((err) => console.error("[sweeper] erro:", err));
+}, 60_000);
+
 console.log("[worker] supervisor iniciado");
 const timer = setInterval(() => {
   supervisor.tick().catch((err) => console.error("[supervisor] erro no tick:", err));
@@ -38,6 +48,7 @@ const timer = setInterval(() => {
 
 function stop() {
   clearInterval(timer);
+  clearInterval(sweeper);
   supervisor.shutdown();
   pool.end().finally(() => process.exit(0));
 }

@@ -18,6 +18,7 @@
     "@alx/storage": "workspace:*",
     "@alx/scoring": "workspace:*",
     "@alx/twitch": "workspace:*",
+    "ioredis": "^5.6.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {

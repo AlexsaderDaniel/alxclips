@@ -10,6 +10,7 @@
     "test": "vitest run",
     "db:up": "docker compose up -d postgres redis s3",
     "db:migrate": "pnpm --filter @alx/db migrate",
+    "realtime": "pnpm --filter @alx/realtime start",
     "worker": "pnpm --filter @alx/worker start",
     "phase0": "pnpm --filter @alx/worker phase0",
     "typecheck": "tsc --noEmit -p tsconfig.json"

@@ -1,11 +1,18 @@
 import { pathToFileURL } from "node:url";
+import { Redis } from "ioredis";
 import pg from "pg";
-import { loadConnection } from "@alx/db";
+import { loadConnection, publishMoment } from "@alx/db";
+import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { connectChat, createHelix, makeUserTokenProvider } from "@alx/twitch";
+import { BufferRecorder, type RecorderHandle } from "../capture/recorder";
+import { cutOfficial } from "../capture/official-clip";
+import { streamlinkSource } from "../capture/source";
+import { cutMoment } from "../cutter/cut";
 import { runWatch } from "../phase0/watch";
+import { makeMomentHook } from "./moment-hook";
 
 export type RunnerHooks = {
-  /** T9/T11: cortar o vídeo e avisar a web quando um momento nasce. */
+  /** Substitui o gancho padrão (corte + aviso em tempo real); usado em testes. */
   onMoment?: (pool: pg.Pool, monitor: { id: string; userId: string; channelId: string; channelLogin: string }, momentId: string) => Promise<void>;
 };
 
@@ -43,6 +50,38 @@ export async function runMonitor(
     });
     const helix = createHelix({ clientId, getToken, baseUrl: env.TWITCH_API_BASE || undefined });
 
+    const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const log = (l: string) => console.log(`[monitor ${monitorId.slice(0, 8)}] ${l}`);
+    const adjustMarginMs = Number(env.ADJUST_MARGIN_MS ?? 5000);
+    const s3 = createS3(s3ConfigFromEnv(env));
+    await s3.ensureBucket();
+    const redis = new Redis(env.REDIS_URL ?? "redis://localhost:6380");
+    const mode = m.capture_mode as "buffer" | "official_clip" | "chat_only";
+    const hook = makeMomentHook({
+      pool, mode, adjustMarginMs, now: Date.now, sleep, log,
+      publish: (u, v) => publishMoment(redis, u, v),
+      cut: (momentId) =>
+        mode === "official_clip"
+          ? cutOfficial({ pool, s3, helixFor: () => helix, now: Date.now, sleep, pendingTtlH: Number(env.CUT_PENDING_TTL_H ?? 48) }, momentId)
+          : cutMoment({ pool, s3, now: Date.now, adjustMarginMs, pendingTtlH: Number(env.CUT_PENDING_TTL_H ?? 48) }, momentId),
+    });
+
+    // Modo B: grava o buffer em paralelo; se o ffmpeg cair, reinicia depois de 5 s.
+    let recording = mode === "buffer";
+    let recHandle: RecorderHandle | null = null;
+    const recorder = new BufferRecorder({ pool, s3, source: streamlinkSource(), ttlMin: Number(env.BUFFER_TTL_MIN ?? 15), now: Date.now, log });
+    const recLoop = (async () => {
+      while (recording) {
+        try {
+          recHandle = await recorder.start(monitorId, m.channel_login);
+          await recHandle.finished;
+        } catch (err) {
+          log(`gravador: ${(err as Error).message}`);
+        }
+        if (recording) await sleep(5000);
+      }
+    })();
+
     const beat = setInterval(() => {
       pool.query("UPDATE monitors SET last_heartbeat_at = now() WHERE id = $1", [monitorId]).catch(() => undefined);
     }, 10_000);
@@ -59,10 +98,9 @@ export async function runMonitor(
         monitorId,
         source: m.capture_mode,
         signal,
-        log: (l) => console.log(`[monitor ${monitorId.slice(0, 8)}] ${l}`),
-        onMoment: hooks.onMoment
-          ? (momentId) => hooks.onMoment!(pool, { id: m.id, userId: m.user_id, channelId: m.channel_id, channelLogin: m.channel_login }, momentId)
-          : undefined,
+        log,
+        onMoment: (momentId) =>
+          (hooks.onMoment ?? hook.onMoment)(pool, { id: m.id, userId: m.user_id, channelId: m.channel_id, channelLogin: m.channel_login }, momentId),
         deps: {
           helix,
           connectChat: (o) =>
@@ -72,12 +110,17 @@ export async function runMonitor(
               helixBase: env.TWITCH_API_BASE || undefined,
             }),
           now: Date.now,
-          sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+          sleep,
         },
       });
       return summary.status === "error" ? "error" : "stopped";
     } finally {
       clearInterval(beat);
+      recording = false;
+      await (recHandle as RecorderHandle | null)?.stop().catch(() => undefined);
+      await recLoop;
+      await hook.drain();
+      redis.disconnect();
     }
   } finally {
     await pool.end();

@@ -1,0 +1,21 @@
+{
+  "name": "@alx/realtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@alx/db": "workspace:*",
+    "ioredis": "^5.6.1",
+    "iron-session": "^9.1.1",
+    "pg": "^8.23.1",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@alx/web": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2"
+  }
+}
