@@ -10,6 +10,7 @@
     "phase0": "tsx --env-file-if-exists=../../.env src/phase0/cli.ts"
   },
   "dependencies": {
+    "@alx/costs": "workspace:*",
     "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
     "@alx/scoring": "workspace:*",

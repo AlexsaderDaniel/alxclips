@@ -63,6 +63,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@alx/costs':
+        specifier: workspace:*
+        version: link:../../packages/costs
       '@alx/credits':
         specifier: workspace:*
         version: link:../../packages/credits
