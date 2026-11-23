@@ -7,6 +7,7 @@
     "./monitor/start": "./src/monitor/start.ts"
   },
   "scripts": {
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
     "phase0": "tsx --env-file-if-exists=../../.env src/phase0/cli.ts"
   },
   "dependencies": {

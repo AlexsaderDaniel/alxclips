@@ -41,10 +41,18 @@ export type WatchOptions = {
   log?: (line: string) => void;
   /** Ctrl+C: encerra o laço de forma limpa (grava o que há e fecha o monitor como 'stopped'). */
   signal?: AbortSignal;
+  /** Fase 1: usa um monitor que o supervisor já criou. O status final fica a cargo de quem chamou. */
+  monitorId?: string;
+  /** Origem gravada nos momentos (padrão 'chat_only', como na Fase 0). */
+  source?: "chat_only" | "buffer" | "official_clip";
+  /** Chamado depois de cada momento gravado (o id é o de moments.id). */
+  onMoment?: (momentId: string, m: DetectedMoment) => Promise<void>;
 };
 
-async function ensureProfile(pool: Pool, userId: string): Promise<{ id: string; detector: DetectorProfile }> {
-  let row = (await pool.query("SELECT * FROM cut_profiles WHERE user_id = $1 AND is_default", [userId])).rows[0];
+async function ensureProfile(pool: Pool, userId: string, monitorId?: string): Promise<{ id: string; detector: DetectorProfile }> {
+  let row = monitorId
+    ? (await pool.query("SELECT p.* FROM cut_profiles p JOIN monitors m ON m.profile_id = p.id WHERE m.id = $1", [monitorId])).rows[0]
+    : (await pool.query("SELECT * FROM cut_profiles WHERE user_id = $1 AND is_default", [userId])).rows[0];
   if (!row) {
     row = (await pool.query("INSERT INTO cut_profiles (user_id, name, is_default) VALUES ($1, 'padrão', true) RETURNING *", [userId])).rows[0];
   }
@@ -68,25 +76,32 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
 
   const channel = await deps.helix.getUserByLogin(o.channelLogin);
   if (!channel) throw new Error(`Canal "${o.channelLogin}" não encontrado na Twitch`);
+  const source = o.source ?? "chat_only";
   const stream = await deps.helix.getStream(channel.id);
-  if (!stream) return { status: "offline", windows: 0, moments: 0 };
+  if (!stream && !o.monitorId) return { status: "offline", windows: 0, moments: 0 };
 
-  const prof = await ensureProfile(pool, o.userId);
+  const prof = await ensureProfile(pool, o.userId, o.monitorId);
   const profile: DetectorProfile = { ...prof.detector, ...o.profile };
 
-  // sobra de uma execução anterior interrompida não pode impedir um novo monitor do mesmo canal
-  await pool.query(
-    `UPDATE monitors SET status = 'stopped', stopped_at = to_timestamp($3::double precision / 1000)
-     WHERE user_id = $1 AND channel_id = $2 AND status IN ('pending','waiting_live','running','paused')`,
-    [o.userId, channel.id, deps.now()],
-  );
-  const monitorId: string = (
+  let monitorId: string;
+  if (o.monitorId) {
+    monitorId = o.monitorId;
+    if (stream) await pool.query("UPDATE monitors SET stream_id = $2 WHERE id = $1", [monitorId, stream.id]);
+  } else {
+    // sobra de uma execução anterior interrompida não pode impedir um novo monitor do mesmo canal
     await pool.query(
-      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, stream_id, started_at)
-       VALUES ($1, $2, $3, 'chat_only', $4, 'running', $5, to_timestamp($6::double precision / 1000)) RETURNING id`,
-      [o.userId, channel.id, channel.login, prof.id, stream.id, deps.now()],
-    )
-  ).rows[0].id;
+      `UPDATE monitors SET status = 'stopped', stopped_at = to_timestamp($3::double precision / 1000)
+       WHERE user_id = $1 AND channel_id = $2 AND status IN ('pending','waiting_live','running','paused')`,
+      [o.userId, channel.id, deps.now()],
+    );
+    monitorId = (
+      await pool.query(
+        `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, stream_id, started_at)
+         VALUES ($1, $2, $3, 'chat_only', $4, 'running', $5, to_timestamp($6::double precision / 1000)) RETURNING id`,
+        [o.userId, channel.id, channel.login, prof.id, (stream as { id: string }).id, deps.now()],
+      )
+    ).rows[0].id;
+  }
 
   const aggregator = new ChatAggregator(WINDOW_MS);
   const detector = new MomentDetector(profile);
@@ -98,13 +113,14 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
   let finishing = false;
 
   const insertMoment = async (m: DetectedMoment) => {
-    await pool.query(
+    const ins = await pool.query(
       `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, signals, source)
        VALUES ($1, to_timestamp($2::double precision / 1000), to_timestamp($3::double precision / 1000),
-               to_timestamp($4::double precision / 1000), $5, $6, $7, 'chat_only')`,
-      [monitorId, m.startTs, m.endTs, m.peakTs, m.score, m.reason, JSON.stringify(m.signals)],
+               to_timestamp($4::double precision / 1000), $5, $6, $7, $8) RETURNING id`,
+      [monitorId, m.startTs, m.endTs, m.peakTs, m.score, m.reason, JSON.stringify(m.signals), source],
     );
     moments++;
+    if (o.onMoment) await o.onMoment(ins.rows[0].id as string, m);
     log(`momento: pontuação ${m.score.toFixed(2)} (${m.reason})`);
   };
 
@@ -114,7 +130,8 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
       const scored = scoreWindow(history, w);
       await pool.query(
         `INSERT INTO chat_windows (monitor_id, window_start, window_ms, msgs, unique_chatters, emote_msgs, laugh_msgs, score)
-         VALUES ($1, to_timestamp($2::double precision / 1000), $3, $4, $5, $6, $7, $8)`,
+         VALUES ($1, to_timestamp($2::double precision / 1000), $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (monitor_id, window_start) DO NOTHING`,
         [monitorId, w.windowStart, w.windowMs, w.msgs, w.uniqueChatters, w.emoteMsgs, w.laughMsgs, scored.score],
       );
       windows++;
@@ -160,10 +177,12 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
   await processQueue();
   for (const m of detector.flush()) await insertMoment(m);
   chat.close();
-  await pool.query(
-    `UPDATE monitors SET status = $2, stopped_at = to_timestamp($3::double precision / 1000), error_message = $4 WHERE id = $1`,
-    [monitorId, chatError ? "error" : "stopped", deps.now(), chatError ?? null],
-  );
+  if (!o.monitorId) {
+    await pool.query(
+      `UPDATE monitors SET status = $2, stopped_at = to_timestamp($3::double precision / 1000), error_message = $4 WHERE id = $1`,
+      [monitorId, chatError ? "error" : "stopped", deps.now(), chatError ?? null],
+    );
+  }
   return chatError
     ? { status: "error", monitorId, windows, moments, error: chatError }
     : { status: "stopped", monitorId, windows, moments };

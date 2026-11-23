@@ -10,6 +10,7 @@
     "test": "vitest run",
     "db:up": "docker compose up -d postgres",
     "db:migrate": "pnpm --filter @alx/db migrate",
+    "worker": "pnpm --filter @alx/worker start",
     "phase0": "pnpm --filter @alx/worker phase0",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

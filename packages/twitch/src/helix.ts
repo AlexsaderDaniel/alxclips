@@ -80,3 +80,23 @@ export function createHelix(o: {
     },
   };
 }
+
+/** Quais destes canais estão ao vivo? Um único Get Streams (até 100 ids). */
+export async function getLiveUserIds(
+  o: { clientId: string; getToken: () => Promise<string>; baseUrl?: string; fetchFn?: typeof fetch },
+  userIds: string[],
+): Promise<Set<string>> {
+  if (userIds.length > 100) throw new Error("Get Streams aceita no máximo 100 canais por consulta");
+  if (userIds.length === 0) return new Set();
+  const url = new URL((o.baseUrl ?? DEFAULT_BASE) + "/streams");
+  for (const id of userIds) url.searchParams.append("user_id", id);
+  url.searchParams.set("first", "100");
+  const res = await (o.fetchFn ?? fetch)(url.toString(), {
+    headers: { Authorization: `Bearer ${await o.getToken()}`, "Client-Id": o.clientId },
+  });
+  if (res.status === 401) throw new HelixAuthError();
+  if (res.status === 429) throw new HelixRateLimitError(1000);
+  if (!res.ok) throw new HelixError(res.status);
+  const body = (await res.json()) as { data?: { user_id: string }[] };
+  return new Set((body.data ?? []).map((s) => s.user_id));
+}

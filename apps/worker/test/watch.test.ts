@@ -155,3 +155,38 @@ describe("runWatch", () => {
     expect(mon).toEqual({ status: "error", error_message: "assinatura falhou (HTTP 403)" });
   });
 });
+
+describe("runWatch em monitor existente (Fase 1)", () => {
+  async function seedMonitor() {
+    const prof = (await pool.query("INSERT INTO cut_profiles (user_id, name, is_default) VALUES ($1,'padrão',true) RETURNING id", [userId])).rows[0].id;
+    return (
+      await pool.query(
+        `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status)
+         VALUES ($1,'777','canal','buffer',$2,'running') RETURNING id`,
+        [userId, prof],
+      )
+    ).rows[0].id as string;
+  }
+
+  it("usa o monitor dado, grava momentos com a origem pedida, avisa onMoment e não mexe no status", async () => {
+    const monitorId = await seedMonitor();
+    const seen: string[] = [];
+    const w = world({ events: twentyMinutes(), endsAt: START + 20 * MIN });
+    const r = await runWatch({ ...base(w), monitorId, source: "buffer", onMoment: async (id) => void seen.push(id) });
+    expect(r.status).toBe("stopped");
+    expect(r.monitorId).toBe(monitorId);
+    expect((await pool.query("SELECT count(*)::int n FROM monitors")).rows[0].n).toBe(1);
+    const moments = (await pool.query("SELECT id, source FROM moments WHERE monitor_id = $1", [monitorId])).rows;
+    expect(moments.length).toBeGreaterThanOrEqual(1);
+    expect(moments.every((m) => m.source === "buffer")).toBe(true);
+    expect(seen.sort()).toEqual(moments.map((m) => m.id).sort());
+    expect((await pool.query("SELECT status FROM monitors WHERE id = $1", [monitorId])).rows[0].status).toBe("running");
+  });
+
+  it("monitor existente com live offline no começo não devolve 'offline': o supervisor já decidiu", async () => {
+    const monitorId = await seedMonitor();
+    const w = world({ online: false });
+    const r = await runWatch({ ...base(w), monitorId, source: "buffer" });
+    expect(r.status).toBe("stopped");
+  });
+});

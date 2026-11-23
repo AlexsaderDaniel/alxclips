@@ -70,3 +70,20 @@ export function refreshToken(
   );
 }
 
+
+/** Token de aplicativo (client credentials): serve para Get Streams em lote, sem usuário. */
+export async function appAccessToken(
+  o: { clientId: string; clientSecret: string; oauthBase?: string },
+  fetchFn: typeof fetch = fetch,
+  now: () => number = Date.now,
+): Promise<{ accessToken: string; expiresAt: number }> {
+  const res = await fetchFn(`${o.oauthBase ?? DEFAULT_OAUTH_BASE}/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: o.clientId, client_secret: o.clientSecret, grant_type: "client_credentials" }),
+  });
+  const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; message?: string };
+  if (!res.ok) throw new TwitchOAuthError(res.status, json.message);
+  if (!json.access_token || typeof json.expires_in !== "number") throw new TwitchOAuthError(res.status, "resposta sem token");
+  return { accessToken: json.access_token, expiresAt: now() + json.expires_in * 1000 };
+}

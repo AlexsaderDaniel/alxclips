@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHelix, HelixAuthError, HelixError, HelixRateLimitError } from "../src/helix";
+import { createHelix, getLiveUserIds, HelixAuthError, HelixError, HelixRateLimitError } from "../src/helix";
 
 const NOW = 1_700_000_000_000;
 type Call = { url: URL; headers: Record<string, string> };
@@ -80,5 +80,25 @@ describe("Helix", () => {
     const { helix } = setup([new Response("{}", { status: 500 })]);
     await expect(helix.getStream("1")).rejects.toMatchObject({ status: 500 });
     expect(HelixError.prototype).toBeInstanceOf(Error);
+  });
+});
+
+describe("getLiveUserIds", () => {
+  it("consulta vários canais num único Get Streams e devolve só os que estão ao vivo", async () => {
+    let url = "";
+    const fetchFn = (async (u: string) => {
+      url = u;
+      return new Response(JSON.stringify({ data: [{ user_id: "2", id: "s", started_at: "2026-11-23T12:00:00Z" }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const live = await getLiveUserIds({ clientId: "c", getToken: async () => "t", fetchFn }, ["1", "2", "3"]);
+    const q = new URL(url).searchParams;
+    expect(new URL(url).pathname).toBe("/helix/streams");
+    expect(q.getAll("user_id")).toEqual(["1", "2", "3"]);
+    expect(q.get("first")).toBe("100");
+    expect([...live]).toEqual(["2"]);
+  });
+
+  it("mais de 100 ids lança erro (o chamador divide em lotes)", async () => {
+    await expect(getLiveUserIds({ clientId: "c", getToken: async () => "t" }, Array.from({ length: 101 }, (_, i) => String(i)))).rejects.toThrow(/100/);
   });
 });

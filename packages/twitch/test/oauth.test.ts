@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAuthUrl, exchangeCode, refreshToken, TwitchOAuthError } from "../src/oauth";
+import { appAccessToken, buildAuthUrl, exchangeCode, refreshToken, TwitchOAuthError } from "../src/oauth";
 
 const NOW = 1_700_000_000_000;
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -91,5 +91,23 @@ describe("oauthBase configurável (servidor OAuth falso)", () => {
     }) as unknown as typeof fetch;
     await exchangeCode({ clientId: "c", clientSecret: "s", redirectUri: "http://x/cb", code: "k", oauthBase: "http://localhost:4000/oauth2" }, fetchFn, () => NOW);
     expect(called).toBe("http://localhost:4000/oauth2/token");
+  });
+});
+
+describe("appAccessToken", () => {
+  it("pede client_credentials e devolve o token com validade", async () => {
+    let body = "";
+    const fetchFn = (async (_u: string, init: RequestInit) => {
+      body = String(init.body);
+      return ok({ access_token: "APP", expires_in: 100, token_type: "bearer" });
+    }) as unknown as typeof fetch;
+    const t = await appAccessToken({ clientId: "c", clientSecret: "s" }, fetchFn, () => NOW);
+    expect(body).toContain("grant_type=client_credentials");
+    expect(t).toEqual({ accessToken: "APP", expiresAt: NOW + 100_000 });
+  });
+
+  it("erro HTTP vira TwitchOAuthError", async () => {
+    const fetchFn = (async () => new Response("{}", { status: 400 })) as unknown as typeof fetch;
+    await expect(appAccessToken({ clientId: "c", clientSecret: "s" }, fetchFn)).rejects.toBeInstanceOf(TwitchOAuthError);
   });
 });
