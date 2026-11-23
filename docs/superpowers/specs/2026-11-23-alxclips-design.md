@@ -33,7 +33,8 @@ Primeiro público: clipadores (cortam lives de terceiros) e streamers (cortam a 
 | Há download oficial do arquivo? | Sim: `GET /helix/clips/downloads` (beta aberto), 100 req/min, links temporários. **Exige `editor:manage:clips` ou `channel:manage:clips`**, ou seja, dono do canal ou editor dele. Para canal de terceiros não serve. |
 | Clipe a partir de VOD | `POST /helix/videos/clips`, mesmo escopo de editor. Permite janela exata (5 a 60 s). |
 | Ler chat | `channel.chat.message` aceita token de **usuário** com `user:read:chat` para qualquer canal (`condition.broadcaster_user_id` + `user_id` do token). Com token de app exige `user:bot` do usuário e `channel:bot` do broadcaster. Transportes: webhook, websocket, conduit. |
-| Rate limit do Create Clip; limites de assinaturas EventSub por conexão | **Não verificados.** Primeira tarefa da Fase 0. |
+| Limites de EventSub por WebSocket | Verificado em 23/11/2026 (`docs/verificacoes-twitch.md`): 3 conexões com assinaturas ativas por token de usuário e 300 assinaturas por conexão; WebSocket exige token de usuário. Reconexão (`session_reconnect`) mantém as assinaturas. |
+| Rate limit | Balde de pontos, 429 ao esgotar; exemplo da documentação com 800 por minuto. Limite próprio do Create Clip: **não encontrado**. |
 | API oficial para obter o vídeo de uma live ao vivo | **Não encontrada.** O modo B depende de acesso ao fluxo de vídeo fora de uma API de dados oficial. É o ponto jurídico e técnico mais frágil (§7). |
 
 ## 4. Abordagens consideradas
