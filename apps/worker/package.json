@@ -3,10 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./monitor/start": "./src/monitor/start.ts"
+  },
   "scripts": {
     "phase0": "tsx --env-file-if-exists=../../.env src/phase0/cli.ts"
   },
   "dependencies": {
+    "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
     "@alx/scoring": "workspace:*",
     "@alx/twitch": "workspace:*",
@@ -16,3 +20,4 @@
     "@types/pg": "^8.23.1"
   }
 }
+

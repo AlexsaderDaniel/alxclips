@@ -27,7 +27,7 @@ const refreshFetch = (calls: string[]) =>
   }) as unknown as typeof fetch;
 
 describe("makeUserTokenProvider", () => {
-  it("token válido por mais de 5 min não chama a Twitch", async () => {
+  it("token vÃ¡lido por mais de 5 min nÃ£o chama a Twitch", async () => {
     const userId = await seed(NOW + 3_600_000);
     const calls: string[] = [];
     const get = makeUserTokenProvider({ pool, userId, encKey: KEY, clientId: "c", clientSecret: "s", fetchFn: refreshFetch(calls), now: () => NOW });
@@ -35,7 +35,7 @@ describe("makeUserTokenProvider", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("perto de expirar renova, grava os tokens novos e junta chamadas simultâneas", async () => {
+  it("perto de expirar renova, grava os tokens novos e junta chamadas simultÃ¢neas", async () => {
     const userId = await seed(NOW + 60_000);
     const calls: string[] = [];
     const get = makeUserTokenProvider({ pool, userId, encKey: KEY, clientId: "c", clientSecret: "s", fetchFn: refreshFetch(calls), now: () => NOW });
@@ -45,7 +45,7 @@ describe("makeUserTokenProvider", () => {
     expect((await loadConnection(pool, userId, KEY))?.tokens.refreshToken).toBe("R2");
   });
 
-  it("usuário sem conexão lança erro claro", async () => {
+  it("usuÃ¡rio sem conexÃ£o lanÃ§a erro claro", async () => {
     const get = makeUserTokenProvider({ pool, userId: "00000000-0000-0000-0000-000000000000", encKey: KEY, clientId: "c", clientSecret: "s", now: () => NOW });
     await expect(get()).rejects.toThrow(/conex/i);
   });

@@ -8,8 +8,10 @@
     "build": "next build"
   },
   "dependencies": {
+    "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
     "@alx/twitch": "workspace:*",
+    "@alx/worker": "workspace:*",
     "iron-session": "^9.1.1",
     "next": "^16.4.6",
     "pg": "^8.23.1",

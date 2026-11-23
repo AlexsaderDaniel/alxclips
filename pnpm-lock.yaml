@@ -23,12 +23,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@alx/credits':
+        specifier: workspace:*
+        version: link:../../packages/credits
       '@alx/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@alx/twitch':
         specifier: workspace:*
         version: link:../../packages/twitch
+      '@alx/worker':
+        specifier: workspace:*
+        version: link:../worker
       iron-session:
         specifier: ^9.1.1
         version: 9.1.1
@@ -57,6 +63,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@alx/credits':
+        specifier: workspace:*
+        version: link:../../packages/credits
       '@alx/db':
         specifier: workspace:*
         version: link:../../packages/db

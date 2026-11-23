@@ -1,13 +1,13 @@
 const LOGIN = /^[a-z0-9_]{4,25}$/;
 const HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv"]);
-// Primeiros segmentos de URL da Twitch que n„o s„o canais.
+// Primeiros segmentos de URL da Twitch que n√£o s√£o canais.
 const RESERVED = new Set([
   "videos", "directory", "downloads", "jobs", "p", "settings", "subscriptions", "turbo", "wallet", "friends",
   "inventory", "drops", "moderator", "popout", "store", "prime", "login", "signup", "search", "team", "u",
   "dashboard", "broadcast", "clips", "embed", "event", "legal", "partner", "payments", "products", "user",
 ]);
 
-/** Extrai o login de um canal da Twitch a partir de um link ou do prÛprio login. `null` se n„o for um canal. */
+/** Extrai o login de um canal da Twitch a partir de um link ou do pr√≥prio login. `null` se n√£o for um canal. */
 export function parseChannelLink(input: string): string | null {
   if (typeof input !== "string") return null;
   const raw = input.trim().replace(/^@/, "");

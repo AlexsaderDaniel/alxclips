@@ -4,7 +4,7 @@ import { refreshToken } from "./oauth";
 
 const REFRESH_MARGIN_MS = 5 * 60_000;
 
-/** Devolve uma funÁ„o que entrega o token de acesso do usu·rio, renovando-o 5 min antes de expirar. */
+/** Devolve uma fun√ß√£o que entrega o token de acesso do usu√°rio, renovando-o 5 min antes de expirar. */
 export function makeUserTokenProvider(o: {
   pool: Pool;
   userId: string;
@@ -20,7 +20,7 @@ export function makeUserTokenProvider(o: {
 
   async function fresh(): Promise<string> {
     const conn = await loadConnection(o.pool, o.userId, o.encKey);
-    if (!conn) throw new Error("Usu·rio sem conex„o com a Twitch: entre de novo com a Twitch");
+    if (!conn) throw new Error("Usu√°rio sem conex√£o com a Twitch: entre de novo com a Twitch");
     if (conn.tokens.expiresAt - now() > REFRESH_MARGIN_MS) return conn.tokens.accessToken;
     const next = await refreshToken(
       { clientId: o.clientId, clientSecret: o.clientSecret, refreshToken: conn.tokens.refreshToken, oauthBase: o.oauthBase },
