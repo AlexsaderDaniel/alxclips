@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://alxclips.local/schemas/projeto.v1.schema.json",
+  "title": "ALXclips Project v1",
+  "description": "Projeto editável. É a única fonte da verdade: a prévia no navegador e o render no servidor leem este mesmo JSON. Tempos em milissegundos inteiros.",
+  "type": "object",
+  "required": ["schemaVersion", "minReaderVersion", "id", "revision", "format", "assets", "tracks", "meta"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "type": "string", "pattern": "^1\\.\\d+\\.\\d+$", "description": "Versão que escreveu o arquivo. Maior 1 = compatível; maior diferente = leitor recusa." },
+    "minReaderVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "Menor leitor que abre sem perda de dados." },
+    "id": { "type": "string", "format": "uuid" },
+    "revision": { "type": "integer", "minimum": 1, "description": "Sobe a cada gravação; usado no salvamento otimista." },
+    "format": { "$ref": "#/$defs/format" },
+    "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
+    "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+    "meta": { "$ref": "#/$defs/projectMeta" },
+    "ext": { "type": "object", "description": "Campos de extensão preservados por qualquer leitor." }
+  },
+  "$defs": {
+    "ms": { "type": "integer", "minimum": 0 },
+    "unit": { "type": "number", "minimum": 0, "maximum": 1 },
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,64}$" },
+    "createdBy": {
+      "type": "object",
+      "required": ["kind", "actor"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["ai", "user", "system"] },
+        "actor": { "type": "string", "description": "Ex.: live-monitor@1, tts:elevenlabs, user" },
+        "params": { "type": "object", "description": "Parâmetros da geração (prompt, voz, velocidade) para regenerar sem perder o resto." }
+      }
+    },
+    "format": {
+      "type": "object",
+      "required": ["aspect", "width", "height", "fps"],
+      "additionalProperties": false,
+      "properties": {
+        "aspect": { "enum": ["9:16", "16:9"] },
+        "width": { "type": "integer", "minimum": 240, "maximum": 3840 },
+        "height": { "type": "integer", "minimum": 240, "maximum": 3840 },
+        "fps": { "enum": [24, 25, 30, 60] }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "required": ["id", "kind", "origin", "storageKey", "createdBy"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["video", "audio", "image"] },
+        "origin": { "enum": ["live_buffer", "twitch_clip", "upload", "tts", "ai_image", "ai_video"] },
+        "storageKey": { "type": "string", "minLength": 1, "description": "Chave no S3. Nunca uma URL; o link assinado é gerado na hora." },
+        "durationMs": { "$ref": "#/$defs/ms" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "hasAudio": { "type": "boolean" },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "platform": { "enum": ["twitch"] },
+            "channelId": { "type": "string" },
+            "streamId": { "type": "string" },
+            "clipId": { "type": "string" },
+            "vodOffsetMs": { "$ref": "#/$defs/ms" },
+            "capturedAt": { "type": "string", "format": "date-time" }
+          }
+        },
+        "createdBy": { "$ref": "#/$defs/createdBy" }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": ["id", "kind", "name", "muted", "locked", "clips"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["video", "audio", "text", "caption"] },
+        "name": { "type": "string", "maxLength": 80 },
+        "muted": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "clips": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/mediaClip" },
+              { "$ref": "#/$defs/textClip" },
+              { "$ref": "#/$defs/captionClip" }
+            ]
+          }
+        }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fit": { "enum": ["cover", "contain"], "default": "cover" },
+        "crop": {
+          "type": "object",
+          "description": "Janela de enquadramento sobre o vídeo de origem, normalizada 0..1. É o reenquadramento 16:9 para 9:16.",
+          "required": ["x", "y", "w", "h"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "$ref": "#/$defs/unit" },
+            "y": { "$ref": "#/$defs/unit" },
+            "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+          }
+        },
+        "scale": { "type": "number", "exclusiveMinimum": 0, "default": 1 },
+        "offsetX": { "type": "number", "default": 0 },
+        "offsetY": { "type": "number", "default": 0 },
+        "rotationDeg": { "type": "number", "default": 0 },
+        "opacity": { "$ref": "#/$defs/unit" }
+      }
+    },
+    "mediaClip": {
+      "type": "object",
+      "required": ["type", "id", "assetId", "startMs", "inMs", "outMs", "createdBy"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "media" },
+        "id": { "$ref": "#/$defs/id" },
+        "assetId": { "$ref": "#/$defs/id" },
+        "startMs": { "$ref": "#/$defs/ms", "description": "Posição na linha do tempo." },
+        "inMs": { "$ref": "#/$defs/ms", "description": "Início no arquivo de origem." },
+        "outMs": { "$ref": "#/$defs/ms", "description": "Fim no arquivo de origem; maior que inMs." },
+        "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 8, "default": 1 },
+        "volume": { "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
+        "fadeInMs": { "$ref": "#/$defs/ms" },
+        "fadeOutMs": { "$ref": "#/$defs/ms" },
+        "transform": { "$ref": "#/$defs/transform" },
+        "createdBy": { "$ref": "#/$defs/createdBy" }
+      }
+    },
+    "textStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontFamily": { "type": "string", "default": "Inter" },
+        "fontSize": { "type": "number", "minimum": 0.01, "maximum": 0.5, "description": "Fração da altura do quadro." },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "backgroundColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+        "strokeColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "strokeWidth": { "type": "number", "minimum": 0 },
+        "highlightColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "x": { "$ref": "#/$defs/unit", "description": "Centro horizontal, fração da largura." },
+        "y": { "$ref": "#/$defs/unit", "description": "Centro vertical, fração da altura." },
+        "align": { "enum": ["left", "center", "right"] }
+      }
+    },
+    "textClip": {
+      "type": "object",
+      "required": ["type", "id", "startMs", "durationMs", "text", "createdBy"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "text" },
+        "id": { "$ref": "#/$defs/id" },
+        "startMs": { "$ref": "#/$defs/ms" },
+        "durationMs": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string", "maxLength": 500 },
+        "style": { "$ref": "#/$defs/textStyle" },
+        "createdBy": { "$ref": "#/$defs/createdBy" }
+      }
+    },
+    "captionClip": {
+      "type": "object",
+      "required": ["type", "id", "startMs", "durationMs", "cues", "createdBy"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "caption" },
+        "id": { "$ref": "#/$defs/id" },
+        "startMs": { "$ref": "#/$defs/ms" },
+        "durationMs": { "type": "integer", "minimum": 1 },
+        "language": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+        "animation": { "enum": ["none", "word-highlight", "karaoke"], "default": "none" },
+        "style": { "$ref": "#/$defs/textStyle" },
+        "cues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["startMs", "endMs", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "startMs": { "$ref": "#/$defs/ms", "description": "Relativo ao início do clipe." },
+              "endMs": { "$ref": "#/$defs/ms" },
+              "text": { "type": "string", "maxLength": 300 },
+              "words": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["text", "startMs", "endMs"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": { "type": "string" },
+                    "startMs": { "$ref": "#/$defs/ms" },
+                    "endMs": { "$ref": "#/$defs/ms" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "createdBy": { "$ref": "#/$defs/createdBy" }
+      }
+    },
+    "projectMeta": {
+      "type": "object",
+      "required": ["createdBy", "createdAt"],
+      "additionalProperties": false,
+      "properties": {
+        "createdBy": { "$ref": "#/$defs/createdBy" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "origin": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["live_moment", "manual", "script"] },
+            "momentId": { "type": "string", "format": "uuid" },
+            "monitorId": { "type": "string", "format": "uuid" },
+            "platform": { "enum": ["twitch"] },
+            "channel": { "type": "string" }
+          }
+        },
+        "reason": { "enum": ["chat_spike", "laughter", "scream", "hype", "manual"] },
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "signals": { "type": "object", "description": "Valores brutos que geraram a pontuação (msgs por segundo, emotes, etc.)." }
+      }
+    }
+  }
+}

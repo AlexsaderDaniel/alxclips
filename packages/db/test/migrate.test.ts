@@ -1,0 +1,42 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { migrate } from "../src/migrate";
+import { resetTestDb } from "../src/testing";
+
+let pool: Pool;
+beforeAll(async () => {
+  pool = await resetTestDb();
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("migrate", () => {
+  it("cria as 22 tabelas do schema mais schema_migrations", async () => {
+    const applied = await migrate(pool);
+    expect(applied).toEqual(["001_init.sql", "002_chat_only.sql"]);
+    const { rows } = await pool.query(
+      "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
+    );
+    expect(rows[0].n).toBe(23);
+  });
+
+  it("segunda chamada não aplica nada", async () => {
+    expect(await migrate(pool)).toEqual([]);
+  });
+
+  it("aceita source 'chat_only' em moments e capture_mode 'chat_only' em monitors", async () => {
+    await pool.query("INSERT INTO users (twitch_user_id, twitch_login, plan_id) VALUES ('1','a','beta')");
+    await pool.query("INSERT INTO cut_profiles (user_id, name) SELECT id, 'p' FROM users");
+    await pool.query(
+      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id)
+       SELECT u.id, '9', 'c', 'chat_only', p.id FROM users u JOIN cut_profiles p ON p.user_id = u.id`,
+    );
+    await pool.query(
+      `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source)
+       SELECT id, now(), now() + interval '20 seconds', now(), 0.8, 'chat_spike', 'chat_only' FROM monitors`,
+    );
+    const { rows } = await pool.query("SELECT source FROM moments");
+    expect(rows[0].source).toBe("chat_only");
+  });
+});

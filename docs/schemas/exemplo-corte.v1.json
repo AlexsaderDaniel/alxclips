@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.0.0",
+  "minReaderVersion": "1.0.0",
+  "id": "5b0f7d1e-3c1a-4c64-9f56-0f1a2b3c4d5e",
+  "revision": 1,
+  "format": { "aspect": "9:16", "width": 1080, "height": 1920, "fps": 30 },
+  "assets": [
+    {
+      "id": "a_live1",
+      "kind": "video",
+      "origin": "live_buffer",
+      "storageKey": "cuts/5b0f7d1e/a_live1.mp4",
+      "durationMs": 44000,
+      "width": 1920,
+      "height": 1080,
+      "hasAudio": true,
+      "provenance": {
+        "platform": "twitch",
+        "channelId": "141981764",
+        "streamId": "40123456789",
+        "vodOffsetMs": 5821000,
+        "capturedAt": "2026-11-23T20:14:05Z"
+      },
+      "createdBy": { "kind": "system", "actor": "cutter@1" }
+    }
+  ],
+  "tracks": [
+    {
+      "id": "t_video",
+      "kind": "video",
+      "name": "Vídeo",
+      "muted": false,
+      "locked": false,
+      "clips": [
+        {
+          "type": "media",
+          "id": "c_main",
+          "assetId": "a_live1",
+          "startMs": 0,
+          "inMs": 3200,
+          "outMs": 41000,
+          "speed": 1,
+          "volume": 1,
+          "transform": { "fit": "cover", "crop": { "x": 0.3, "y": 0, "w": 0.316, "h": 1 } },
+          "createdBy": { "kind": "ai", "actor": "live-monitor@1", "params": { "profile": "padrao", "padBeforeMs": 12000, "padAfterMs": 8000 } }
+        }
+      ]
+    },
+    {
+      "id": "t_caption",
+      "kind": "caption",
+      "name": "Legenda",
+      "muted": false,
+      "locked": false,
+      "clips": [
+        {
+          "type": "caption",
+          "id": "c_cap1",
+          "startMs": 0,
+          "durationMs": 2400,
+          "language": "pt-BR",
+          "animation": "none",
+          "style": { "fontSize": 0.05, "color": "#FFFFFF", "strokeColor": "#000000", "strokeWidth": 4, "x": 0.5, "y": 0.78, "align": "center" },
+          "cues": [{ "startMs": 0, "endMs": 2400, "text": "kkkkk olha isso" }],
+          "createdBy": { "kind": "ai", "actor": "stt:phase2" }
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "createdBy": { "kind": "ai", "actor": "live-monitor@1" },
+    "createdAt": "2026-11-23T20:15:40Z",
+    "origin": {
+      "kind": "live_moment",
+      "momentId": "8a1c2e90-1b3d-4a77-8d0e-2f6c7a9b1c3d",
+      "monitorId": "c3d4e5f6-0a1b-4c2d-9e3f-4a5b6c7d8e9f",
+      "platform": "twitch",
+      "channel": "exemplo"
+    },
+    "reason": "chat_spike",
+    "score": 0.82,
+    "signals": { "msgsPerSec": 14.2, "baselineMsgsPerSec": 2.1, "emoteRatio": 0.61, "laughRatio": 0.38 }
+  }
+}
