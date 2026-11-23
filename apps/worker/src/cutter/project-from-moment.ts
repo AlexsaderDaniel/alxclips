@@ -19,6 +19,9 @@ export type CutAsset = {
   marginBeforeMs: number;
   /** Folga depois do fim do momento (padrão: a mesma de antes). */
   marginAfterMs?: number;
+  /** Padrão: live_buffer (modo B). O modo A usa twitch_clip. */
+  origin?: "live_buffer" | "twitch_clip";
+  clipId?: string;
 };
 export type CutProfileInfo = { aspect: "9:16" | "16:9"; padBeforeMs: number; padAfterMs: number };
 
@@ -52,13 +55,18 @@ export function buildProjectFromMoment(m: MomentInfo, asset: CutAsset, profile: 
       {
         id: asset.id,
         kind: "video",
-        origin: "live_buffer",
+        origin: asset.origin ?? "live_buffer",
         storageKey: asset.storageKey,
         durationMs: asset.durationMs,
         width: asset.width,
         height: asset.height,
         hasAudio: true,
-        provenance: { platform: "twitch", channelId: m.channelId, capturedAt: now().toISOString() },
+        provenance: {
+          platform: "twitch",
+          channelId: m.channelId,
+          capturedAt: now().toISOString(),
+          ...(asset.clipId ? { clipId: asset.clipId } : {}),
+        },
         createdBy: { kind: "system", actor: "cutter@1" },
       },
     ],

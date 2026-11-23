@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { grant } from "@alx/credits";
-import type { Helix } from "@alx/twitch";
+import type { HelixCore as Helix } from "@alx/twitch";
 import { startMonitor } from "../src/monitor/start";
 
 let pool: Pool;

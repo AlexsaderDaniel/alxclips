@@ -7,7 +7,7 @@ import {
   type DetectedMoment,
   type DetectorProfile,
 } from "@alx/scoring";
-import type { ChatMessage, ChatStatus, Helix } from "@alx/twitch";
+import type { ChatMessage, ChatStatus, HelixCore } from "@alx/twitch";
 
 const WINDOW_MS = 5000;
 const POLL_STREAM_MS = 60_000;
@@ -26,7 +26,7 @@ export type WatchOptions = {
   channelLogin: string;
   profile?: Partial<DetectorProfile>;
   deps: {
-    helix: Helix;
+    helix: HelixCore;
     connectChat: (o: {
       broadcasterId: string;
       userId: string;

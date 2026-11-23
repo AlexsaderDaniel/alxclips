@@ -1,13 +1,11 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Pool } from "pg";
-import { priceOf, recordCost } from "@alx/costs";
 import type { S3Like } from "@alx/storage";
-import { buildProjectFromMoment } from "./project-from-moment";
+import { existingCut, persistCut, probeVideo } from "./persist";
 
 const run = promisify(execFile);
 
@@ -39,7 +37,7 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
   ).rows[0];
   if (!m) throw new Error(`Momento ${momentId} não existe`);
 
-  const done = await existingResult(pool, momentId);
+  const done = await existingCut(pool, momentId);
   if (done) return done;
 
   const start = Number(m.s);
@@ -89,83 +87,18 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out,
     ]);
-    const probe = JSON.parse(
-      (
-        await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", out])
-      ).stdout,
-    ) as { streams: { width: number; height: number }[]; format: { duration: string } };
-    const durationMs = Math.round(Number(probe.format.duration) * 1000);
-    const { width, height } = probe.streams[0] as { width: number; height: number };
+    const video = await probeVideo(out);
     const body = await readFile(out);
-
-    const assetId = randomUUID();
-    const projectId = randomUUID();
-    const storageKey = `cuts/${m.user_id}/${assetId}.mp4`;
-    await d.s3.put(storageKey, body);
-
-    const doc = {
-      ...buildProjectFromMoment(
-        { id: momentId, monitorId: m.monitor_id, channel: m.channel_login, channelId: m.channel_id, reason: m.reason, score: m.score, signals: m.signals },
-        {
-          id: assetId, storageKey, durationMs, width, height,
-          marginBeforeMs: Math.max(0, start - from),
-          marginAfterMs: Math.max(0, to - end),
-        },
-        { aspect: m.aspect, padBeforeMs: m.pad_before_ms, padAfterMs: m.pad_after_ms },
-        () => new Date(now),
-      ),
-      id: projectId,
-    };
-
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`cut:${momentId}`]);
-      const again = await existingResult(client, momentId);
-      if (again) {
-        await client.query("ROLLBACK");
-        await d.s3.remove(storageKey);
-        return again;
-      }
-      await client.query(
-        `INSERT INTO assets (id, user_id, kind, origin, storage_key, size_bytes, duration_ms, expires_at)
-         VALUES ($1,$2,'video','live_buffer',$3,$4,$5,to_timestamp($6::double precision / 1000))`,
-        [assetId, m.user_id, storageKey, body.length, durationMs, now + d.pendingTtlH * 3600_000],
-      );
-      await client.query(
-        `INSERT INTO projects (id, user_id, moment_id, title, schema_version, revision, doc) VALUES ($1,$2,$3,$4,'1.0.0',1,$5)`,
-        [projectId, m.user_id, momentId, `${m.channel_login} · ${m.reason}`, JSON.stringify(doc)],
-      );
-      await client.query("UPDATE assets SET project_id = $2 WHERE id = $1", [assetId, projectId]);
-      if (gapMs > 0) {
-        await client.query("UPDATE moments SET signals = signals || $2::jsonb WHERE id = $1", [momentId, JSON.stringify({ gapMs })]);
-      }
-      const price = priceOf("vps", "cut_second");
-      await recordCost(client, {
-        provider: "vps", service: "cut_second", unit: price.unit, units: durationMs / 1000, unitCostUsd: price.unitCostUsd,
-        userId: m.user_id, monitorId: m.monitor_id, idempotencyKey: `cut:${momentId}`,
-      });
-      await client.query("COMMIT");
-    } catch (err) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      await d.s3.remove(storageKey).catch(() => undefined);
-      throw err;
-    } finally {
-      client.release();
-    }
-    return { assetId, projectId };
-  } finally {
+    return await persistCut({
+      pool, s3: d.s3, now, pendingTtlH: d.pendingTtlH, momentId,
+      monitor: { id: m.monitor_id, userId: m.user_id, channelId: m.channel_id, channelLogin: m.channel_login },
+      moment: { reason: m.reason, score: m.score, signals: m.signals },
+      profile: { aspect: m.aspect, padBeforeMs: m.pad_before_ms, padAfterMs: m.pad_after_ms },
+      body, video, origin: "live_buffer",
+      marginBeforeMs: Math.max(0, start - from),
+      marginAfterMs: Math.max(0, to - end),
+      gapMs, costSeconds: video.durationMs / 1000,
+    });  } finally {
     await rm(work, { recursive: true, force: true });
   }
-}
-
-async function existingResult(db: { query: Pool["query"] }, momentId: string): Promise<{ assetId: string; projectId: string } | null> {
-  const r = (
-    await db.query(
-      `SELECT p.id AS project_id, a.id AS asset_id FROM projects p JOIN assets a ON a.project_id = p.id
-       WHERE p.moment_id = $1 ORDER BY p.created_at LIMIT 1`,
-      [momentId],
-    )
-  ).rows[0];
-  return r ? { assetId: r.asset_id, projectId: r.project_id } : null;
 }

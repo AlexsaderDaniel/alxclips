@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb } from "@alx/db/testing";
-import type { ChatMessage, ChatStatus, Helix, connectChat } from "@alx/twitch";
+import type { ChatMessage, ChatStatus, HelixCore as Helix, connectChat } from "@alx/twitch";
 import { runWatch } from "../src/phase0/watch";
 
 const START = 1_700_000_000_000; // múltiplo de 5000

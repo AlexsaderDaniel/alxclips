@@ -1,8 +1,8 @@
 import type { Pool } from "pg";
 import { checkMonitorStart } from "@alx/credits";
-import { parseChannelLink, type Helix } from "@alx/twitch";
+import { parseChannelLink, type HelixCore } from "@alx/twitch";
 
-export type StartDeps = { pool: Pool; helix: Helix; captureModeBEnabled: boolean };
+export type StartDeps = { pool: Pool; helix: HelixCore; captureModeBEnabled: boolean };
 export type StartError = "link_invalido" | "canal_inexistente" | "limite" | "modo_b_desativado" | "modo_a_indisponivel";
 export type StartResult =
   | { monitorId: string; status: "waiting_live" | "pending" }

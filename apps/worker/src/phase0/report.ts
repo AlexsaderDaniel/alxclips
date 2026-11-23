@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Pool } from "pg";
-import type { Helix } from "@alx/twitch";
+import type { HelixCore } from "@alx/twitch";
 
 export type ReportRow = { momentId: string; link: string | null; score: number; reason: string; note?: "sem VOD" };
 
@@ -16,7 +16,7 @@ export function buildVodLink(videoId: string, offsetSec: number): string {
  */
 export async function buildReport(
   pool: Pool,
-  helix: Helix,
+  helix: HelixCore,
   monitorId: string,
   outDir = "reports",
 ): Promise<{ csvPath: string; rows: ReportRow[] }> {

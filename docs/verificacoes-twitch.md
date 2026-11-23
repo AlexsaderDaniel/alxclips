@@ -51,3 +51,15 @@ Fontes: https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/ e /refre
 
 ## Já verificado antes (design §3)
 `clips:edit` para Create Clip; Get Clips Download exige `editor:manage:clips` ou `channel:manage:clips`; `channel.chat.message` aceita token de usuário com `user:read:chat` para qualquer canal.
+
+## Clipes (Fase 1, modo A) — verificado em 23/11/2026 na referência oficial (dev.twitch.tv/docs/api/reference/clips)
+
+| Ponto | Fato |
+|---|---|
+| Create Clip | `POST /helix/clips?broadcaster_id=…&duration=…` (`duration` opcional, 5 a 60, precisão 0,1, padrão 30; também `title`). Token de usuário com `clips:edit`. Resposta **202** com `data[0].id` e `edit_url`. |
+| Erros do Create Clip | 400 categoria não clipável ou título reprovado; 401 token/escopo; **403** clipes desativados, restritos a seguidores/assinantes, ou usuário banido; **404** canal fora do ar ou inexistente. |
+| Quando o clipe existe | Chamar Get Clips com o id; se em **60 s** não vier, considerar que falhou (a página-guia fala em 15 s; usamos o limite maior da referência). |
+| Janela capturada | Até 90 s: cerca de 85 s antes da chamada e 5 s depois. |
+| Get Clips Download | `GET /helix/clips/downloads?editor_id=…&broadcaster_id=…&clip_id=…` (até 10 clipes). Token de usuário com `editor:manage:clips` ou `channel:manage:clips`; `editor_id` deve ser o dono do token. 100 req/min. Links **temporários**. |
+| Resposta do download | `data[]` com `clip_id`, `landscape_download_url` e `portrait_download_url` (ambos podem ser `null`). Clipes não encontrados ou sem acesso ficam **fora** da lista. **403** = usuário não é editor do canal. |
+| Alternativa não adotada | **Create Clip From VOD** (`POST /helix/videos/clips`, `vod_id` + `vod_offset` + `duration`, exige `editor:manage:clips`/`channel:manage:clips`): permite clipar um trecho exato da live em curso a partir da VOD. Pode substituir o Create Clip no modo A para cortar a janela certa em vez de “85 s antes da chamada”. Não implementado; fica como melhoria depois de testar o modo A real. |

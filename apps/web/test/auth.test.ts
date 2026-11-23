@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { handleCallback, handleLogin, handleLogout } from "../lib/auth";
+import { handleCallback, handleConnectChannel, handleLogin, handleLogout } from "../lib/auth";
 import { getSession, requireAdmin, requireUser, sealSession, SESSION_COOKIE, STATE_COOKIE } from "../lib/session";
 import type { WebConfig } from "../lib/config";
 
@@ -155,3 +155,59 @@ describe("sessão", () => {
   });
 });
 
+
+describe("conectar o próprio canal (modo A)", () => {
+  async function loggedIn(id: string, login: string) {
+    const { state, stateCookie } = await startFlow();
+    const res = await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id, login }) });
+    return `${SESSION_COOKIE}=${cookieOf(res, SESSION_COOKIE)}`;
+  }
+
+  it("sem sessão => 401", async () => {
+    const res = await handleConnectChannel(new Request("http://localhost:3000/api/auth/connect-channel"), { pool, cfg });
+    expect(res.status).toBe(401);
+  });
+
+  it("redireciona à Twitch pedindo leitura de chat, clips:edit e channel:manage:clips", async () => {
+    const cookie = await loggedIn("601", "dono1");
+    const res = await handleConnectChannel(new Request("http://localhost:3000/api/auth/connect-channel", { headers: { cookie } }), { pool, cfg });
+    expect(res.status).toBe(302);
+    const scope = new URL(res.headers.get("location") as string).searchParams.get("scope");
+    expect(scope?.split(" ").sort()).toEqual(["channel:manage:clips", "clips:edit", "user:read:chat"]);
+  });
+
+  it("callback de conexão marca o canal próprio e libera o download, mantendo a mesma conta", async () => {
+    const cookie = await loggedIn("602", "dono2");
+    const start = await handleConnectChannel(new Request("http://localhost:3000/api/auth/connect-channel", { headers: { cookie } }), { pool, cfg });
+    const state = new URL(start.headers.get("location") as string).searchParams.get("state") as string;
+    const stateCookie = cookieOf(start, STATE_COOKIE) as string;
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/token")) {
+        return new Response(JSON.stringify({ access_token: "A2", refresh_token: "R2", expires_in: 3600, scope: ["user:read:chat", "clips:edit", "channel:manage:clips"] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [{ id: "602", login: "dono2" }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const res = await handleCallback(
+      new Request(`http://localhost:3000/api/auth/callback?code=abc&state=${state}`, { headers: { cookie: `${cookie}; ${STATE_COOKIE}=${stateCookie}` } }),
+      { pool, cfg, fetchFn },
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/app/perfil");
+    const row = (await pool.query("SELECT c.own_channel_id, c.can_download_clips FROM twitch_connections c JOIN users u ON u.id = c.user_id WHERE u.twitch_user_id = '602'")).rows[0];
+    expect(row).toEqual({ own_channel_id: "602", can_download_clips: true });
+  });
+
+  it("se a Twitch devolver outra conta, recusa (403) e não grava nada", async () => {
+    const cookie = await loggedIn("603", "dono3");
+    const start = await handleConnectChannel(new Request("http://localhost:3000/api/auth/connect-channel", { headers: { cookie } }), { pool, cfg });
+    const state = new URL(start.headers.get("location") as string).searchParams.get("state") as string;
+    const stateCookie = cookieOf(start, STATE_COOKIE) as string;
+    const res = await handleCallback(
+      new Request(`http://localhost:3000/api/auth/callback?code=abc&state=${state}`, { headers: { cookie: `${cookie}; ${STATE_COOKIE}=${stateCookie}` } }),
+      { pool, cfg, fetchFn: fakeTwitch({ id: "999", login: "intruso" }) },
+    );
+    expect(res.status).toBe(403);
+    expect((await pool.query("SELECT 1 FROM users WHERE twitch_user_id = '999'")).rowCount).toBe(0);
+  });
+});

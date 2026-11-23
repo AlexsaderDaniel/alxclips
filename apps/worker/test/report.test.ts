@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb } from "@alx/db/testing";
-import type { Helix } from "@alx/twitch";
+import type { HelixCore as Helix } from "@alx/twitch";
 import { approvalRate, importVerdicts } from "../src/phase0/verdicts";
 import { buildReport, buildVodLink } from "../src/phase0/report";
 

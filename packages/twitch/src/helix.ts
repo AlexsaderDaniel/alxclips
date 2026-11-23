@@ -19,12 +19,21 @@ export class HelixRateLimitError extends HelixError {
   }
 }
 
+/** O que a observação de chat e o início de monitor usam (os clipes ficam em Helix completo). */
+export type HelixCore = Pick<Helix, "getSelf" | "getUserByLogin" | "getStream" | "getLatestArchive">;
+
 export interface Helix {
   getSelf(): Promise<{ id: string; login: string }>;
   getUserByLogin(login: string): Promise<{ id: string; login: string } | null>;
   /** `null` = offline. */
   getStream(userId: string): Promise<{ id: string; startedAt: number } | null>;
   getLatestArchive(userId: string): Promise<{ id: string; createdAt: number } | null>;
+  /** Create Clip (precisa de clips:edit). `durationSec` fica entre 5 e 60. A canal fora do ar, a API responde 404. */
+  createClip(broadcasterId: string, durationSec: number): Promise<{ clipId: string }>;
+  /** Get Clips por id. `null` enquanto o clipe ainda não existe. */
+  getClip(clipId: string): Promise<{ id: string; duration: number } | null>;
+  /** Get Clips Download (precisa de editor:manage:clips ou channel:manage:clips). `null` se o clipe não vier na lista. */
+  getClipDownload(editorId: string, broadcasterId: string, clipId: string): Promise<{ landscapeUrl: string | null; portraitUrl: string | null } | null>;
 }
 
 export function createHelix(o: {
@@ -39,11 +48,12 @@ export function createHelix(o: {
   const now = o.now ?? Date.now;
 
   /** GET com uma segunda tentativa se o token for recusado (getToken pode renová-lo). */
-  async function get(path: string, params: Record<string, string> = {}): Promise<Record<string, string>[]> {
+  async function get(path: string, params: Record<string, string> = {}, method: "GET" | "POST" = "GET"): Promise<Record<string, string>[]> {
     for (let attempt = 0; attempt < 2; attempt++) {
       const url = new URL(base + path);
       for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
       const res = await fetchFn(url.toString(), {
+        method,
         headers: { Authorization: `Bearer ${await o.getToken()}`, "Client-Id": o.clientId },
       });
       if (res.status === 401) {
@@ -73,6 +83,24 @@ export function createHelix(o: {
     async getStream(userId) {
       const [s] = await get("/streams", { user_id: userId });
       return s ? { id: s.id as string, startedAt: Date.parse(s.started_at as string) } : null;
+    },
+    async createClip(broadcasterId, durationSec) {
+      const duration = Math.min(60, Math.max(5, Math.round(durationSec * 10) / 10));
+      const [c] = await get("/clips", { broadcaster_id: broadcasterId, duration: String(duration) }, "POST");
+      if (!c) throw new HelixError(202, "Create Clip não devolveu o clipe");
+      return { clipId: c.id as string };
+    },
+    async getClip(clipId) {
+      const [c] = await get("/clips", { id: clipId });
+      return c ? { id: c.id as string, duration: Number(c.duration) } : null;
+    },
+    async getClipDownload(editorId, broadcasterId, clipId) {
+      const [d] = await get("/clips/downloads", { editor_id: editorId, broadcaster_id: broadcasterId, clip_id: clipId });
+      if (!d) return null;
+      return {
+        landscapeUrl: (d.landscape_download_url as string | null) ?? null,
+        portraitUrl: (d.portrait_download_url as string | null) ?? null,
+      };
     },
     async getLatestArchive(userId) {
       const [v] = await get("/videos", { user_id: userId, type: "archive", first: "1" });
