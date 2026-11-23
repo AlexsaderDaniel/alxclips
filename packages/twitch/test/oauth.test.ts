@@ -76,3 +76,20 @@ describe("refreshToken", () => {
     await expect(refreshToken({ clientId: "c", clientSecret: "s", refreshToken: "r" }, fetchFn, () => NOW)).rejects.toMatchObject({ status: 401 });
   });
 });
+
+describe("oauthBase configurável (servidor OAuth falso)", () => {
+  it("buildAuthUrl usa a base informada", () => {
+    const url = new URL(buildAuthUrl({ clientId: "c", redirectUri: "http://x/cb", scopes: ["a"], state: "s", oauthBase: "http://localhost:4000/oauth2" }));
+    expect(url.origin + url.pathname).toBe("http://localhost:4000/oauth2/authorize");
+  });
+
+  it("exchangeCode posta na base informada", async () => {
+    let called = "";
+    const fetchFn = (async (u: string) => {
+      called = u;
+      return ok({ access_token: "a", refresh_token: "r", expires_in: 10, scope: [] });
+    }) as unknown as typeof fetch;
+    await exchangeCode({ clientId: "c", clientSecret: "s", redirectUri: "http://x/cb", code: "k", oauthBase: "http://localhost:4000/oauth2" }, fetchFn, () => NOW);
+    expect(called).toBe("http://localhost:4000/oauth2/token");
+  });
+});

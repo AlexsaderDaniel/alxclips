@@ -1,5 +1,4 @@
-const AUTHORIZE_URL = "https://id.twitch.tv/oauth2/authorize";
-const TOKEN_URL = "https://id.twitch.tv/oauth2/token";
+﻿const DEFAULT_OAUTH_BASE = "https://id.twitch.tv/oauth2";
 
 export type TokenSet = { accessToken: string; refreshToken: string; expiresAt: number; scopes: string[] };
 
@@ -9,8 +8,8 @@ export class TwitchOAuthError extends Error {
   }
 }
 
-export function buildAuthUrl(o: { clientId: string; redirectUri: string; scopes: string[]; state: string; forceVerify?: boolean }): string {
-  const url = new URL(AUTHORIZE_URL);
+export function buildAuthUrl(o: { clientId: string; redirectUri: string; scopes: string[]; state: string; forceVerify?: boolean; oauthBase?: string }): string {
+  const url = new URL(`${o.oauthBase ?? DEFAULT_OAUTH_BASE}/authorize`);
   url.searchParams.set("client_id", o.clientId);
   url.searchParams.set("redirect_uri", o.redirectUri);
   url.searchParams.set("response_type", "code");
@@ -20,8 +19,8 @@ export function buildAuthUrl(o: { clientId: string; redirectUri: string; scopes:
   return url.toString();
 }
 
-async function tokenRequest(body: Record<string, string>, fetchFn: typeof fetch, now: () => number): Promise<TokenSet> {
-  const res = await fetchFn(TOKEN_URL, {
+async function tokenRequest(body: Record<string, string>, fetchFn: typeof fetch, now: () => number, oauthBase = DEFAULT_OAUTH_BASE): Promise<TokenSet> {
+  const res = await fetchFn(`${oauthBase}/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(body),
@@ -46,7 +45,7 @@ async function tokenRequest(body: Record<string, string>, fetchFn: typeof fetch,
 }
 
 export function exchangeCode(
-  o: { clientId: string; clientSecret: string; redirectUri: string; code: string },
+  o: { clientId: string; clientSecret: string; redirectUri: string; code: string; oauthBase?: string },
   fetchFn: typeof fetch = fetch,
   now: () => number = Date.now,
 ): Promise<TokenSet> {
@@ -54,11 +53,12 @@ export function exchangeCode(
     { client_id: o.clientId, client_secret: o.clientSecret, code: o.code, grant_type: "authorization_code", redirect_uri: o.redirectUri },
     fetchFn,
     now,
+    o.oauthBase,
   );
 }
 
 export function refreshToken(
-  o: { clientId: string; clientSecret: string; refreshToken: string },
+  o: { clientId: string; clientSecret: string; refreshToken: string; oauthBase?: string },
   fetchFn: typeof fetch = fetch,
   now: () => number = Date.now,
 ): Promise<TokenSet> {
@@ -66,5 +66,7 @@ export function refreshToken(
     { grant_type: "refresh_token", refresh_token: o.refreshToken, client_id: o.clientId, client_secret: o.clientSecret },
     fetchFn,
     now,
+    o.oauthBase,
   );
 }
+
