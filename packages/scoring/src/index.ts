@@ -1,3 +1,5 @@
 export type { ChatEvent, ChatWindow } from "./types";
 export { isLaugh } from "./laugh";
 export { ChatAggregator } from "./aggregator";
+export { scoreWindow, thresholdFor, DEFAULT_SCORING } from "./score";
+export type { ScoredWindow, ScoringConfig } from "./score";
