@@ -54,7 +54,8 @@ describe("exchangeCode", () => {
     const p = exchangeCode({ clientId: "cid", clientSecret: "SEGREDO", redirectUri: "x", code: "c" }, fetchFn, () => NOW);
     await expect(p).rejects.toBeInstanceOf(TwitchOAuthError);
     await expect(p).rejects.toThrow(/400/);
-    await expect(p).rejects.not.toThrow(/SEGREDO/);
+    const err = (await p.catch((e: unknown) => e)) as Error;
+    expect(err.message).not.toContain("SEGREDO");
   });
 });
 

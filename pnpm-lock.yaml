@@ -21,6 +21,18 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15))
 
+  apps/worker:
+    dependencies:
+      '@alx/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@alx/scoring':
+        specifier: workspace:*
+        version: link:../../packages/scoring
+      '@alx/twitch':
+        specifier: workspace:*
+        version: link:../../packages/twitch
+
   packages/db:
     dependencies:
       pg:
@@ -32,6 +44,8 @@ importers:
         version: 8.23.1
 
   packages/scoring: {}
+
+  packages/twitch: {}
 
 packages:
 
