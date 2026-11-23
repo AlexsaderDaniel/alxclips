@@ -68,6 +68,24 @@ describe("ChatAggregator", () => {
     expect(w).toMatchObject({ windowStart: 5000, msgs: 1 });
   });
 
+  it("drain fecha a janela parcial com mensagens e depois não devolve mais nada", () => {
+    const a = new ChatAggregator();
+    a.push(ev(5000, "u1"));
+    a.push(ev(6000, "u2"));
+    expect(a.drain()).toEqual([
+      { windowStart: 5000, windowMs: 5000, msgs: 2, uniqueChatters: 2, emoteMsgs: 0, laughMsgs: 0 },
+    ]);
+    expect(a.drain()).toEqual([]);
+  });
+
+  it("drain sem mensagens na janela corrente não devolve nada", () => {
+    const a = new ChatAggregator();
+    expect(a.drain()).toEqual([]);
+    a.push(ev(0, "u1"));
+    a.flush(5000);
+    expect(a.drain()).toEqual([]);
+  });
+
   it("aceita janelas de outro tamanho", () => {
     const a = new ChatAggregator(1000);
     a.push(ev(0, "u1"));

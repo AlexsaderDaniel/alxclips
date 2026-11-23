@@ -38,6 +38,11 @@ export class ChatAggregator {
     return out;
   }
 
+  /** Fecha a janela corrente se ela já tem mensagens (fim da live ou do chat). Sem mensagens, não devolve nada. */
+  drain(): ChatWindow[] {
+    return this.cursor !== null && this.cur.msgs > 0 ? [this.closeCurrent()] : [];
+  }
+
   private closeCurrent(): ChatWindow {
     const w: ChatWindow = {
       windowStart: this.cursor as number,
