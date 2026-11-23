@@ -1,0 +1,171 @@
+import type { Pool } from "pg";
+import type { MomentView } from "@alx/db";
+import type { S3Like } from "@alx/storage";
+import { guard, isUuid, json, readJson } from "./http";
+import { requireUser } from "./session";
+
+export type MomentDeps = { pool: Pool; secret?: string; s3: S3Like; adjustMarginMs: number };
+
+const STATES = ["pending", "approved", "discarded", "expired"];
+const NOT_FOUND = () => json(404, { error: "Corte não encontrado." });
+
+const SELECT_VIEW = `
+  SELECT m.id, m.monitor_id, m.score::float AS score, m.reason, m.state,
+         floor(extract(epoch FROM m.start_ts) * 1000)::bigint AS s, floor(extract(epoch FROM m.end_ts) * 1000)::bigint AS e,
+         mo.channel_login,
+         (SELECT a.id FROM projects p JOIN assets a ON a.project_id = p.id WHERE p.moment_id = m.id AND a.deleted_at IS NULL LIMIT 1) AS asset_id
+  FROM moments m JOIN monitors mo ON mo.id = m.monitor_id`;
+
+const toView = (r: Record<string, any>): MomentView => ({
+  id: r.id, monitorId: r.monitor_id, score: r.score, reason: r.reason, state: r.state,
+  startTs: Number(r.s), endTs: Number(r.e), channelLogin: r.channel_login, ...(r.asset_id ? { assetId: r.asset_id } : {}),
+});
+
+export function handleListMoments(req: Request, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    const q = new URL(req.url).searchParams;
+    const state = q.get("state");
+    const monitorId = q.get("monitorId");
+    if (state && !STATES.includes(state)) return json(422, { error: "Estado inválido." });
+    if (monitorId && !isUuid(monitorId)) return json(422, { error: "Monitor inválido." });
+    const rows = (
+      await d.pool.query(
+        `${SELECT_VIEW} WHERE mo.user_id = $1 AND ($2::text IS NULL OR m.state = $2) AND ($3::uuid IS NULL OR m.monitor_id = $3)
+         ORDER BY m.created_at DESC, m.id LIMIT 200`,
+        [s.userId, state, monitorId],
+      )
+    ).rows;
+    return json(200, rows.map(toView));
+  });
+}
+
+type Owned = { id: string; state: string; signals: Record<string, any>; project_id: string | null; asset_id: string | null; asset_deleted: boolean };
+
+async function loadOwned(pool: Pool, userId: string, momentId: string): Promise<Owned | null> {
+  if (!isUuid(momentId)) return null;
+  const r = (
+    await pool.query(
+      `SELECT m.id, m.state, m.signals, p.id AS project_id, a.id AS asset_id, (a.deleted_at IS NOT NULL) AS asset_deleted
+       FROM moments m JOIN monitors mo ON mo.id = m.monitor_id
+       LEFT JOIN projects p ON p.moment_id = m.id LEFT JOIN assets a ON a.project_id = p.id
+       WHERE m.id = $1 AND mo.user_id = $2 ORDER BY p.created_at LIMIT 1`,
+      [momentId, userId],
+    )
+  ).rows[0];
+  return r ?? null;
+}
+
+export function handleApprove(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    const m = await loadOwned(d.pool, s.userId, momentId);
+    if (!m) return NOT_FOUND();
+    if (m.state === "expired") return json(410, { error: "Esse trecho já saiu do buffer." });
+    if (!m.project_id || m.asset_deleted) return json(410, { error: "O arquivo desse corte já foi apagado." });
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      if (m.state !== "approved") {
+        const adj = (m.signals.adjust ?? {}) as { startAdjustMs?: number; endAdjustMs?: number };
+        await client.query("UPDATE moments SET state = 'approved', decided_at = now() WHERE id = $1", [momentId]);
+        await client.query("UPDATE assets SET expires_at = NULL WHERE id = $1", [m.asset_id]);
+        await client.query(
+          `INSERT INTO moment_feedback (moment_id, user_id, decision, start_adjust_ms, end_adjust_ms) VALUES ($1,$2,'approved',$3,$4)`,
+          [momentId, s.userId, adj.startAdjustMs ?? 0, adj.endAdjustMs ?? 0],
+        );
+      }
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    return json(200, { projectId: m.project_id });
+  });
+}
+
+export function handleDiscard(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    const m = await loadOwned(d.pool, s.userId, momentId);
+    if (!m) return NOT_FOUND();
+    if (m.state === "approved") return json(409, { error: "Esse corte já foi aprovado." });
+    if (m.state === "discarded") return json(200, { ok: true });
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("UPDATE moments SET state = 'discarded', decided_at = now() WHERE id = $1", [momentId]);
+      if (m.asset_id) await client.query("UPDATE assets SET expires_at = now() WHERE id = $1 AND deleted_at IS NULL", [m.asset_id]);
+      await client.query("INSERT INTO moment_feedback (moment_id, user_id, decision) VALUES ($1,$2,'discarded')", [momentId, s.userId]);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    return json(200, { ok: true });
+  });
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    const m = await loadOwned(d.pool, s.userId, momentId);
+    if (!m) return NOT_FOUND();
+    const b = await readJson(req);
+    if (!b || typeof b.startAdjustMs !== "number" || typeof b.endAdjustMs !== "number" || !Number.isFinite(b.startAdjustMs) || !Number.isFinite(b.endAdjustMs)) {
+      return json(422, { error: "Informe startAdjustMs e endAdjustMs em milissegundos." });
+    }
+    if (!m.project_id || m.asset_deleted || m.state === "expired") return json(410, { error: "O arquivo desse corte não está mais disponível." });
+    const start = clamp(Math.round(b.startAdjustMs), -d.adjustMarginMs, d.adjustMarginMs);
+    const end = clamp(Math.round(b.endAdjustMs), -d.adjustMarginMs, d.adjustMarginMs);
+
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const p = (await client.query("SELECT doc, revision FROM projects WHERE id = $1 FOR UPDATE", [m.project_id])).rows[0];
+      const doc = p.doc as { revision: number; assets: { durationMs?: number }[]; tracks: { clips: { type: string; inMs: number; outMs: number }[] }[] };
+      const clip = doc.tracks[0]?.clips.find((c) => c.type === "media");
+      if (!clip) throw new Error("Projeto sem clipe de vídeo");
+      const original = (m.signals.originalClip as { inMs: number; outMs: number } | undefined) ?? { inMs: clip.inMs, outMs: clip.outMs };
+      const maxMs = doc.assets[0]?.durationMs ?? original.outMs + d.adjustMarginMs;
+      const nextIn = clamp(original.inMs + start, 0, maxMs - 1);
+      const nextOut = clamp(original.outMs + end, nextIn + 1, maxMs);
+      clip.inMs = nextIn;
+      clip.outMs = nextOut;
+      const revision = p.revision + 1;
+      doc.revision = revision;
+      await client.query("UPDATE projects SET doc = $2, revision = $3, updated_at = now() WHERE id = $1", [m.project_id, JSON.stringify(doc), revision]);
+      await client.query("UPDATE moments SET signals = signals || $2::jsonb WHERE id = $1", [
+        momentId,
+        JSON.stringify({ originalClip: original, adjust: { startAdjustMs: start, endAdjustMs: end } }),
+      ]);
+      await client.query(
+        "UPDATE moment_feedback SET start_adjust_ms = $2, end_adjust_ms = $3 WHERE moment_id = $1 AND decision = 'approved'",
+        [momentId, start, end],
+      );
+      await client.query("COMMIT");
+      return json(200, { startAdjustMs: start, endAdjustMs: end, inMs: nextIn, outMs: nextOut, revision });
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  });
+}
+
+export function handleAssetUrl(req: Request, assetId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(assetId)) return json(404, { error: "Arquivo não encontrado." });
+    const a = (await d.pool.query("SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
+    if (!a) return json(404, { error: "Arquivo não encontrado." });
+    return json(200, { url: await d.s3.signedGetUrl(a.storage_key, 600) });
+  });
+}

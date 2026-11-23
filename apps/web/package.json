@@ -10,6 +10,8 @@
   "dependencies": {
     "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
+    "@alx/project": "workspace:*",
+    "@alx/storage": "workspace:*",
     "@alx/twitch": "workspace:*",
     "@alx/worker": "workspace:*",
     "iron-session": "^9.1.1",

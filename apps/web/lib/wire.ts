@@ -1,3 +1,4 @@
+import { createS3, s3ConfigFromEnv, type S3Like } from "@alx/storage";
 import { createHelix, makeUserTokenProvider } from "@alx/twitch";
 import { startMonitor } from "@alx/worker/monitor/start";
 import { configFromEnv } from "./config";
@@ -14,4 +15,13 @@ export function startForUser() {
     const helix = createHelix({ clientId: cfg.clientId, getToken, baseUrl: cfg.apiBase });
     return startMonitor({ pool, helix, captureModeBEnabled: process.env.CAPTURE_MODE_B_ENABLED === "true" }, userId, link);
   };
+}
+const g = globalThis as unknown as { __alxS3?: S3Like };
+export function getS3(): S3Like {
+  g.__alxS3 ??= createS3(s3ConfigFromEnv());
+  return g.__alxS3;
+}
+
+export function momentDeps() {
+  return { pool: getPool(), s3: getS3(), adjustMarginMs: Number(process.env.ADJUST_MARGIN_MS ?? 5000) };
 }

@@ -57,6 +57,12 @@ importers:
       '@alx/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@alx/project':
+        specifier: workspace:*
+        version: link:../../packages/project
+      '@alx/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@alx/twitch':
         specifier: workspace:*
         version: link:../../packages/twitch

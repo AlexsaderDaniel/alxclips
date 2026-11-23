@@ -9,7 +9,7 @@ try {
 }
 
 const config: NextConfig = {
-  transpilePackages: ["@alx/db", "@alx/twitch", "@alx/project", "@alx/credits", "@alx/costs", "@alx/worker"],
+  transpilePackages: ["@alx/db", "@alx/twitch", "@alx/project", "@alx/credits", "@alx/costs", "@alx/worker", "@alx/storage"],
   serverExternalPackages: ["pg"],
 };
 

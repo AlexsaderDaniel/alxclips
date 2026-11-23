@@ -1,0 +1,216 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { migrate } from "@alx/db";
+import { resetTestDb, seedUser } from "@alx/db/testing";
+import { MemoryS3 } from "@alx/storage";
+import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
+import { handleAdjust, handleApprove, handleAssetUrl, handleDiscard, handleListMoments } from "../lib/moments";
+import { sealSession, SESSION_COOKIE } from "../lib/session";
+
+const SECRET = "s".repeat(40);
+let pool: Pool;
+const s3 = new MemoryS3();
+beforeAll(async () => {
+  pool = await resetTestDb();
+  await migrate(pool);
+});
+afterAll(async () => {
+  await pool.end();
+});
+beforeEach(async () => {
+  await pool.query("TRUNCATE users CASCADE");
+});
+
+const d = () => ({ pool, secret: SECRET, s3, adjustMarginMs: 5000 });
+async function as(userId: string, url: string, init: RequestInit = {}) {
+  const c = await sealSession({ userId, role: "user" }, SECRET);
+  return new Request(url, { ...init, headers: { cookie: `${SESSION_COOKIE}=${c}`, "content-type": "application/json" } });
+}
+const post = (body?: unknown) => ({ method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** Usuário com monitor, momento pendente, asset e projeto (clipe: in 3200, out 41000, asset de 44 s). */
+async function seedCut(userId: string, o: { state?: string; createdOffsetSec?: number } = {}) {
+  const prof = (await pool.query("INSERT INTO cut_profiles (user_id, name) VALUES ($1,'p') RETURNING id", [userId])).rows[0].id;
+  const monitorId = (
+    await pool.query(
+      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status) VALUES ($1,$2,'canal','buffer',$3,'running') RETURNING id`,
+      [userId, `c${randomUUID().slice(0, 6)}`, prof],
+    )
+  ).rows[0].id;
+  const momentId = (
+    await pool.query(
+      `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, state, created_at)
+       VALUES ($1, now(), now() + interval '20 s', now() + interval '10 s', 0.77, 'chat_spike', 'buffer', $2, now() + ($3 || ' seconds')::interval) RETURNING id`,
+      [monitorId, o.state ?? "pending", String(o.createdOffsetSec ?? 0)],
+    )
+  ).rows[0].id;
+  const assetId = randomUUID();
+  const projectId = randomUUID();
+  const doc: any = structuredClone(example);
+  doc.id = projectId;
+  doc.assets[0].id = assetId;
+  doc.assets[0].storageKey = `cuts/${userId}/${assetId}.mp4`;
+  doc.tracks[0].clips[0].assetId = assetId;
+  await s3.put(doc.assets[0].storageKey, "video");
+  await pool.query("INSERT INTO assets (id, user_id, kind, origin, storage_key, duration_ms, expires_at) VALUES ($1,$2,'video','live_buffer',$3,44000, now() + interval '48 hours')", [assetId, userId, doc.assets[0].storageKey]);
+  await pool.query("INSERT INTO projects (id, user_id, moment_id, title, schema_version, revision, doc) VALUES ($1,$2,$3,'t','1.0.0',1,$4)", [projectId, userId, momentId, JSON.stringify(doc)]);
+  await pool.query("UPDATE assets SET project_id = $2 WHERE id = $1", [assetId, projectId]);
+  return { monitorId, momentId, assetId, projectId };
+}
+
+describe("lista de momentos", () => {
+  it("devolve só os do usuário, do mais novo ao mais antigo, com assetId", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const m1 = await seedCut(a, { createdOffsetSec: 0 });
+    const m2 = await seedCut(a, { createdOffsetSec: 10 });
+    await seedCut(b);
+    const res = await handleListMoments(await as(a, "http://x/api/moments?state=pending"), d());
+    const list = (await res.json()) as { id: string; assetId?: string; score: number; reason: string }[];
+    expect(list.map((m) => m.id)).toEqual([m2.momentId, m1.momentId]);
+    expect(list[0]).toMatchObject({ assetId: m2.assetId, reason: "chat_spike" });
+    expect(list[0]!.score).toBeCloseTo(0.77);
+  });
+
+  it("filtra por estado e por monitor", async () => {
+    const a = await seedUser(pool);
+    const p = await seedCut(a);
+    const ap = await seedCut(a, { state: "approved" });
+    const byState = (await (await handleListMoments(await as(a, "http://x/api/moments?state=approved"), d())).json()) as { id: string }[];
+    expect(byState.map((m) => m.id)).toEqual([ap.momentId]);
+    const byMon = (await (await handleListMoments(await as(a, `http://x/api/moments?monitorId=${p.monitorId}`), d())).json()) as { id: string }[];
+    expect(byMon.map((m) => m.id)).toEqual([p.momentId]);
+  });
+
+  it("estado ou monitor inválidos => 422; sem sessão => 401", async () => {
+    const a = await seedUser(pool);
+    expect((await handleListMoments(await as(a, "http://x/api/moments?state=banana"), d())).status).toBe(422);
+    expect((await handleListMoments(await as(a, "http://x/api/moments?monitorId=xx"), d())).status).toBe(422);
+    expect((await handleListMoments(new Request("http://x/api/moments"), d())).status).toBe(401);
+  });
+});
+
+describe("aprovar, descartar e ajustar", () => {
+  it("aprovar grava feedback, estado, tira a validade do asset e devolve o projeto", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const res = await handleApprove(await as(a, `http://x/api/moments/${c.momentId}/approve`, post()), c.momentId, d());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ projectId: c.projectId });
+    expect((await pool.query("SELECT state, decided_at IS NOT NULL AS decided FROM moments WHERE id = $1", [c.momentId])).rows[0]).toEqual({ state: "approved", decided_at: undefined, decided: true });
+    expect((await pool.query("SELECT expires_at FROM assets WHERE id = $1", [c.assetId])).rows[0].expires_at).toBeNull();
+    const fb = (await pool.query("SELECT decision, user_id FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows;
+    expect(fb).toEqual([{ decision: "approved", user_id: a }]);
+  });
+
+  it("aprovar duas vezes é idempotente (um só feedback)", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    for (let i = 0; i < 2; i++) expect((await handleApprove(await as(a, `http://x/api/moments/${c.momentId}/approve`, post()), c.momentId, d())).status).toBe(200);
+    expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
+  });
+
+  it("descartar marca descartado, vence o asset para a faxina e é idempotente", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    for (let i = 0; i < 2; i++) expect((await handleDiscard(await as(a, `http://x/api/moments/${c.momentId}/discard`, post()), c.momentId, d())).status).toBe(200);
+    expect((await pool.query("SELECT state FROM moments WHERE id = $1", [c.momentId])).rows[0].state).toBe("discarded");
+    expect((await pool.query("SELECT expires_at <= now() AS vencido FROM assets WHERE id = $1", [c.assetId])).rows[0].vencido).toBe(true);
+    expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
+  });
+
+  it("descartar um corte já aprovado => 409; aprovar um expirado => 410", async () => {
+    const a = await seedUser(pool);
+    const ap = await seedCut(a, { state: "approved" });
+    expect((await handleDiscard(await as(a, `http://x/api/moments/${ap.momentId}/discard`, post()), ap.momentId, d())).status).toBe(409);
+    const ex = await seedCut(a, { state: "expired" });
+    expect((await handleApprove(await as(a, `http://x/api/moments/${ex.momentId}/approve`, post()), ex.momentId, d())).status).toBe(410);
+  });
+
+  it("ajuste acima da margem é limitado (não rejeitado) e muda o clipe do projeto", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const res = await handleAdjust(await as(a, `http://x/api/moments/${c.momentId}/adjust`, post({ startAdjustMs: -9000, endAdjustMs: 2000 })), c.momentId, d());
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { startAdjustMs: number; endAdjustMs: number; revision: number };
+    expect(body).toMatchObject({ startAdjustMs: -5000, endAdjustMs: 2000 });
+    const doc = (await pool.query("SELECT doc, revision FROM projects WHERE id = $1", [c.projectId])).rows[0];
+    const clip = doc.doc.tracks[0].clips[0];
+    expect([clip.inMs, clip.outMs]).toEqual([3200 - 5000 < 0 ? 0 : 3200 - 5000, 41000 + 2000]);
+    expect(doc.revision).toBe(2);
+    expect(doc.doc.revision).toBe(2);
+  });
+
+  it("ajustar de novo parte do corte original, não acumula", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await handleAdjust(await as(a, `http://x/api/moments/${c.momentId}/adjust`, post({ startAdjustMs: 1000, endAdjustMs: 1000 })), c.momentId, d());
+    await handleAdjust(await as(a, `http://x/api/moments/${c.momentId}/adjust`, post({ startAdjustMs: 1000, endAdjustMs: -1000 })), c.momentId, d());
+    const clip = (await pool.query("SELECT doc FROM projects WHERE id = $1", [c.projectId])).rows[0].doc.tracks[0].clips[0];
+    expect([clip.inMs, clip.outMs]).toEqual([4200, 40000]);
+  });
+
+  it("o ajuste vai para o feedback quando o corte é aprovado", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await handleAdjust(await as(a, `http://x/api/moments/${c.momentId}/adjust`, post({ startAdjustMs: -1500, endAdjustMs: 2500 })), c.momentId, d());
+    await handleApprove(await as(a, `http://x/api/moments/${c.momentId}/approve`, post()), c.momentId, d());
+    const fb = (await pool.query("SELECT start_adjust_ms, end_adjust_ms FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0];
+    expect(fb).toEqual({ start_adjust_ms: -1500, end_adjust_ms: 2500 });
+  });
+
+  it("ajuste nunca passa dos limites do arquivo nem inverte o clipe", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await handleAdjust(await as(a, `http://x/api/moments/${c.momentId}/adjust`, post({ startAdjustMs: 5000, endAdjustMs: -5000 })), c.momentId, d());
+    const clip = (await pool.query("SELECT doc FROM projects WHERE id = $1", [c.projectId])).rows[0].doc.tracks[0].clips[0];
+    expect(clip.outMs).toBeGreaterThan(clip.inMs);
+    expect(clip.outMs).toBeLessThanOrEqual(44000);
+    expect(clip.inMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("corpo de ajuste inválido => 422", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const res = await handleAdjust(await as(a, `http://x/api/moments/${c.momentId}/adjust`, post({ startAdjustMs: "x", endAdjustMs: 1 })), c.momentId, d());
+    expect(res.status).toBe(422);
+  });
+});
+
+describe("isolamento entre usuários (item 5 do Review Focus)", () => {
+  it("aprovar, descartar, ajustar e pedir link do corte de outro usuário => 404 e nada muda", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const c = await seedCut(b);
+    expect((await handleApprove(await as(a, "http://x/", post()), c.momentId, d())).status).toBe(404);
+    expect((await handleDiscard(await as(a, "http://x/", post()), c.momentId, d())).status).toBe(404);
+    expect((await handleAdjust(await as(a, "http://x/", post({ startAdjustMs: 0, endAdjustMs: 0 })), c.momentId, d())).status).toBe(404);
+    expect((await handleAssetUrl(await as(a, "http://x/"), c.assetId, d())).status).toBe(404);
+    expect((await pool.query("SELECT state FROM moments WHERE id = $1", [c.momentId])).rows[0].state).toBe("pending");
+    expect((await pool.query("SELECT count(*)::int n FROM moment_feedback")).rows[0].n).toBe(0);
+  });
+
+  it("id que não é uuid => 404", async () => {
+    const a = await seedUser(pool);
+    expect((await handleApprove(await as(a, "http://x/", post()), "xx", d())).status).toBe(404);
+    expect((await handleAssetUrl(await as(a, "http://x/"), "xx", d())).status).toBe(404);
+  });
+});
+
+describe("link do arquivo", () => {
+  it("o dono recebe um link com validade de 10 min", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const res = await handleAssetUrl(await as(a, "http://x/"), c.assetId, d());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { url: string }).url).toMatch(/ttl=600$/);
+  });
+
+  it("arquivo já apagado => 404", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await pool.query("UPDATE assets SET deleted_at = now() WHERE id = $1", [c.assetId]);
+    expect((await handleAssetUrl(await as(a, "http://x/"), c.assetId, d())).status).toBe(404);
+  });
+});
