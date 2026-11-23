@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import example from "./fixtures/exemplo-corte.v1.json";
 import { readProject, UnsupportedProjectVersionError, validateProject } from "../src/index";
 

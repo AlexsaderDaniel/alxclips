@@ -1,4 +1,4 @@
-﻿import { Ajv2020 } from "ajv/dist/2020.js";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import schema from "../schema/projeto.v1.schema.json" with { type: "json" };
 import type { Clip, Project } from "./types";

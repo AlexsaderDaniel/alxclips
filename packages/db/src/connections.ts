@@ -1,4 +1,4 @@
-﻿import type { Pool } from "pg";
+import type { Pool } from "pg";
 import { decryptToken, encryptToken } from "./secrets";
 
 export type TokenSet = { accessToken: string; refreshToken: string; expiresAt: number; scopes: string[] };

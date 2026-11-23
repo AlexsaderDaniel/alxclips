@@ -1,4 +1,4 @@
-﻿const DEFAULT_OAUTH_BASE = "https://id.twitch.tv/oauth2";
+const DEFAULT_OAUTH_BASE = "https://id.twitch.tv/oauth2";
 
 export type TokenSet = { accessToken: string; refreshToken: string; expiresAt: number; scopes: string[] };
 

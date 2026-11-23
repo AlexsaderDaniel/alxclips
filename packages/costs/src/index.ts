@@ -1,2 +1,2 @@
-﻿export { recordCost, type CostEventInput } from "./record";
+export { recordCost, type CostEventInput } from "./record";
 export { priceOf } from "./prices";

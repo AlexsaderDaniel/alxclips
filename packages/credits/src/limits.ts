@@ -1,4 +1,4 @@
-﻿import type { Queryable } from "@alx/db";
+import type { Queryable } from "@alx/db";
 import { getBalance } from "./ledger";
 
 export type MonitorStartCheck =

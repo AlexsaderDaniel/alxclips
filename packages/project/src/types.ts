@@ -1,4 +1,4 @@
-﻿export type CreatedBy = { kind: "ai" | "user" | "system"; actor: string; params?: Record<string, unknown> };
+export type CreatedBy = { kind: "ai" | "user" | "system"; actor: string; params?: Record<string, unknown> };
 export type Format = { aspect: "9:16" | "16:9"; width: number; height: number; fps: 24 | 25 | 30 | 60 };
 export type Crop = { x: number; y: number; w: number; h: number };
 export type Transform = {

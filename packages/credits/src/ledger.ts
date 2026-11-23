@@ -1,4 +1,4 @@
-﻿import type { Pool } from "pg";
+import type { Pool } from "pg";
 import type { Queryable } from "@alx/db";
 
 export class InsufficientCreditsError extends Error {

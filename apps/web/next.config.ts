@@ -1,0 +1,16 @@
+import { resolve } from "node:path";
+import type { NextConfig } from "next";
+
+// O .env fica na raiz do monorepo.
+try {
+  process.loadEnvFile(resolve(import.meta.dirname, "../../.env"));
+} catch {
+  // sem .env: variáveis vêm do ambiente
+}
+
+const config: NextConfig = {
+  transpilePackages: ["@alx/db", "@alx/twitch", "@alx/project", "@alx/credits", "@alx/costs"],
+  serverExternalPackages: ["pg"],
+};
+
+export default config;

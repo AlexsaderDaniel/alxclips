@@ -1,4 +1,4 @@
-﻿type Price = { unit: string; unitCostUsd: number };
+type Price = { unit: string; unitCostUsd: number };
 
 function fromEnv(name: string, fallback: number): number {
   const v = Number(process.env[name]);

@@ -1,4 +1,4 @@
-﻿import { validateProject, type ProjectError } from "./validate";
+import { validateProject, type ProjectError } from "./validate";
 import type { Project } from "./types";
 
 export const PROJECT_READER_VERSION = "1.0.0";
