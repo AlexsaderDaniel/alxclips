@@ -13,6 +13,7 @@
   "dependencies": {
     "@alx/costs": "workspace:*",
     "@alx/credits": "workspace:*",
+    "@alx/project": "workspace:*",
     "@alx/db": "workspace:*",
     "@alx/storage": "workspace:*",
     "@alx/scoring": "workspace:*",

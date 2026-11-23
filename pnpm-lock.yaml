@@ -72,6 +72,9 @@ importers:
       '@alx/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@alx/project':
+        specifier: workspace:*
+        version: link:../../packages/project
       '@alx/scoring':
         specifier: workspace:*
         version: link:../../packages/scoring
