@@ -8,6 +8,7 @@
     "build": "next build"
   },
   "dependencies": {
+    "@alx/admin": "workspace:*",
     "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
     "@alx/exports": "workspace:*",

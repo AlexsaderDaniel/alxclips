@@ -60,6 +60,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@alx/admin':
+        specifier: workspace:*
+        version: link:../../packages/admin
       '@alx/credits':
         specifier: workspace:*
         version: link:../../packages/credits

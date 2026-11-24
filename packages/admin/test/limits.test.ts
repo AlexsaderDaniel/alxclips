@@ -123,3 +123,26 @@ describe("evaluateLimits e checkPaused", () => {
     expect(await evaluateLimits(pool, NOON)).toEqual({ alerts: 0, pauses: 0 });
   });
 });
+
+import { limitsAndPauses, usersWithBalance } from "../src/index";
+import { grant } from "@alx/credits";
+
+describe("usersWithBalance e limitsAndPauses", () => {
+  it("lista usuários com saldo e monitores ativos", async () => {
+    const a = await seedUser(pool, { login: "alice" });
+    await grant(pool, a, 30, "admin_grant", `g:${a}`);
+    const r = await usersWithBalance(pool);
+    expect(r.find((x) => x.userId === a)).toMatchObject({ login: "alice", balance: 30, activeMonitors: 0, status: "active", plan: "beta" });
+  });
+
+  it("lista limites e só as pausas ainda em vigor", async () => {
+    const a = await seedUser(pool, { login: "bob" });
+    await limit("user", "day", 1_000_000, "pause", { userId: a });
+    await cost(2_000_000, { userId: a });
+    await evaluateLimits(pool, NOON);
+    const r = await limitsAndPauses(pool, NOON);
+    expect(r.limits).toMatchObject([{ scope: "user", userLogin: "bob", period: "day", limitMicroUsd: 1_000_000, action: "pause" }]);
+    expect(r.pauses).toHaveLength(1);
+    expect((await limitsAndPauses(pool, new Date("2026-11-24T08:00:00Z"))).pauses).toHaveLength(0);
+  });
+});

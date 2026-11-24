@@ -5,3 +5,4 @@ export { usageByUser } from "./usage";
 export { liveMonitors } from "./live";
 export { jobsOverview } from "./jobs";
 export { evaluateLimits, releasePause, checkPaused } from "./limits";
+export { usersWithBalance, limitsAndPauses } from "./people";
