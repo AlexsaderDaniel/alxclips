@@ -70,11 +70,13 @@ export async function runMonitor(
 
     const notify = (momentId: string) =>
       (hooks.onMoment ?? hook.onMoment)(pool, { id: m.id, userId: m.user_id, channelId: m.channel_id, channelLogin: m.channel_login }, momentId);
-    const detection = m.detection_mode as "chat" | "audio" | "both";
-    const useAudio = mode === "buffer" && detection !== "chat";
-    const audio = useAudio
-      ? makeAudioPipeline({ pool, monitorId, source: mode, profile: (await ensureProfile(pool, m.user_id, monitorId)).detector, onMoment: notify, allow: () => autoCutAllowed(pool, monitorId), log })
-      : null;
+    // a detecção pode ser trocada na tela com o monitor rodando: relida a cada 10 s e valendo na hora para os dois detectores.
+    // O volume já é medido em todo segmento gravado, então o detector fica sempre aquecido e só "liga" ao ser escolhido.
+    let detection = m.detection_mode as "chat" | "audio" | "both";
+    const audio =
+      mode === "buffer"
+        ? makeAudioPipeline({ pool, monitorId, source: mode, profile: (await ensureProfile(pool, m.user_id, monitorId)).detector, onMoment: notify, allow: () => autoCutAllowed(pool, monitorId), enabled: () => detection !== "chat", log })
+        : null;
     // "Cortar agora": o site grava o momento e este processo corta (só no modo B, que tem buffer)
     const pollManual = mode === "buffer" ? makeManualClipPoller({ pool, monitorId, onMoment: notify, log }) : null;
     const manualTimer = pollManual ? setInterval(() => void pollManual().catch((e) => log(`cortes manuais: ${(e as Error).message}`)), 3000) : null;
@@ -99,6 +101,17 @@ export async function runMonitor(
     let audioSens: number | null = null;
     const beat = setInterval(() => {
       pool.query("UPDATE monitors SET last_heartbeat_at = now() WHERE id = $1", [monitorId]).catch(() => undefined);
+      // detecção escolhida na tela (volume só existe com o vídeo do buffer)
+      pool
+        .query("SELECT detection_mode FROM monitors WHERE id = $1", [monitorId])
+        .then((r) => {
+          const d = r.rows[0]?.detection_mode as typeof detection | undefined;
+          if (d && d !== detection && (mode === "buffer" || d === "chat")) {
+            detection = d;
+            log(`detecção agora: ${d === "both" ? "chat e volume" : d === "audio" ? "volume" : "chat"}`);
+          }
+        })
+        .catch(() => undefined);
       // sensibilidade do volume mudada na tela vale em até 10 s, sem reiniciar o monitor
       if (audio) {
         pool
@@ -126,7 +139,7 @@ export async function runMonitor(
         channelLogin: m.channel_login,
         monitorId,
         source: m.capture_mode,
-        detectChat: detection !== "audio",
+        detectChat: () => detection !== "audio",
         allowMoment: () => autoCutAllowed(pool, monitorId),
         signal,
         log,

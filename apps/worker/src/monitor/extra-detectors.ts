@@ -15,6 +15,8 @@ export function makeAudioPipeline(o: {
   onMoment: MomentNotifier;
   /** Antes de criar cada momento: false = limite de cortes por hora do plano atingido. */
   allow?: () => Promise<boolean>;
+  /** false = detecção por volume desligada: o detector continua recebendo os segmentos (linha de base aquecida), mas nada é gravado. */
+  enabled?: () => boolean;
   log?: (line: string) => void;
 }) {
   const detector = new AudioPeakDetector(o.profile);
@@ -36,6 +38,7 @@ export function makeAudioPipeline(o: {
   };
   const enqueue = (moments: DetectedMoment[]) => {
     for (const m of moments) {
+      if (o.enabled && !o.enabled()) continue;
       chain = chain.then(() => save(m)).catch((err) => o.log?.(`volume: ${(err as Error).message}`));
     }
   };

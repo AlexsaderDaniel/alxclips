@@ -199,6 +199,18 @@ describe("runWatch em monitor existente (Fase 1)", () => {
     expect((await pool.query("SELECT count(*)::int n FROM moments")).rows[0].n).toBe(0);
   });
 
+  it("detectChat pode ser uma função, relida a cada janela: trocar a detecção com o monitor rodando", async () => {
+    const monitorId = await seedMonitor();
+    // o pico do chat acontece no minuto 10
+    const w1 = world({ events: twentyMinutes(), endsAt: START + 20 * MIN });
+    const off = await runWatch({ ...base(w1), monitorId, source: "buffer", detectChat: () => w1.deps.now() >= START + 15 * MIN });
+    expect(off.moments).toBe(0); // desligado quando o pico passou
+    await pool.query("TRUNCATE moments CASCADE");
+    const w2 = world({ events: twentyMinutes(), endsAt: START + 20 * MIN });
+    const on = await runWatch({ ...base(w2), monitorId, source: "buffer", detectChat: () => w2.deps.now() < START + 15 * MIN });
+    expect(on.moments).toBeGreaterThanOrEqual(1); // ligado durante o pico
+  });
+
   it("com allowMoment=false (limite do plano) as janelas são gravadas e nenhum momento é criado", async () => {
     const monitorId = await seedMonitor();
     const w = world({ events: twentyMinutes(), endsAt: START + 20 * MIN });

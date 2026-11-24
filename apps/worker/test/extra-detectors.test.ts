@@ -47,6 +47,27 @@ describe("makeAudioPipeline", () => {
     expect(ids).toEqual([rows[0].id]);
   });
 
+  it("desligado (enabled=false) não grava momento, mas mantém a linha de base aquecida para quando ligar", async () => {
+    let on = false;
+    const p = makeAudioPipeline({ pool, monitorId, source: "buffer", profile, enabled: () => on, onMoment: async () => undefined });
+    for (let i = 0; i < 30; i++) p.onSegment(seg(i, -30));
+    p.onSegment(seg(30, -17)); // pico com a detecção por volume desligada
+    p.onSegment(seg(31, -17));
+    for (let i = 32; i < 50; i++) p.onSegment(seg(i, -30));
+    await p.flush();
+    expect((await pool.query("SELECT 1 FROM moments")).rowCount).toBe(0);
+    // ligar depois: com a linha de base aquecida durante o tempo desligado, o primeiro pico já vale
+    const q = makeAudioPipeline({ pool, monitorId, source: "buffer", profile, enabled: () => on, onMoment: async () => undefined });
+    on = false;
+    for (let i = 0; i < 30; i++) q.onSegment(seg(i, -30));
+    on = true;
+    q.onSegment(seg(30, -17));
+    q.onSegment(seg(31, -17));
+    for (let i = 32; i < 45; i++) q.onSegment(seg(i, -30));
+    await q.flush();
+    expect((await pool.query("SELECT 1 FROM moments")).rowCount).toBe(1);
+  });
+
   it("segmento sem áudio (null) é ignorado e não quebra nada", async () => {
     const p = makeAudioPipeline({ pool, monitorId, source: "buffer", profile, onMoment: async () => undefined });
     for (let i = 0; i < 40; i++) p.onSegment(seg(i, i % 3 === 0 ? null : -30));

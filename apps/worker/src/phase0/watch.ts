@@ -44,7 +44,8 @@ export type WatchOptions = {
   /** Fase 1: usa um monitor que o supervisor já criou. O status final fica a cargo de quem chamou. */
   monitorId?: string;
   /** false: grava as janelas do chat mas não detecta momentos por chat (monitor só por volume). Padrão true. */
-  detectChat?: boolean;
+  /** false (ou função que devolve false) = grava as janelas mas não cria momentos por chat. Função é relida a cada janela, para trocar com o monitor rodando. */
+  detectChat?: boolean | (() => boolean);
   /** Antes de gravar cada momento por chat: false = limite de cortes por hora do plano atingido (o momento é descartado). */
   allowMoment?: () => Promise<boolean>;
   /** Origem gravada nos momentos (padrão 'chat_only', como na Fase 0). */
@@ -107,6 +108,7 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
     ).rows[0].id;
   }
 
+  const chatOn = () => (typeof o.detectChat === "function" ? o.detectChat() : o.detectChat !== false);
   const aggregator = new ChatAggregator(WINDOW_MS);
   const detector = new MomentDetector(profile);
   const history: ChatWindow[] = [];
@@ -145,7 +147,8 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
       windows++;
       history.push(w);
       if (history.length > HISTORY_MAX) history.shift();
-      if (o.detectChat !== false) for (const m of detector.push(w, scored)) await insertMoment(m);
+      // o detector sempre recebe as janelas (fica aquecido); só a gravação do momento depende da detecção escolhida
+      for (const m of detector.push(w, scored)) if (chatOn()) await insertMoment(m);
     }
   };
 
@@ -197,7 +200,7 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
   finishing = true;
   queue.push(...aggregator.flush(deps.now()), ...aggregator.drain());
   await processQueue();
-  if (o.detectChat !== false) for (const m of detector.flush()) await insertMoment(m);
+  for (const m of detector.flush()) if (chatOn()) await insertMoment(m);
   chat.close();
   if (!o.monitorId) {
     await pool.query(

@@ -86,6 +86,20 @@ export function MonitoresPanel() {
     refresh();
   }
 
+  /** Troca a detecção do monitor com ele rodando: a tela muda na hora e o monitor assume em até 10 s. */
+  async function saveDetection(id: string, channel: string, detection: Detection) {
+    const before = monitors;
+    setMonitors((cur) => cur && cur.map((x) => (x.id === id ? { ...x, detectionMode: detection } : x)));
+    const r = await fetch(`/api/monitors/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ detection }) });
+    if (!r.ok) {
+      setMonitors(before);
+      say(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `Não consegui trocar a detecção de @${channel}.`);
+      return;
+    }
+    say(`@${channel}: ${DETECTION_LABEL[detection].toLowerCase()}. Vale em até 10 segundos.`);
+    void load();
+  }
+
   async function saveSensitivity(id: string, channel: string, v: number) {
     const r = await fetch(`/api/monitors/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ sensitivity: v }) });
     if (!r.ok) say(`Não consegui salvar a sensibilidade de @${channel}.`);
@@ -200,7 +214,22 @@ export function MonitoresPanel() {
                   <div className="h-[46px] w-[46px] flex-none rounded-[13px]" style={{ background: gradient(hueOf(m.channelLogin), m.moments) }} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-base font-bold">@{m.channelLogin}</div>
-                    <div className="truncate text-[13px] text-text-3">{DETECTION_LABEL[m.detectionMode]}</div>
+                    {m.captureMode === "buffer" ? (
+                      <div className="relative mt-0.5 inline-block max-w-full">
+                        <select
+                          aria-label={`Detecção do monitor de @${m.channelLogin}`} value={m.detectionMode}
+                          onChange={(e) => void saveDetection(m.id, m.channelLogin, e.target.value as Detection)}
+                          className="max-w-full cursor-pointer appearance-none truncate rounded-lg border border-line bg-bg py-1 pl-2.5 pr-7 text-[12.5px] font-semibold text-text-2 outline-none transition-colors hover:border-line-2 hover:text-text focus:border-accent"
+                        >
+                          <option value="chat">Detecta pelo chat</option>
+                          <option value="audio">Detecta pelo volume</option>
+                          <option value="both">Chat e volume</option>
+                        </select>
+                        <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-text-3" />
+                      </div>
+                    ) : (
+                      <div className="truncate text-[13px] text-text-3">{DETECTION_LABEL[m.detectionMode]}</div>
+                    )}
                   </div>
                   <StatusChip status={m.status} label={m.status === "running" ? `Monitorando há ${Math.max(1, Math.round((Date.now() - new Date(m.startedAt).getTime()) / 60000))} min` : undefined} />
                 </div>

@@ -163,3 +163,37 @@ describe("sensibilidade por monitor (API)", () => {
     expect(received).toMatchObject({ sensitivity: 0.8 });
   });
 });
+
+describe("trocar a detecção de um monitor (API)", () => {
+  const patch = async (u: string, id: string, body: unknown) => handleUpdateMonitor(await as(u, { method: "PATCH", body: JSON.stringify(body) }), id, d());
+  const detOf = async (id: string) => (await pool.query("SELECT detection_mode AS d FROM monitors WHERE id = $1", [id])).rows[0].d;
+
+  it("troca entre chat, volume e os dois (monitor rodando ou não)", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, { status: "running", detection: "chat" });
+    for (const det of ["both", "audio", "chat"]) {
+      expect((await patch(u, m, { detection: det })).status).toBe(200);
+      expect(await detOf(m)).toBe(det);
+    }
+  });
+
+  it("detecção inválida => 422; volume em monitor sem buffer (clipe oficial) => 409; outro usuário => 404", async () => {
+    const u = await seedUser(pool);
+    const o = await seedUser(pool);
+    const m = await monitor(u, { status: "running", detection: "chat" });
+    expect((await patch(u, m, { detection: "radar" })).status).toBe(422);
+    const clip = await monitor(u, { status: "running", login: "clip", mode: "official_clip", detection: "chat" });
+    expect((await patch(u, clip, { detection: "audio" })).status).toBe(409);
+    expect((await patch(u, clip, { detection: "chat" })).status).toBe(200);
+    expect((await patch(o, m, { detection: "both" })).status).toBe(404);
+    expect(await detOf(m)).toBe("chat");
+  });
+
+  it("detecção e sensibilidade podem vir juntas na mesma chamada", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, { status: "running" });
+    expect((await patch(u, m, { detection: "both", sensitivity: 0.7 })).status).toBe(200);
+    expect(await detOf(m)).toBe("both");
+    expect((await pool.query("SELECT sensitivity::float AS s FROM monitors WHERE id = $1", [m])).rows[0].s).toBeCloseTo(0.7);
+  });
+});

@@ -71,15 +71,27 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
   });
 }
 
-/** Muda a sensibilidade só deste monitor (0 a 1); null volta a usar a do perfil. O monitor rodando passa a usar o novo valor em segundos. */
+/**
+ * Ajustes de um monitor, com ele rodando: sensibilidade (0 a 1; null volta a usar a do perfil) e/ou detecção
+ * (chat, volume ou os dois). O monitor passa a usar o novo valor em cerca de 10 segundos, sem reiniciar.
+ */
 export function handleUpdateMonitor(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d.secret);
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
-    const sensitivity = (await readJson(req))?.sensitivity;
-    if (sensitivity !== null && !validSensitivity(sensitivity)) return json(422, { error: "A sensibilidade vai de 0 a 100%." });
-    const r = await d.pool.query("UPDATE monitors SET sensitivity = $3 WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL RETURNING id", [monitorId, s.userId, sensitivity]);
-    if (!r.rowCount) return json(404, { error: "Monitor não encontrado." });
+    const body = (await readJson(req)) ?? {};
+    const hasSens = "sensitivity" in body;
+    const hasDet = "detection" in body;
+    if (!hasSens && !hasDet) return json(422, { error: "Informe a sensibilidade ou a detecção." });
+    if (hasSens && body.sensitivity !== null && !validSensitivity(body.sensitivity)) return json(422, { error: "A sensibilidade vai de 0 a 100%." });
+    if (hasDet && body.detection !== "chat" && body.detection !== "audio" && body.detection !== "both") return json(422, { error: "Escolha a detecção: chat, volume ou os dois." });
+    const m = (await d.pool.query("SELECT capture_mode FROM monitors WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL", [monitorId, s.userId])).rows[0];
+    if (!m) return json(404, { error: "Monitor não encontrado." });
+    if (hasDet && body.detection !== "chat" && m.capture_mode !== "buffer") return json(409, { error: "A detecção por volume precisa do vídeo do buffer; esse monitor só usa o chat." });
+    await d.pool.query(
+      "UPDATE monitors SET sensitivity = CASE WHEN $3::boolean THEN $4::numeric ELSE sensitivity END, detection_mode = CASE WHEN $5::boolean THEN $6::text ELSE detection_mode END WHERE id = $1 AND user_id = $2",
+      [monitorId, s.userId, hasSens, hasSens ? body.sensitivity : null, hasDet, hasDet ? body.detection : null],
+    );
     return json(200, { ok: true });
   });
 }
