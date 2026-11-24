@@ -6,9 +6,10 @@ const TITLE: Record<string, string> = { chat_spike: "Pico de chat", laughter: "R
 const KEYS = [
   { k: "A", l: "Aprovar" },
   { k: "D", l: "Descartar" },
-  { k: "J / K", l: "Próximo / anterior" },
+  { k: "J", l: "Próximo" },
+  { k: "K", l: "Anterior" },
   { k: "Espaço", l: "Reproduzir" },
-  { k: "← →", l: "Voltar / avançar 5 s" },
+  { k: "← →", l: "±5 s" },
 ];
 
 /** O que a pontuação significa, conforme o tipo do corte. */
@@ -23,14 +24,18 @@ export function WhyCard({ reason, score, detail }: { reason: string; score: numb
   const Icon = ICON[reason] ?? MessageSquare;
   const note = scoreNote(reason);
   return (
-    <aside className="flex w-full flex-col gap-3.5 rounded-2xl border border-line bg-surface p-4" aria-label="Por que a IA marcou este momento">
+    <aside className="flex h-full w-full flex-col gap-3 overflow-auto rounded-2xl border border-line bg-surface p-4" aria-label="Por que a IA marcou este momento">
       <div>
-        <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent-soft" aria-hidden>
-          <Icon size={18} />
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-accent/15 text-accent-soft" aria-hidden>
+            <Icon size={17} />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase leading-tight tracking-[.08em] text-text-3">Por que a IA marcou</div>
+            <div className="text-base font-bold leading-tight">{TITLE[reason] ?? "Momento detectado"}</div>
+          </div>
         </div>
-        <div className="text-[11px] font-bold uppercase tracking-[.08em] text-text-3">Por que a IA marcou</div>
-        <div className="mt-0.5 text-base font-bold">{TITLE[reason] ?? "Momento detectado"}</div>
-        <p className="mt-1.5 text-[13px] leading-normal text-text-2">{detail}</p>
+        <p className="mt-2 text-[13px] leading-normal text-text-2">{detail}</p>
       </div>
 
       {note && (
@@ -39,10 +44,10 @@ export function WhyCard({ reason, score, detail }: { reason: string; score: numb
         </p>
       )}
 
-      <ul className="flex flex-col gap-2 border-t border-line pt-3.5 text-[12.5px] text-text-2" aria-label="Atalhos do teclado">
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line pt-3.5 text-[12px] text-text-2" aria-label="Atalhos do teclado">
         {KEYS.map((k) => (
           <li key={k.k} className="flex items-center gap-2.5">
-            <kbd className="min-w-[44px] rounded-md border border-b-2 border-line-2 bg-surface-3 px-1.5 py-px text-center font-mono text-[11px] text-text">{k.k}</kbd>
+            <kbd className="min-w-[40px] rounded-md border border-b-2 border-line-2 bg-surface-3 px-1.5 py-px text-center font-mono text-[11px] text-text">{k.k}</kbd>
             {k.l}
           </li>
         ))}

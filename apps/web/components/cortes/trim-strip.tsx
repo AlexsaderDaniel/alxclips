@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { chatStats, fmtNum } from "./chat-chart";
 
-const CH = 96; // altura do gráfico em px
+const CH = 76; // altura do gráfico em px
 
 /** Aperta/estende o corte em até 5 s para cada lado. `s` e `e` são segundos relativos ao corte original (início 0, fim `dur`). */
 export type TrimStripProps = {
@@ -95,18 +95,17 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
 
   const changed = s !== 0 || e !== dur;
   return (
-    <div className="rounded-2xl border border-line bg-surface px-4 pb-3.5 pt-3.5">
-      <div className="mb-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="font-bold">Ajustar início e fim</div>
-          <button onClick={onReset} disabled={!changed} className="rounded-[7px] px-2 py-[3px] text-[12.5px] text-text-2 hover:bg-surface-3 hover:text-text disabled:opacity-40 disabled:hover:bg-transparent">
-            Restaurar
-          </button>
-        </div>
-        <div className="mt-0.5 text-[12px] text-text-3">Arraste as alças (até 5 s para fora) ou clique no gráfico para ver aquele momento.</div>
-        <div className="mt-1.5 font-mono text-[12.5px] text-text-2">
+    <div className="rounded-2xl border border-line bg-surface px-4 pb-3 pt-3">
+      <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1" title="Arraste as alças (até 5 s para fora do corte) ou clique no gráfico para ver aquele momento.">
+        <div className="font-bold">Ajustar início e fim</div>
+        <div className="font-mono text-[12.5px] text-text-2">
           início <b className="font-medium text-text">{f1(s)}</b> · fim <b className="font-medium text-text">{f1(e - dur)}</b> · duração <b className="font-medium text-accent-soft">{(e - s).toFixed(1).replace(".", ",")} s</b>
         </div>
+        <div className="flex-1" />
+        <span className="hidden text-[12px] text-text-3 xl:inline">Arraste as alças ou clique no gráfico para ver o momento</span>
+        <button onClick={onReset} disabled={!changed} className="rounded-[7px] px-2 py-[3px] text-[12.5px] text-text-2 hover:bg-surface-3 hover:text-text disabled:opacity-40 disabled:hover:bg-transparent">
+          Restaurar
+        </button>
       </div>
       <div
         ref={box} className="relative mx-2 touch-none cursor-pointer" style={{ height: CH }}

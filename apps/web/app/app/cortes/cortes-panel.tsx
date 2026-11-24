@@ -387,20 +387,20 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
         </div>
       </section>
 
-      <section className="min-w-0 overflow-auto px-7 pb-[90px] pt-5" aria-label="Corte selecionado">
+      <section className="min-w-0 overflow-auto px-7 pb-4 pt-5" aria-label="Corte selecionado">
         {!selected ? (
           <div className="flex h-full items-center justify-center text-[15px] text-text-3">Os cortes aparecem aqui assim que a IA encontrar um pico.</div>
         ) : (
           <>
-            <div className="mb-[18px] flex flex-wrap items-center gap-3.5">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
               <div className="min-w-[240px] flex-1">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                   <span className="font-display text-[21px] font-bold">@{selected.channelLogin}</span>
                   <ReasonChip reason={selected.reason} />
                   {changed && <span className="rounded-full bg-accent/15 px-[9px] py-[3px] text-xs font-bold text-accent-soft">Ajustado por você</span>}
-                </div>
-                <div className="mt-0.5 text-[13px] text-text-3">
-                  {ago(selected.startTs)} · pontuação {scoreOf(selected)} · {mmss(e - s)} de duração
+                  <span className="text-[13px] text-text-3">
+                    {ago(selected.startTs)} · pontuação {scoreOf(selected)} · {mmss(e - s)}
+                  </span>
                 </div>
               </div>
               <button onClick={() => setConfirmDel(true)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 font-semibold text-text-2 hover:bg-danger/10 hover:text-danger-text" title="Excluir este corte de vez">
@@ -413,12 +413,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               )}
               {(selected.state === "pending" || selected.state === "expired" || selected.state === "approved") && (
                 <button onClick={askDiscard} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
-                  Descartar <Kbd>D</Kbd>
+                  Descartar <Kbd className="hidden 2xl:inline-block">D</Kbd>
                 </button>
               )}
               {canApprove && (
                 <button onClick={() => decide("approve")} className="flex items-center gap-[9px] rounded-xl bg-success px-[18px] py-2.5 font-extrabold text-[#06210f] hover:bg-success-text active:translate-y-px">
-                  ✓ Aprovar <Kbd className="border-0 bg-[#06210f]/20 text-[#06210f]">A</Kbd>
+                  ✓ Aprovar <Kbd className="hidden border-0 bg-[#06210f]/20 text-[#06210f] 2xl:inline-block">A</Kbd>
                 </button>
               )}
               {selected.assetId && selected.state !== "expired" && (selected.state === "pending" || selected.state === "approved") && (
@@ -427,16 +427,21 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
             </div>
 
             {/* prévia grande à esquerda; à direita o motivo da IA (cartão vertical); o ajuste de início e fim fica embaixo */}
-            <div className={cn("grid items-start gap-6", aspect === "9:16" ? "grid-cols-[auto_minmax(250px,300px)]" : "grid-cols-[minmax(0,1fr)_minmax(250px,290px)]")}>
+            <div className={cn("grid min-h-[340px] items-start gap-6", aspect === "9:16" ? "grid-cols-[auto_minmax(250px,300px)]" : "grid-cols-[minmax(0,1fr)_minmax(250px,290px)]")}>
               <ClipPlayer
                 ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
               />
-              <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
+              {/* o cartão ocupa só a altura da prévia (rola por dentro se faltar espaço) em vez de empurrar a página */}
+              <div className="relative min-h-[300px] self-stretch">
+                <div className="absolute inset-0">
+                  <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
+                </div>
+              </div>
             </div>
 
             {playerStatus === "ok" && (
-              <div className="mt-5">
+              <div className="mt-3.5">
                 <TrimStrip
                   series={series.length ? series : new Array(dur + 10).fill(0)} dur={dur} s={s} e={e} t={playT} minS={minS} maxE={maxE}
                   onChange={(ns, ne) => setTrim({ id: selected.id, s: ns, e: ne })}
