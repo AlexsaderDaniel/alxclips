@@ -149,9 +149,15 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@alx/fake-live':
+        specifier: workspace:*
+        version: link:../../packages/fake-live
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      iron-session:
+        specifier: ^9.1.1
+        version: 9.1.1
 
   packages/admin:
     dependencies:
@@ -238,6 +244,19 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+
+  packages/fake-live:
+    dependencies:
+      ws:
+        specifier: ^8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@alx/twitch':
+        specifier: workspace:*
+        version: link:../twitch
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
 
   packages/openreel-adapter:
     dependencies:

@@ -1,0 +1,10 @@
+{
+  "name": "@alx/fake-live",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/server.ts" },
+  "scripts": { "start": "tsx src/cli.ts" },
+  "dependencies": { "ws": "^8.23.0" },
+  "devDependencies": { "@alx/twitch": "workspace:*", "@types/ws": "^8.18.2" }
+}

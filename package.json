@@ -8,6 +8,8 @@
   },
   "scripts": {
     "test": "vitest run",
+    "report:costs": "tsx --env-file=.env scripts/report-costs.ts",
+    "e2e:full": "pnpm --filter @alx/worker e2e:full",
     "seed:dev": "tsx --env-file=.env scripts/seed-dev.ts",
     "db:up": "docker compose up -d postgres redis s3",
     "db:migrate": "pnpm --filter @alx/db migrate",

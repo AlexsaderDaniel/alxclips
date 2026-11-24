@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "e2e:full": "tsx --env-file=../../.env e2e/full-flow.ts",
     "phase0": "tsx --env-file-if-exists=../../.env src/phase0/cli.ts"
   },
   "dependencies": {
@@ -24,7 +25,9 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@types/pg": "^8.23.1"
+    "@alx/fake-live": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "iron-session": "^9.1.1"
   }
 }
 

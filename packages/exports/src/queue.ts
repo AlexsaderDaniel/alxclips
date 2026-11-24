@@ -2,7 +2,8 @@ import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { runExportJob, type WorkerDeps } from "./run";
 
-export const RENDER_QUEUE = "render";
+/** Nome da fila; RENDER_QUEUE no ambiente permite isolar ambientes (ex.: teste de ponta a ponta) no mesmo Redis. */
+export const RENDER_QUEUE = process.env.RENDER_QUEUE ?? "render";
 const ATTEMPTS = 3;
 
 /** Fila de render (BullMQ sobre o Redis local). O id do job é o do export: enfileirar duas vezes não duplica. */

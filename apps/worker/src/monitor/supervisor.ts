@@ -8,6 +8,8 @@ export type SupervisorDeps = {
   spawn: (monitorId: string) => ChildHandle;
   now: () => number;
   maxConcurrent: number;
+  /** Tamanho do bloco de contagem de minutos e custo (padrão 10 min; os testes de ponta a ponta usam 1 min). */
+  bucketMs?: number;
   /** Dos canais informados, devolve os que estão ao vivo (um único Get Streams em lote). */
   liveChannels: (channelIds: string[]) => Promise<Set<string>>;
   log?: (line: string) => void;
@@ -16,7 +18,7 @@ export type SupervisorDeps = {
 const LIVE_POLL_MS = 30_000;
 const LIVE_BATCH = 100;
 const HEARTBEAT_STALE_MS = 45_000;
-const BUCKET_MS = 10 * 60_000;
+const DEFAULT_BUCKET_MS = 10 * 60_000;
 const STABLE_MS = 120_000;
 const MAX_CRASHES = 10;
 const BACKOFF_MS = [5000, 10_000, 20_000, 40_000, 60_000];
@@ -179,13 +181,14 @@ export class Supervisor {
     }
 
     // 6. blocos de 10 min: minutos e custo (idempotente por monitor e bloco)
+    const BUCKET_MS = this.d.bucketMs ?? DEFAULT_BUCKET_MS;
     const cur = Math.floor(now / BUCKET_MS);
     if (this.prevTick !== null) {
       for (let b = Math.floor(this.prevTick / BUCKET_MS); b < cur; b++) {
         for (const id of this.runningPrev) {
           const slot = this.slots.get(id);
           const row = byId.get(id);
-          if (slot?.handle && row) await this.chargeBucket(id, row.user_id, b);
+          if (slot?.handle && row) await this.chargeBucket(id, row.user_id, b, BUCKET_MS);
         }
       }
     }
@@ -193,16 +196,16 @@ export class Supervisor {
     this.runningPrev = new Set([...this.slots].filter(([, s]) => s.handle).map(([id]) => id));
   }
 
-  private async chargeBucket(monitorId: string, userId: string, bucket: number) {
+  private async chargeBucket(monitorId: string, userId: string, bucket: number, bucketMs: number) {
     const client = await this.d.pool.connect();
     try {
       await client.query("BEGIN");
       const price = priceOf("vps", "monitor_hour");
       const r = await recordCost(client, {
-        provider: "vps", service: "monitor_hour", unit: price.unit, units: BUCKET_MS / 3_600_000, unitCostUsd: price.unitCostUsd,
+        provider: "vps", service: "monitor_hour", unit: price.unit, units: bucketMs / 3_600_000, unitCostUsd: price.unitCostUsd,
         userId, monitorId, idempotencyKey: `monitor:${monitorId}:${bucket}`,
       });
-      if (!r.duplicate) await client.query("UPDATE monitors SET minutes_monitored = minutes_monitored + 10 WHERE id = $1", [monitorId]);
+      if (!r.duplicate) await client.query("UPDATE monitors SET minutes_monitored = minutes_monitored + $2 WHERE id = $1", [monitorId, bucketMs / 60_000]);
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK").catch(() => undefined);

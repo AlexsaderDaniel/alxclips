@@ -69,7 +69,7 @@ export async function runMonitor(
     // Modo B: grava o buffer em paralelo; se o ffmpeg cair, reinicia depois de 5 s.
     let recording = mode === "buffer";
     let recHandle: RecorderHandle | null = null;
-    const recorder = new BufferRecorder({ pool, s3, source: streamlinkSource(), ttlMin: Number(env.BUFFER_TTL_MIN ?? 15), now: Date.now, log });
+    const recorder = new BufferRecorder({ pool, s3, source: env.CAPTURE_SOURCE_URL ? async () => ["-i", env.CAPTURE_SOURCE_URL as string] : streamlinkSource(), ttlMin: Number(env.BUFFER_TTL_MIN ?? 15), now: Date.now, log });
     const recLoop = (async () => {
       while (recording) {
         try {

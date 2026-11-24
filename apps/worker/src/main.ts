@@ -29,6 +29,7 @@ const supervisor = new Supervisor({
   pool,
   now: Date.now,
   maxConcurrent: Number(process.env.MAX_CONCURRENT_MONITORS ?? 4),
+  bucketMs: process.env.MONITOR_BUCKET_MS ? Number(process.env.MONITOR_BUCKET_MS) : undefined,
   spawn: (id) => spawnChild(id),
   liveChannels: (ids) =>
     getLiveUserIds({ clientId, getToken: getAppToken, baseUrl: process.env.TWITCH_API_BASE || undefined }, ids),
