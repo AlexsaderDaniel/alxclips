@@ -9,7 +9,7 @@ import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { WhyCard } from "@/components/cortes/why-card";
 import { TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
-import { Trash2, Undo2 } from "lucide-react";
+import { ChevronDown, Radio, Trash2, Undo2 } from "lucide-react";
 import { Button, Kbd } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
@@ -70,14 +70,14 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const load = useCallback(async () => {
-    const r = await fetch(`/api/moments${monitorId ? `?monitorId=${monitorId}` : ""}`);
+    const r = await fetch("/api/moments");
     if (!r.ok) return setLoading(false);
     const list: Moment[] = await r.json();
     setAll((cur) => list.map((m) => (queue.current.has(m.id) ? (cur.find((x) => x.id === m.id) ?? m) : m)));
     const first = list.find((m) => m.state === "pending");
     if (first && !latestId.current) latestId.current = first.id;
     setLoading(false);
-  }, [monitorId]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -96,7 +96,6 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
         const data = JSON.parse(ev.data);
         if (data.type !== "moment") return;
         const m: Moment = data.moment;
-        if (monitorId && m.monitorId !== monitorId) return;
         if (m.state === "pending") latestId.current = m.id;
         setAll((cur) => {
           if (queue.current.has(m.id)) return cur;
@@ -118,14 +117,36 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
       clearTimeout(retry);
       ws?.close();
     };
-  }, [monitorId, refresh, load]);
+  }, [refresh, load]);
+
+  // filtro por canal (lista suspensa): "" = todos. Vindo de "Ver cortes" em Monitores (?monitor=), começa no canal daquele monitor.
+  const [channel, setChannel] = useState("");
+  const monitorApplied = useRef(false);
+  useEffect(() => {
+    if (!monitorId || monitorApplied.current) return;
+    const m = all.find((x) => x.monitorId === monitorId);
+    if (m?.channelLogin) {
+      monitorApplied.current = true;
+      setChannel(m.channelLogin);
+    }
+  }, [all, monitorId]);
+  const channels = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const m of all) if (m.channelLogin) n.set(m.channelLogin, (n.get(m.channelLogin) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
+  }, [all]);
+  // se o canal escolhido ficou sem cortes (por exemplo, foram excluídos), volta para "todos"
+  useEffect(() => {
+    if (channel && !channels.some(([c]) => c === channel)) setChannel("");
+  }, [channel, channels]);
+  const filtered = useMemo(() => (channel ? all.filter((m) => m.channelLogin === channel) : all), [all, channel]);
 
   const counts = useMemo(() => {
     const c = { pending: 0, approved: 0, discarded: 0 };
-    for (const m of all) c[tabOf(m)]++;
+    for (const m of filtered) c[tabOf(m)]++;
     return c;
-  }, [all]);
-  const list = useMemo(() => all.filter((m) => tabOf(m) === tab), [all, tab]);
+  }, [filtered]);
+  const list = useMemo(() => filtered.filter((m) => tabOf(m) === tab), [filtered, tab]);
   const selected = list.find((m) => m.id === selectedId) ?? null;
 
   // sem seleção válida => primeiro da lista
@@ -336,7 +357,6 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const channel = monitorId ? all[0]?.channelLogin : undefined;
   const canApprove = !!selected && selected.state === "pending" && !!selected.assetId;
   const canRestore = !!selected && selected.state === "discarded" && !!selected.assetId;
   const changed = s !== 0 || e !== dur;
@@ -356,10 +376,18 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               </button>
             ))}
           </div>
-          {monitorId && (
-            <div className="flex items-center justify-between rounded-[10px] bg-surface-2 px-3 py-2 text-[12.5px] text-text-2">
-              <span>Só de <b className="text-text">@{channel ?? "…"}</b></span>
-              <Link href="/app/cortes" className="font-semibold">Ver todos</Link>
+          {channels.length > 0 && (
+            <div className="relative">
+              <label htmlFor="canalFiltro" className="sr-only">Filtrar por canal</label>
+              <Radio size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-3" />
+              <select
+                id="canalFiltro" value={channel} onChange={(e) => { setChannel(e.target.value); setSelectedId(null); }}
+                className="w-full cursor-pointer appearance-none truncate rounded-[10px] border border-line bg-surface-2 py-2 pl-9 pr-9 text-[13px] font-semibold outline-none transition-colors hover:border-line-2 focus:border-accent"
+              >
+                <option value="">Todos os canais ({all.length})</option>
+                {channels.map(([c, n]) => <option key={c} value={c}>@{c} ({n})</option>)}
+              </select>
+              <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-3" />
             </div>
           )}
           {newCount > 0 && (
@@ -381,7 +409,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
             <div className="mx-2.5 mt-[60px] text-center text-text-2">
               <div className="mx-auto mb-[18px] h-[84px] w-[84px] rounded-full bg-[radial-gradient(circle,#2f5bff_0_6%,transparent_7%),repeating-radial-gradient(circle,transparent_0_11px,#2c2c32_12px_13px)]" aria-hidden />
               <div className="mb-1.5 font-display text-[19px] font-bold text-text">{tab === "pending" ? "Nada por aqui ainda." : tab === "approved" ? "Nenhum corte aprovado." : "Nenhum corte descartado."}</div>
-              <div>{tab === "pending" ? "Estamos de olho no chat." : "Quando você decidir um corte, ele aparece aqui."}</div>
+              <div>{channel ? `Nenhum corte de @${channel} nesta aba. Escolha “Todos os canais” para ver os outros.` : tab === "pending" ? "Estamos de olho no chat." : "Quando você decidir um corte, ele aparece aqui."}</div>
             </div>
           )}
         </div>
