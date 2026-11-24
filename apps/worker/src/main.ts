@@ -6,6 +6,7 @@ import { appAccessToken, getLiveUserIds } from "@alx/twitch";
 import { purgeDiscarded, sweepExpired } from "./sweeper/sweep";
 import { spawnChild } from "./monitor/child";
 import { Supervisor } from "./monitor/supervisor";
+import { acquireSingleton } from "./singleton";
 
 function need(name: string): string {
   const v = process.env[name];
@@ -14,6 +15,12 @@ function need(name: string): string {
 }
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:5433/alx", max: 5 });
+// só um worker por vez: dois disputando os mesmos monitores derrubam os filhos (erro 3221225794 no Windows)
+const releaseSingleton = await acquireSingleton(pool, "worker");
+if (!releaseSingleton) {
+  console.error("[worker] Já existe outro worker rodando. Feche o antigo antes de iniciar um novo (no Windows: Get-CimInstance Win32_Process | where CommandLine -match 'src/main.ts').");
+  process.exit(1);
+}
 const clientId = need("TWITCH_CLIENT_ID");
 const clientSecret = need("TWITCH_CLIENT_SECRET");
 
