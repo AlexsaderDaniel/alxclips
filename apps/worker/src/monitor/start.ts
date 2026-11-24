@@ -24,7 +24,7 @@ export async function startMonitor(
   deps: StartDeps,
   userId: string,
   input: string,
-  opts: { profileId?: string; mode?: "buffer" | "official_clip" } = {},
+  opts: { profileId?: string; mode?: "buffer" | "official_clip"; detection?: "chat" | "audio" | "both" } = {},
 ): Promise<StartResult> {
   const { pool, helix } = deps;
   const login = parseChannelLink(input);
@@ -44,14 +44,16 @@ export async function startMonitor(
   const check = await checkMonitorStart(pool, userId);
   if (!check.ok) return check.reason === "paused" ? { error: "limite_de_custo" } : { error: "limite", detail: check.reason };
 
+  // detecção por volume precisa do vídeo do buffer; no modo A só existe o chat
+  const detection = mode === "buffer" ? (opts.detection ?? "chat") : "chat";
   const profileId = opts.profileId ?? (await defaultProfileId(pool, userId));
   const stream = await helix.getStream(channel.id);
   const status = stream ? "pending" : "waiting_live";
   try {
     const r = await pool.query(
-      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-      [userId, channel.id, channel.login, mode, profileId, status],
+      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [userId, channel.id, channel.login, mode, profileId, status, detection],
     );
     return { monitorId: r.rows[0].id, status };
   } catch (err) {

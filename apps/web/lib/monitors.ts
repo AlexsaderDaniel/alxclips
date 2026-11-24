@@ -4,7 +4,8 @@ import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
 
 export type MonitorDeps = { pool: Pool; secret?: string };
-export type StartMonitorDeps = MonitorDeps & { start: (userId: string, link: string) => Promise<StartResult> };
+export type Detection = "chat" | "audio" | "both";
+export type StartMonitorDeps = MonitorDeps & { start: (userId: string, link: string, opts?: { detection?: Detection }) => Promise<StartResult> };
 
 const MESSAGES: Record<string, { status: number; text: string }> = {
   link_invalido: { status: 422, text: "Esse link não é de um canal da Twitch." },
@@ -29,7 +30,11 @@ export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<R
     const body = await readJson(req);
     const link = body?.link;
     if (typeof link !== "string" || !link.trim()) return json(422, { error: MESSAGES.link_invalido!.text });
-    const r = await d.start(s.userId, link);
+    const detection = body?.detection;
+    if (detection !== undefined && detection !== "chat" && detection !== "audio" && detection !== "both") {
+      return json(422, { error: "Escolha a detecção: chat, volume ou os dois." });
+    }
+    const r = await d.start(s.userId, link, { detection });
     if ("error" in r) {
       const m = MESSAGES[r.error] ?? { status: 400, text: "Não foi possível iniciar o monitoramento." };
       const text = r.error === "limite" && r.detail && LIMIT_DETAIL[r.detail] ? LIMIT_DETAIL[r.detail] : m.text;
@@ -66,5 +71,35 @@ export function handleStopMonitor(req: Request, monitorId: string, d: MonitorDep
     );
     if (!r.rowCount) return json(404, { error: "Monitor não encontrado." });
     return json(200, { ok: true });
+  });
+}
+/**
+ * "Cortar agora": o clipador marca os últimos segundos da live. O site só grava o momento; o processo do monitor
+ * (que tem o buffer) o corta. Funciona em qualquer canal, com ou sem chat.
+ */
+export function handleClipNow(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
+    const m = (await d.pool.query("SELECT id, status, capture_mode FROM monitors WHERE id = $1 AND user_id = $2", [monitorId, s.userId])).rows[0];
+    if (!m) return json(404, { error: "Monitor não encontrado." });
+    const body = await readJson(req);
+    const seconds = body?.seconds === undefined ? 45 : body.seconds;
+    if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < 15 || seconds > 120) {
+      return json(422, { error: "Escolha de 15 a 120 segundos." });
+    }
+    if (m.status !== "running") return json(409, { error: "O monitor ainda não está gravando a live." });
+    if (m.capture_mode !== "buffer") return json(409, { error: "Esse monitor não guarda vídeo para cortar agora." });
+    const seg = await d.pool.query("SELECT 1 FROM buffer_segments WHERE monitor_id = $1 AND deleted_at IS NULL LIMIT 1", [monitorId]);
+    if (!seg.rowCount) return json(409, { error: "Ainda não há vídeo gravado. Tente de novo em alguns segundos." });
+    // proteção contra clique duplo: um corte manual a cada 10 s por monitor
+    const recent = await d.pool.query("SELECT 1 FROM moments WHERE monitor_id = $1 AND reason = 'manual' AND created_at > now() - interval '10 seconds'", [monitorId]);
+    if (recent.rowCount) return json(429, { error: "Espere alguns segundos antes de cortar de novo." });
+    const r = await d.pool.query(
+      `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, signals, source)
+       VALUES ($1, now() - make_interval(secs => $2), now(), now(), 1, 'manual', $3, 'buffer') RETURNING id`,
+      [monitorId, seconds, JSON.stringify({ manual: true, seconds })],
+    );
+    return json(201, { momentId: r.rows[0].id });
   });
 }

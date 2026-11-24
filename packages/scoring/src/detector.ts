@@ -8,6 +8,8 @@ export type DetectorProfile = {
   padBeforeMs: number;
   padAfterMs: number;
   minGapMs: number;
+  /** Motivo fixo dos momentos (usado pelo detector de volume); sem isso, vale chat ou risada. */
+  reason?: DetectedMoment["reason"];
 };
 
 export type DetectedMoment = {
@@ -15,8 +17,8 @@ export type DetectedMoment = {
   endTs: number;
   peakTs: number;
   score: number;
-  reason: "chat_spike" | "laughter";
-  signals: ScoredWindow["signals"];
+  reason: "chat_spike" | "laughter" | "hype";
+  signals: ScoredWindow["signals"] & Record<string, unknown>;
 };
 
 type Entry = { w: ChatWindow; s: ScoredWindow };
@@ -89,7 +91,7 @@ export class MomentDetector {
       endTs,
       peakTs: peak.w.windowStart,
       score: peak.s.score,
-      reason: peak.s.signals.laughRatio >= 0.4 ? "laughter" : "chat_spike",
+      reason: this.p.reason ?? (peak.s.signals.laughRatio >= 0.4 ? "laughter" : "chat_spike"),
       signals: peak.s.signals,
     };
   }

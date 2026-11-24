@@ -110,4 +110,17 @@ describe("startMonitor", () => {
     await pool.query("INSERT INTO pauses (scope, user_id, reason) VALUES ('user', $1, 'teste')", [u]);
     expect(await startMonitor(deps(), u, "canal_x")).toEqual({ error: "limite_de_custo" });
   });
+
+  it("modo de detecção: padrão chat; áudio e os dois valem no modo B; no modo A fica sempre chat", async () => {
+    const u = await seedUser(pool);
+    const a = await startMonitor(deps(), u, "canal_x");
+    const b = await startMonitor(deps(), u, "canal_y", { detection: "both" });
+    const modes = (await pool.query("SELECT channel_login, detection_mode FROM monitors WHERE user_id = $1 ORDER BY channel_login", [u])).rows;
+    expect(modes).toEqual([{ channel_login: "canal_x", detection_mode: "chat" }, { channel_login: "canal_y", detection_mode: "both" }]);
+    expect("monitorId" in a && "monitorId" in b).toBe(true);
+    const o = await seedUser(pool);
+    await pool.query("INSERT INTO twitch_connections (user_id, scopes, access_token_enc, refresh_token_enc, expires_at, own_channel_id, can_download_clips) VALUES ($1, ARRAY['x'], decode('00','hex'), decode('00','hex'), now(), '2001', true)", [o]);
+    await startMonitor(deps(false), o, "dono_ch", { mode: "official_clip", detection: "audio" });
+    expect((await pool.query("SELECT detection_mode FROM monitors WHERE user_id = $1", [o])).rows[0].detection_mode).toBe("chat");
+  });
 });

@@ -8,7 +8,8 @@ import { BufferRecorder, type RecorderHandle } from "../capture/recorder";
 import { cutOfficial } from "../capture/official-clip";
 import { streamlinkSource } from "../capture/source";
 import { cutMoment } from "../cutter/cut";
-import { runWatch } from "../phase0/watch";
+import { ensureProfile, runWatch } from "../phase0/watch";
+import { makeAudioPipeline, makeManualClipPoller } from "./extra-detectors";
 import { makeMomentHook } from "./moment-hook";
 
 export type RunnerHooks = {
@@ -33,7 +34,7 @@ export async function runMonitor(
   try {
     const m = (
       await pool.query(
-        "SELECT id, user_id, channel_id, channel_login, capture_mode FROM monitors WHERE id = $1",
+        "SELECT id, user_id, channel_id, channel_login, capture_mode, detection_mode FROM monitors WHERE id = $1",
         [monitorId],
       )
     ).rows[0];
@@ -66,10 +67,22 @@ export async function runMonitor(
           : cutMoment({ pool, s3, now: Date.now, adjustMarginMs, pendingTtlH: Number(env.CUT_PENDING_TTL_H ?? 48) }, momentId),
     });
 
+    const notify = (momentId: string) =>
+      (hooks.onMoment ?? hook.onMoment)(pool, { id: m.id, userId: m.user_id, channelId: m.channel_id, channelLogin: m.channel_login }, momentId);
+    const detection = m.detection_mode as "chat" | "audio" | "both";
+    const useAudio = mode === "buffer" && detection !== "chat";
+    const audio = useAudio
+      ? makeAudioPipeline({ pool, monitorId, source: mode, profile: (await ensureProfile(pool, m.user_id, monitorId)).detector, onMoment: notify, log })
+      : null;
+    // "Cortar agora": o site grava o momento e este processo corta (só no modo B, que tem buffer)
+    const pollManual = mode === "buffer" ? makeManualClipPoller({ pool, monitorId, onMoment: notify, log }) : null;
+    const manualTimer = pollManual ? setInterval(() => void pollManual().catch((e) => log(`cortes manuais: ${(e as Error).message}`)), 3000) : null;
+    manualTimer?.unref();
+
     // Modo B: grava o buffer em paralelo; se o ffmpeg cair, reinicia depois de 5 s.
     let recording = mode === "buffer";
     let recHandle: RecorderHandle | null = null;
-    const recorder = new BufferRecorder({ pool, s3, source: env.CAPTURE_SOURCE_URL ? async () => ["-i", env.CAPTURE_SOURCE_URL as string] : streamlinkSource(), ttlMin: Number(env.BUFFER_TTL_MIN ?? 15), now: Date.now, log });
+    const recorder = new BufferRecorder({ pool, s3, source: env.CAPTURE_SOURCE_URL ? async () => ["-i", env.CAPTURE_SOURCE_URL as string] : streamlinkSource(), ttlMin: Number(env.BUFFER_TTL_MIN ?? 15), now: Date.now, log, onSegment: audio ? (s) => audio.onSegment(s) : undefined });
     const recLoop = (async () => {
       while (recording) {
         try {
@@ -97,10 +110,10 @@ export async function runMonitor(
         channelLogin: m.channel_login,
         monitorId,
         source: m.capture_mode,
+        detectChat: detection !== "audio",
         signal,
         log,
-        onMoment: (momentId) =>
-          (hooks.onMoment ?? hook.onMoment)(pool, { id: m.id, userId: m.user_id, channelId: m.channel_id, channelLogin: m.channel_login }, momentId),
+        onMoment: notify,
         deps: {
           helix,
           connectChat: (o) =>
@@ -119,6 +132,8 @@ export async function runMonitor(
       recording = false;
       await (recHandle as RecorderHandle | null)?.stop().catch(() => undefined);
       await recLoop;
+      if (manualTimer) clearInterval(manualTimer);
+      await audio?.flush();
       await hook.drain();
       redis.disconnect();
     }

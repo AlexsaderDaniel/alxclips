@@ -89,3 +89,21 @@ describe("BufferRecorder", () => {
     await expect(h.finished).rejects.toThrow(/ffmpeg/i);
   }, 30_000);
 });
+describe("volume por segmento", () => {
+  it("mede o volume médio de cada segmento, grava no banco e avisa onSegment", async () => {
+    const monitorId = await seedMonitor();
+    const seen: (number | null)[] = [];
+    const rec = new BufferRecorder({ pool, s3: new MemoryS3(), source: async () => ["-i", sample], ttlMin: 15, now: () => Date.now(), onSegment: (s) => seen.push(s.meanDb) });
+    const h = await rec.start(monitorId);
+    await h.finished;
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    for (const db of seen) {
+      expect(db).not.toBeNull();
+      expect(db as number).toBeGreaterThan(-45);
+      expect(db as number).toBeLessThan(-5);
+    }
+    const rows = (await pool.query("SELECT mean_volume_db FROM buffer_segments WHERE monitor_id = $1", [monitorId])).rows;
+    expect(rows.length).toBe(seen.length);
+    expect(rows.every((r) => typeof r.mean_volume_db === "number")).toBe(true);
+  }, 60_000);
+});

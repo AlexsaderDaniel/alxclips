@@ -189,4 +189,13 @@ describe("runWatch em monitor existente (Fase 1)", () => {
     const r = await runWatch({ ...base(w), monitorId, source: "buffer" });
     expect(r.status).toBe("stopped");
   });
+
+  it("com detectChat=false grava as janelas mas nenhum momento por chat", async () => {
+    const monitorId = await seedMonitor();
+    const w = world({ events: twentyMinutes(), endsAt: START + 20 * MIN });
+    const r = await runWatch({ ...base(w), monitorId, source: "buffer", detectChat: false });
+    expect(r.windows).toBeGreaterThanOrEqual(240);
+    expect(r.moments).toBe(0);
+    expect((await pool.query("SELECT count(*)::int n FROM moments")).rows[0].n).toBe(0);
+  });
 });

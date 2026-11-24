@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Pool } from "pg";
 import type { S3Like } from "@alx/storage";
+import { measureMeanDb } from "./volume";
 
 export type RecorderDeps = {
   pool: Pool;
@@ -17,6 +18,8 @@ export type RecorderDeps = {
   /** Ajuste fino entre o relógio do vídeo e o do chat (a calibrar na primeira live real). */
   anchorOffsetMs?: number;
   log?: (line: string) => void;
+  /** Chamado a cada segmento gravado, com o volume médio (dB) medido nele; null quando o segmento não tem áudio. */
+  onSegment?: (s: { startTs: number; endTs: number; meanDb: number | null }) => void;
 };
 
 export type RecorderHandle = {
@@ -72,14 +75,18 @@ export class BufferRecorder {
         const end = Number(endS);
         origin ??= start;
         const body = await readFile(join(dir, file));
+        const meanDb = await measureMeanDb(join(dir, file), d.ffmpegPath);
+        const segStart = recStart + (start - origin) * 1000;
+        const segEnd = recStart + (end - origin) * 1000;
         const key = `buffer/${monitorId}/${String(processed).padStart(6, "0")}-${Math.round(recStart)}.ts`;
         await d.s3.put(key, body);
         await d.pool.query(
-          `INSERT INTO buffer_segments (monitor_id, storage_key, start_ts, end_ts, expires_at)
+          `INSERT INTO buffer_segments (monitor_id, storage_key, start_ts, end_ts, expires_at, mean_volume_db)
            VALUES ($1, $2, to_timestamp($3::double precision / 1000), to_timestamp($4::double precision / 1000),
-                   to_timestamp($5::double precision / 1000))`,
-          [monitorId, key, recStart + (start - origin) * 1000, recStart + (end - origin) * 1000, d.now() + d.ttlMin * 60_000],
+                   to_timestamp($5::double precision / 1000), $6)`,
+          [monitorId, key, segStart, segEnd, d.now() + d.ttlMin * 60_000, meanDb],
         );
+        d.onSegment?.({ startTs: segStart, endTs: segEnd, meanDb });
         await rm(join(dir, file), { force: true });
         processed++;
       }

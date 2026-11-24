@@ -43,13 +43,15 @@ export type WatchOptions = {
   signal?: AbortSignal;
   /** Fase 1: usa um monitor que o supervisor já criou. O status final fica a cargo de quem chamou. */
   monitorId?: string;
+  /** false: grava as janelas do chat mas não detecta momentos por chat (monitor só por volume). Padrão true. */
+  detectChat?: boolean;
   /** Origem gravada nos momentos (padrão 'chat_only', como na Fase 0). */
   source?: "chat_only" | "buffer" | "official_clip";
   /** Chamado depois de cada momento gravado (o id é o de moments.id). */
   onMoment?: (momentId: string, m: DetectedMoment) => Promise<void>;
 };
 
-async function ensureProfile(pool: Pool, userId: string, monitorId?: string): Promise<{ id: string; detector: DetectorProfile }> {
+export async function ensureProfile(pool: Pool, userId: string, monitorId?: string): Promise<{ id: string; detector: DetectorProfile }> {
   let row = monitorId
     ? (await pool.query("SELECT p.* FROM cut_profiles p JOIN monitors m ON m.profile_id = p.id WHERE m.id = $1", [monitorId])).rows[0]
     : (await pool.query("SELECT * FROM cut_profiles WHERE user_id = $1 AND is_default", [userId])).rows[0];
@@ -137,7 +139,7 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
       windows++;
       history.push(w);
       if (history.length > HISTORY_MAX) history.shift();
-      for (const m of detector.push(w, scored)) await insertMoment(m);
+      if (o.detectChat !== false) for (const m of detector.push(w, scored)) await insertMoment(m);
     }
   };
 
@@ -175,7 +177,7 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
   finishing = true;
   queue.push(...aggregator.flush(deps.now()), ...aggregator.drain());
   await processQueue();
-  for (const m of detector.flush()) await insertMoment(m);
+  if (o.detectChat !== false) for (const m of detector.flush()) await insertMoment(m);
   chat.close();
   if (!o.monitorId) {
     await pool.query(
