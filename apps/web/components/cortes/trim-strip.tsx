@@ -1,6 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { chatStats, fmtNum } from "./chat-chart";
+
+const CH = 96; // altura do gráfico em px
 
 /** Aperta/estende o corte em até 5 s para cada lado. `s` e `e` são segundos relativos ao corte original (início 0, fim `dur`). */
 export type TrimStripProps = {
@@ -18,6 +21,9 @@ export type TrimStripProps = {
   onReset: () => void;
   /** Clique ou arraste no gráfico (fora das alças): pula o player para esse ponto (segundos relativos ao corte original). */
   onSeek?: (t: number) => void;
+  /** Há mensagens de chat para desenhar? Se não, mostra só a faixa e uma nota. */
+  hasChat: boolean;
+  noChatNote?: string;
 };
 
 const f1 = (x: number) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1).replace(".", ",") + " s";
@@ -25,12 +31,27 @@ const STEP = 0.5;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const snap = (v: number) => Math.round(v / STEP) * STEP;
 
-export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit, onReset, onSeek }: TrimStripProps) {
+export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit, onReset, onSeek, hasChat, noChatNote }: TrimStripProps) {
   const box = useRef<HTMLDivElement>(null);
   const n = dur + 10;
   const pc = (x: number) => ((x + 5) / n) * 100;
-  const max = Math.max(1, ...series) * 1.12;
   const tt = clamp(t, s, e);
+
+  // o gráfico é desenhado em pixels reais (sem esticar): círculo redondo, traço de espessura fixa
+  const [W, setW] = useState(600);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => entry && setW(Math.max(120, Math.round(entry.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const vals = series.slice(0, n);
+  const { base, peak, pk, ratio } = chatStats(vals.length ? vals : [0]);
+  const max = Math.max(1, peak) * 1.12;
+  const X = (k: number) => ((k + 0.5) / n) * W; // mesma escala das alças e dos rótulos
+  const Y = (v: number) => CH - 6 - (v / max) * (CH - 18);
+  const line = vals.length ? "M" + vals.map((v, k) => `${X(k).toFixed(1)} ${Y(v).toFixed(1)}`).join(" L") : "";
 
   const apply = (ns: number, ne: number, commit: boolean) => {
     const a = clamp(snap(ns), minS, ne - 1);
@@ -77,7 +98,7 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
     <div className="mt-[22px] rounded-2xl border border-line bg-surface px-[18px] pb-3.5 pt-4">
       <div className="mb-3 flex flex-wrap items-baseline gap-[18px]">
         <div className="font-bold">Ajustar início e fim</div>
-        <div className="text-[12.5px] text-text-3">Arraste as alças até 5 s para fora do corte. Clique no gráfico para pular para aquele momento.</div>
+        <div className="text-[12.5px] text-text-3">Arraste as alças até 5 s para fora do corte. Clique no gráfico para ver aquele momento.</div>
         <div className="flex-1" />
         <div className="font-mono text-[12.5px] text-text-2">
           início <b className="font-medium text-text">{f1(s)}</b> · fim <b className="font-medium text-text">{f1(e - dur)}</b> · duração <b className="font-medium text-accent-soft">{(e - s).toFixed(1).replace(".", ",")} s</b>
@@ -87,7 +108,7 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
         </button>
       </div>
       <div
-        ref={box} className="relative mx-2 h-[66px] touch-none cursor-pointer"
+        ref={box} className="relative mx-2 touch-none cursor-pointer" style={{ height: CH }}
         onPointerDown={(ev) => {
           if (!onSeek) return;
           const el = ev.currentTarget;
@@ -101,13 +122,18 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
           el.addEventListener("pointercancel", up);
         }}
       >
-        <div className="absolute inset-0 flex items-end gap-[1.5px]" aria-hidden>
-          {series.slice(0, n).map((v, k) => {
-            const x = k - 5;
-            const bg = x >= s && x < e ? "#4067ff" : x >= 0 && x < dur ? "#4a5270" : "#38383f";
-            return <div key={k} className="flex-1 rounded-t-sm" style={{ height: `${Math.max(8, (v / max) * 100)}%`, background: bg }} />;
-          })}
-        </div>
+        <svg width={W} height={CH} viewBox={`0 0 ${W} ${CH}`} className="absolute inset-0 block rounded-md bg-bg/60" role="img"
+          aria-label={hasChat ? `Mensagens por segundo no chat: linha de base ${fmtNum(base)}, pico de ${fmtNum(peak)}.` : "Faixa do corte"}>
+          <rect x={(pc(s) / 100) * W} y="0" width={Math.max(0, ((pc(e) - pc(s)) / 100) * W)} height={CH} fill="rgba(47,91,255,.12)" />
+          {hasChat && (
+            <>
+              <line x1="0" x2={W} y1={Y(base)} y2={Y(base)} stroke="#8f929d" strokeWidth="1" strokeDasharray="4 4" />
+              <path d={`${line} L${W} ${CH} L0 ${CH} Z`} fill="rgba(91,130,255,.2)" />
+              <path d={line} fill="none" stroke="#8fa8ff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+              <circle cx={X(pk)} cy={Y(peak)} r="5" fill="#0a0a0b" stroke="#8fa8ff" strokeWidth="2.5" />
+            </>
+          )}
+        </svg>
         <div className="absolute bottom-0 left-0 top-0 bg-bg/55" style={{ width: `${pc(s)}%` }} />
         <div className="absolute bottom-0 right-0 top-0 bg-bg/55" style={{ width: `${100 - pc(e)}%` }} />
         <div className="absolute bottom-0 top-0 border-y-2 border-accent" style={{ left: `${pc(s)}%`, right: `${100 - pc(e)}%` }} />
@@ -136,6 +162,18 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
         <span className="absolute -translate-x-1/2" style={{ left: `${pc(0)}%` }}>início original</span>
         <span className="absolute -translate-x-1/2" style={{ left: `${pc(dur)}%` }}>fim original</span>
         <span className="absolute right-0">+5 s</span>
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-x-[18px] gap-y-1 text-[12.5px] text-text-2">
+        {hasChat ? (
+          <>
+            <span className="text-text-3">Mensagens por segundo no chat:</span>
+            <span className="flex items-center gap-[7px]"><span className="w-3.5 border-t-2 border-dashed border-text-3" />Linha de base <b className="text-text">{fmtNum(base)}/s</b></span>
+            <span className="flex items-center gap-[7px]"><span className="h-[9px] w-[9px] rounded-full border-[2.5px] border-accent-soft" />Pico <b className="text-text">{fmtNum(peak)}/s</b></span>
+            {ratio >= 1 && <span><b className="text-accent-soft">{fmtNum(ratio)}×</b> a linha de base</span>}
+          </>
+        ) : (
+          <span className="text-text-3">{noChatNote}</span>
+        )}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChatChart, chatStats, fmtNum } from "@/components/cortes/chat-chart";
+import { chatStats, fmtNum } from "@/components/cortes/chat-chart";
 import { ago, ClipCard, type Moment, sceneOf, scoreOf } from "@/components/cortes/clip-card";
 import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { TrimStrip } from "@/components/cortes/trim-strip";
@@ -410,22 +410,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 onCommit={(ns, ne) => saveTrim(selected.id, ns, ne, dur)}
                 onSeek={(t) => player.current?.seekTo(inS + t)}
                 onReset={() => { setTrim({ id: selected.id, s: 0, e: dur }); saveTrim(selected.id, 0, dur, dur); }}
+                hasChat={!!stats}
+                noChatNote={selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
+                  ? "Este momento não veio do chat, então não há mensagens para mostrar."
+                  : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
               />
             )}
-
-            {/* o gráfico do chat fica embaixo, compacto: o vídeo e o ajuste têm prioridade */}
-            <div className="mt-4">
-              {stats ? (
-                <ChatChart series={series} s={s} e={e} t={playT} />
-              ) : (
-                <div className="rounded-2xl border border-line bg-surface px-[18px] py-3.5 text-[13px] text-text-2">
-                  <b className="text-text">Sem gráfico do chat para este corte.</b>{" "}
-                  {selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
-                    ? "Este momento não veio do chat, então não há mensagens para mostrar."
-                    : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
-                </div>
-              )}
-            </div>
           </>
         )}
       </section>
