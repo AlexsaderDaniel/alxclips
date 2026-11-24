@@ -12,13 +12,13 @@ const NOT_FOUND = () => json(404, { error: "Corte não encontrado." });
 const SELECT_VIEW = `
   SELECT m.id, m.monitor_id, m.score::float AS score, m.reason, m.state,
          floor(extract(epoch FROM m.start_ts) * 1000)::bigint AS s, floor(extract(epoch FROM m.end_ts) * 1000)::bigint AS e,
-         mo.channel_login,
+         mo.channel_login, pr.aspect,
          (SELECT a.id FROM projects p JOIN assets a ON a.project_id = p.id WHERE p.moment_id = m.id AND a.deleted_at IS NULL LIMIT 1) AS asset_id
-  FROM moments m JOIN monitors mo ON mo.id = m.monitor_id`;
+  FROM moments m JOIN monitors mo ON mo.id = m.monitor_id JOIN cut_profiles pr ON pr.id = mo.profile_id`;
 
 const toView = (r: Record<string, any>): MomentView => ({
   id: r.id, monitorId: r.monitor_id, score: r.score, reason: r.reason, state: r.state,
-  startTs: Number(r.s), endTs: Number(r.e), channelLogin: r.channel_login, ...(r.asset_id ? { assetId: r.asset_id } : {}),
+  startTs: Number(r.s), endTs: Number(r.e), channelLogin: r.channel_login, aspect: r.aspect, ...(r.asset_id ? { assetId: r.asset_id } : {}),
 });
 
 export function handleListMoments(req: Request, d: MomentDeps): Promise<Response> {
@@ -200,6 +200,7 @@ export function handleMomentDetail(req: Request, momentId: string, d: MomentDeps
       startTs,
       endTs,
       marginMs: margin,
+      aspect: (row.doc as { format?: { aspect?: string } } | null)?.format?.aspect ?? "9:16",
       originalInMs: original?.inMs ?? null,
       originalOutMs: original?.outMs ?? null,
       assetDurationMs: (row.doc as { assets?: { durationMs?: number }[] } | null)?.assets?.[0]?.durationMs ?? null,

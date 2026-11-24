@@ -6,11 +6,12 @@ import { mmss } from "@/lib/gradient";
 export type PlayerHandle = { toggle: () => void };
 export type PlayerStatus = "loading" | "cutting" | "expired" | "gone" | "ok";
 
-/** Prévia vertical 9:16 do corte. Toca só a janela [start, end] (segundos do arquivo), então ajustar início/fim não recarrega o vídeo. */
+/** Prévia do corte no formato escolhido (9:16 vertical ou 16:9 horizontal). Toca só a janela [start, end] (segundos do arquivo), então ajustar início/fim não recarrega o vídeo. */
 export function ClipPlayer({
-  ref, url, status, start, end, scene, onTime,
+  ref, url, status, start, end, scene, onTime, aspect = "9:16",
 }: {
   ref?: React.Ref<PlayerHandle>;
+  aspect?: "9:16" | "16:9";
   url: string | null;
   status: PlayerStatus;
   start: number;
@@ -65,7 +66,10 @@ export function ClipPlayer({
   const pos = Math.min(len, Math.max(0, cur - start));
 
   return (
-    <div className="relative h-[476px] w-[268px] overflow-hidden rounded-[18px] border border-line shadow-player" style={{ background: scene }}>
+    <div
+      className={`relative overflow-hidden rounded-[18px] border border-line shadow-player ${aspect === "9:16" ? "h-[476px] w-[268px]" : "aspect-video w-full max-w-[560px]"}`}
+      style={{ background: scene }}
+    >
       {status === "ok" && url && (
         <>
           <video

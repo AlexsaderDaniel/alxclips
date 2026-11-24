@@ -8,6 +8,8 @@ export type MomentView = {
   endTs: number;
   assetId?: string;
   channelLogin?: string;
+  /** Formato do perfil de corte; só a lista da API preenche (mensagens em tempo real não trazem). */
+  aspect?: "9:16" | "16:9";
 };
 
 export const momentChannel = (userId: string) => `moments:${userId}`;

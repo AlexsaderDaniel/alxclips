@@ -214,6 +214,20 @@ describe("link do arquivo", () => {
     expect((await handleAssetUrl(await as(a, "http://x/"), c.assetId, d())).status).toBe(404);
   });
 });
+describe("formato do corte (9:16 ou 16:9)", () => {
+  it("a lista e o detalhe informam o formato escolhido no perfil/projeto", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const first = async () => ((await (await handleListMoments(await as(a, "http://x/api/moments"), d())).json()) as any[])[0];
+    expect((await first()).aspect).toBe("9:16");
+    await pool.query("UPDATE cut_profiles SET aspect = '16:9' WHERE user_id = $1", [a]);
+    await pool.query("UPDATE projects SET doc = jsonb_set(doc, '{format,aspect}', '\"16:9\"') WHERE moment_id = $1", [c.momentId]);
+    expect((await first()).aspect).toBe("16:9");
+    const det = (await (await handleMomentDetail(await as(a, "http://x/"), c.momentId, d())).json()) as any;
+    expect(det.aspect).toBe("16:9");
+  });
+});
+
 describe("detalhe do corte", () => {
   it("devolve a janela do clipe, o ajuste salvo e as mensagens por segundo do chat", async () => {
     const a = await seedUser(pool);

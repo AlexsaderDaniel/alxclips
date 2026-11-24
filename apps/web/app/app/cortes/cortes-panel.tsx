@@ -20,6 +20,7 @@ type Detail = {
   originalOutMs: number | null;
   assetDurationMs: number | null;
   marginMs: number;
+  aspect: "9:16" | "16:9";
   adjust: { startAdjustMs: number; endAdjustMs: number };
   chat: number[];
 };
@@ -111,6 +112,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           if (cur.some((x) => x.id === m.id)) return cur.map((x) => (x.id === m.id ? { ...x, ...m } : x));
           setNewCount((n) => n + 1);
           setFresh((f) => new Set(f).add(m.id));
+          if (!m.aspect) setTimeout(() => void load(), 1500); // o tempo real não traz o formato: busca na lista
           return [m, ...cur];
         });
         refresh();
@@ -125,7 +127,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
       clearTimeout(retry);
       ws?.close();
     };
-  }, [monitorId, refresh]);
+  }, [monitorId, refresh, load]);
 
   const counts = useMemo(() => {
     const c = { pending: 0, approved: 0, discarded: 0 };
@@ -178,6 +180,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
 
   const dur = selected ? Math.max(2, Math.round((selected.endTs - selected.startTs) / 1000)) : 0;
   const d = selected && detail?.id === selected.id ? detail.d : null;
+  const aspect = d?.aspect ?? selected?.aspect ?? "9:16";
   const tr = selected && trim?.id === selected.id ? trim : null;
   const s = tr?.s ?? 0;
   const e = tr?.e ?? dur;
@@ -375,12 +378,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               )}
             </div>
 
-            <div className="grid grid-cols-[268px_minmax(0,1fr)] items-start gap-6">
+            <div className={cn("items-start gap-6", aspect === "9:16" ? "grid grid-cols-[268px_minmax(0,1fr)]" : "flex flex-col")}>
               <ClipPlayer
-                ref={player} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
+                ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
               />
-              <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex w-full min-w-0 flex-col gap-4">
                 {stats ? (
                   <ChatChart series={series} s={s} e={e} t={playT} />
                 ) : (
