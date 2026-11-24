@@ -160,6 +160,55 @@ export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Pro
   });
 }
 
+/** Tudo que a tela de corte precisa além da lista: janela do clipe no arquivo, ajuste salvo e chat por segundo. */
+export function handleMomentDetail(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    const m = await loadOwned(d.pool, s.userId, momentId);
+    if (!m) return NOT_FOUND();
+    const row = (
+      await d.pool.query(
+        `SELECT m.monitor_id, floor(extract(epoch FROM m.start_ts)*1000)::bigint AS s, floor(extract(epoch FROM m.end_ts)*1000)::bigint AS e,
+                (SELECT p.doc FROM projects p WHERE p.moment_id = m.id ORDER BY p.created_at LIMIT 1) AS doc
+         FROM moments m WHERE m.id = $1`,
+        [momentId],
+      )
+    ).rows[0];
+    const startTs = Number(row.s);
+    const endTs = Number(row.e);
+    const margin = d.adjustMarginMs;
+    const clip = (row.doc as { tracks?: { clips: { type: string; inMs: number; outMs: number }[] }[] } | null)?.tracks?.[0]?.clips.find((c) => c.type === "media");
+    const original = (m.signals.originalClip as { inMs: number; outMs: number } | undefined) ?? (clip ? { inMs: clip.inMs, outMs: clip.outMs } : null);
+    const adj = (m.signals.adjust ?? {}) as { startAdjustMs?: number; endAdjustMs?: number };
+
+    // um ponto por segundo, da margem antes do corte até a margem depois; vale a mensagem/s da janela de chat que cobre o segundo
+    const from = startTs - margin;
+    const to = endTs + margin;
+    const wins = (
+      await d.pool.query(
+        `SELECT floor(extract(epoch FROM window_start)*1000)::bigint AS t, window_ms, msgs FROM chat_windows
+         WHERE monitor_id = $1 AND window_start >= to_timestamp(($2::bigint - 60000) / 1000.0) AND window_start < to_timestamp($3::bigint / 1000.0)`,
+        [row.monitor_id, from, to],
+      )
+    ).rows.map((w) => ({ t: Number(w.t), ms: w.window_ms as number, perSec: (w.msgs as number) / ((w.window_ms as number) / 1000) }));
+    const n = Math.ceil((to - from) / 1000);
+    const chat = Array.from({ length: n }, (_, k) => {
+      const t = from + k * 1000;
+      return wins.find((w) => t >= w.t && t < w.t + w.ms)?.perSec ?? 0;
+    });
+    return json(200, {
+      startTs,
+      endTs,
+      marginMs: margin,
+      originalInMs: original?.inMs ?? null,
+      originalOutMs: original?.outMs ?? null,
+      assetDurationMs: (row.doc as { assets?: { durationMs?: number }[] } | null)?.assets?.[0]?.durationMs ?? null,
+      adjust: { startAdjustMs: adj.startAdjustMs ?? 0, endAdjustMs: adj.endAdjustMs ?? 0 },
+      chat: wins.length ? chat : [],
+    });
+  });
+}
+
 export function handleAssetUrl(req: Request, assetId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d.secret);

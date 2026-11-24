@@ -1,48 +1,97 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChatChart, chatStats, fmtNum } from "@/components/cortes/chat-chart";
+import { ago, ClipCard, type Moment, sceneOf, scoreOf } from "@/components/cortes/clip-card";
+import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
+import { TrimStrip } from "@/components/cortes/trim-strip";
+import { useMe } from "@/components/app-shell";
+import { Kbd } from "@/components/ui/button";
+import { ReasonChip } from "@/components/ui/chips";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
+import { mmss } from "@/lib/gradient";
 
-type Moment = { id: string; monitorId: string; score: number; reason: string; state: string; startTs: number; endTs: number; assetId?: string; channelLogin?: string };
 type Tab = "pending" | "approved" | "discarded";
+type Detail = {
+  originalInMs: number | null;
+  originalOutMs: number | null;
+  assetDurationMs: number | null;
+  marginMs: number;
+  adjust: { startAdjustMs: number; endAdjustMs: number };
+  chat: number[];
+};
 
-const TAB_LABEL: Record<Tab, string> = { pending: "Pendentes", approved: "Aprovados", discarded: "Descartados" };
-const REASON: Record<string, string> = { chat_spike: "Pico de chat", laughter: "Risada", scream: "Grito", hype: "Hype", manual: "Manual" };
+const TABS: { id: Tab; label: string }[] = [
+  { id: "pending", label: "Pendentes" },
+  { id: "approved", label: "Aprovados" },
+  { id: "discarded", label: "Descartados" },
+];
 const REALTIME_URL = process.env.NEXT_PUBLIC_REALTIME_URL ?? "ws://localhost:3001/ws";
+const UNDO_MS = 4200;
+const KEYS = [
+  { k: "A", l: "Aprovar" },
+  { k: "D", l: "Descartar" },
+  { k: "J / K", l: "Próximo / anterior" },
+  { k: "Espaço", l: "Reproduzir" },
+];
 
-function ago(ts: number): string {
-  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (s < 60) return `há ${s} s`;
-  if (s < 3600) return `há ${Math.round(s / 60)} min`;
-  return `há ${Math.round(s / 3600)} h`;
+const tabOf = (m: Moment): Tab => (m.state === "approved" ? "approved" : m.state === "discarded" ? "discarded" : "pending");
+
+function whyText(reason: string, hasChat: boolean, base: number, peak: number): string {
+  const head: Record<string, string> = {
+    chat_spike: "Pico de chat detectado.",
+    laughter: "Risada coletiva detectada.",
+    scream: "Grito detectado no áudio.",
+    hype: "Pico de volume detectado.",
+    manual: "Corte manual.",
+  };
+  const h = head[reason] ?? "Momento detectado.";
+  if (reason === "manual") return `${h} Você pediu este trecho com o botão “Cortar agora”.`;
+  if (reason === "scream" || reason === "hype") return `${h} O som da live subiu de repente em relação ao volume normal.`;
+  if (!hasChat) return h;
+  return `${h} O chat subiu de ${fmtNum(base)} para ${fmtNum(peak)} mensagens por segundo${reason === "laughter" ? ", com muito “kkkkk” e emotes" : ""}.`;
 }
 
-export function CortesPanel() {
+export function CortesPanel({ monitorId }: { monitorId?: string }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { refresh } = useMe();
+  const [all, setAll] = useState<Moment[]>([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("pending");
-  const [moments, setMoments] = useState<Moment[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [fresh, setFresh] = useState(0);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [startAdj, setStartAdj] = useState(0);
-  const [endAdj, setEndAdj] = useState(0);
+  const [newCount, setNewCount] = useState(0);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const [url, setUrl] = useState<{ assetId: string; url: string | null; failed: boolean } | null>(null);
+  const [detail, setDetail] = useState<{ id: string; d: Detail | null } | null>(null);
+  const [trim, setTrim] = useState<{ id: string; s: number; e: number } | null>(null);
+  const [playT, setPlayT] = useState(0);
+  const player = useRef<PlayerHandle>(null);
+  const latestId = useRef<string | null>(null);
   const tabRef = useRef(tab);
   tabRef.current = tab;
-  const latestId = useRef<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const queue = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; fire: () => void }>());
+  const listRef = useRef<HTMLDivElement>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const load = useCallback(async (t: Tab) => {
-    const r = await fetch(`/api/moments?state=${t}`);
-    if (!r.ok) return;
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/moments${monitorId ? `?monitorId=${monitorId}` : ""}`);
+    if (!r.ok) return setLoading(false);
     const list: Moment[] = await r.json();
-    setMoments(list);
-    setFresh(0);
-    setSelectedId((cur) => (cur && list.some((m) => m.id === cur) ? cur : (list[0]?.id ?? null)));
-    if (t === "pending" && list[0]) latestId.current = list[0].id;
-  }, []);
+    setAll((cur) => list.map((m) => (queue.current.has(m.id) ? (cur.find((x) => x.id === m.id) ?? m) : m)));
+    const first = list.find((m) => m.state === "pending");
+    if (first && !latestId.current) latestId.current = first.id;
+    setLoading(false);
+  }, [monitorId]);
 
   useEffect(() => {
-    load(tab);
-  }, [tab, load]);
+    void load();
+    const poll = setInterval(load, 30_000); // plano B se o tempo real cair
+    return () => clearInterval(poll);
+  }, [load]);
 
   // tempo real, com reconexão e reposição dos cortes perdidos
   useEffect(() => {
@@ -50,166 +99,334 @@ export function CortesPanel() {
     let closed = false;
     let retry: ReturnType<typeof setTimeout>;
     const open = () => {
-      const q = latestId.current ? `?since=${latestId.current}` : "";
-      ws = new WebSocket(REALTIME_URL + q);
-      ws.onmessage = (e) => {
-        const data = JSON.parse(e.data);
+      ws = new WebSocket(REALTIME_URL + (latestId.current ? `?since=${latestId.current}` : ""));
+      ws.onmessage = (ev) => {
+        const data = JSON.parse(ev.data);
         if (data.type !== "moment") return;
         const m: Moment = data.moment;
+        if (monitorId && m.monitorId !== monitorId) return;
         if (m.state === "pending") latestId.current = m.id;
-        setMoments((cur) => {
-          if (m.state !== tabRef.current) return cur.filter((x) => x.id !== m.id);
-          const i = cur.findIndex((x) => x.id === m.id);
-          if (i >= 0) return cur.map((x) => (x.id === m.id ? m : x));
-          setFresh((n) => n + 1);
+        setAll((cur) => {
+          if (queue.current.has(m.id)) return cur;
+          if (cur.some((x) => x.id === m.id)) return cur.map((x) => (x.id === m.id ? { ...x, ...m } : x));
+          setNewCount((n) => n + 1);
+          setFresh((f) => new Set(f).add(m.id));
           return [m, ...cur];
         });
+        refresh();
       };
       ws.onclose = () => {
         if (!closed) retry = setTimeout(open, 3000);
       };
     };
     open();
-    const poll = setInterval(() => load(tabRef.current), 30_000); // plano B se o tempo real cair
     return () => {
       closed = true;
       clearTimeout(retry);
-      clearInterval(poll);
       ws?.close();
     };
-  }, [load]);
+  }, [monitorId, refresh]);
 
-  const selected = moments.find((m) => m.id === selectedId) ?? null;
+  const counts = useMemo(() => {
+    const c = { pending: 0, approved: 0, discarded: 0 };
+    for (const m of all) c[tabOf(m)]++;
+    return c;
+  }, [all]);
+  const list = useMemo(() => all.filter((m) => tabOf(m) === tab), [all, tab]);
+  const selected = list.find((m) => m.id === selectedId) ?? null;
 
+  // sem seleção válida => primeiro da lista
   useEffect(() => {
-    setVideoUrl(null);
-    setStartAdj(0);
-    setEndAdj(0);
-    if (!selected?.assetId) return;
+    if (!selected && list[0]) setSelectedId(list[0].id);
+  }, [selected, list]);
+
+  // link do vídeo
+  useEffect(() => {
+    const assetId = selected?.assetId;
+    if (!assetId || selected?.state === "expired") return;
     let alive = true;
-    fetch(`/api/assets/${selected.assetId}/url`)
+    fetch(`/api/assets/${assetId}/url`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((b) => alive && b && setVideoUrl(b.url));
+      .then((b) => alive && setUrl({ assetId, url: b?.url ?? null, failed: !b }))
+      .catch(() => alive && setUrl({ assetId, url: null, failed: true }));
     return () => {
       alive = false;
     };
+  }, [selected?.assetId, selected?.state]);
+
+  // janela do clipe, ajuste salvo e série do chat
+  useEffect(() => {
+    const id = selected?.id;
+    if (!id || !selected?.assetId) return;
+    let alive = true;
+    fetch(`/api/moments/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Detail | null) => {
+        if (!alive) return;
+        setDetail({ id, d });
+        if (d && selected) {
+          const dur = Math.round((selected.endTs - selected.startTs) / 1000);
+          setTrim({ id, s: d.adjust.startAdjustMs / 1000, e: dur + d.adjust.endAdjustMs / 1000 });
+        }
+      })
+      .catch(() => alive && setDetail({ id, d: null }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id, selected?.assetId]);
 
+  const dur = selected ? Math.max(2, Math.round((selected.endTs - selected.startTs) / 1000)) : 0;
+  const d = selected && detail?.id === selected.id ? detail.d : null;
+  const tr = selected && trim?.id === selected.id ? trim : null;
+  const s = tr?.s ?? 0;
+  const e = tr?.e ?? dur;
+  const series = useMemo(() => (d && d.chat.length ? Array.from({ length: dur + 10 }, (_, k) => d.chat[k] ?? 0) : []), [d, dur]);
+  const stats = series.length ? chatStats(series) : null;
+  const minS = -Math.min(5, d?.originalInMs != null ? d.originalInMs / 1000 : 5);
+  const maxE = dur + Math.min(5, d?.originalOutMs != null && d.assetDurationMs != null ? (d.assetDurationMs - d.originalOutMs) / 1000 : 5);
+  // janela no arquivo de vídeo (segundos)
+  const inS = (d?.originalInMs ?? 0) / 1000;
+  const onTime = useCallback((ft: number) => setPlayT(ft - inS), [inS]);
+  const urlOk = selected?.assetId && url?.assetId === selected.assetId ? url : null;
+  const playerStatus = selected?.state === "expired" ? "expired" : !selected?.assetId ? "cutting" : urlOk?.failed ? "gone" : urlOk?.url ? "ok" : "loading";
+
+  const saveTrim = useCallback(
+    (id: string, ns: number, ne: number, d0: number) => {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(async () => {
+        const r = await fetch(`/api/moments/${id}/adjust`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ startAdjustMs: Math.round(ns * 1000), endAdjustMs: Math.round((ne - d0) * 1000) }),
+        });
+        if (!r.ok) toast("Não consegui salvar o ajuste. Tente de novo.");
+      }, 350);
+    },
+    [toast],
+  );
+
+  const select = (id: string) => {
+    setSelectedId(id);
+    setFresh((f) => (f.has(id) ? new Set([...f].filter((x) => x !== id)) : f));
+    setPlayT(0);
+  };
   const move = useCallback(
     (delta: number) => {
-      setSelectedId((cur) => {
-        const i = moments.findIndex((m) => m.id === cur);
-        return moments[Math.min(moments.length - 1, Math.max(0, i + delta))]?.id ?? cur;
+      const i = list.findIndex((m) => m.id === selectedId);
+      const next = list[Math.min(list.length - 1, Math.max(0, i + delta))];
+      if (next) select(next.id);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [list, selectedId],
+  );
+
+  /** Marca na hora, avisa com "Desfazer" e só manda ao servidor depois de 4 s (o servidor não tem "desfazer"). */
+  const decide = useCallback(
+    (kind: "approve" | "discard") => {
+      if (!selected || queue.current.has(selected.id)) return;
+      if (kind === "approve" && (selected.state === "expired" || !selected.assetId)) return toast("Esse corte ainda não está pronto para aprovar.");
+      if (kind === "discard" && selected.state === "approved") return;
+      const id = selected.id;
+      const prev = selected.state;
+      const i = list.findIndex((m) => m.id === id);
+      const next = list[i + 1] ?? list[i - 1] ?? null;
+      const set = (state: string) => setAll((cur) => cur.map((m) => (m.id === id ? { ...m, state } : m)));
+      const fire = () => {
+        queue.current.delete(id);
+        void fetch(`/api/moments/${id}/${kind}`, { method: "POST", keepalive: true }).then(async (r) => {
+          if (r.ok) return refresh();
+          set(prev);
+          toast(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Não foi possível concluir.");
+        });
+      };
+      set(kind === "approve" ? "approved" : "discarded");
+      setSelectedId(next?.id ?? null);
+      queue.current.set(id, { timer: setTimeout(fire, UNDO_MS), fire });
+      toast(kind === "approve" ? "Corte aprovado" : "Corte descartado", () => {
+        clearTimeout(queue.current.get(id)?.timer);
+        queue.current.delete(id);
+        set(prev);
+        setSelectedId(id);
       });
     },
-    [moments],
+    [selected, list, toast, refresh],
   );
 
-  const decide = useCallback(
-    async (kind: "approve" | "discard", openEditor = false) => {
-      if (!selected) return;
-      setMsg(null);
-      const r = await fetch(`/api/moments/${selected.id}/${kind}`, { method: "POST" });
-      const body = await r.json().catch(() => ({}));
-      if (!r.ok) return setMsg(body.error ?? "Não foi possível concluir.");
-      if (openEditor && body.projectId) {
-        window.location.href = `/app/editor/${body.projectId}`;
-        return;
+  // sair da tela confirma as decisões que ainda esperavam o "Desfazer"
+  useEffect(() => {
+    const q = queue.current;
+    return () => {
+      for (const { timer, fire } of q.values()) {
+        clearTimeout(timer);
+        fire();
       }
-      const i = moments.findIndex((m) => m.id === selected.id);
-      const next = moments[i + 1] ?? moments[i - 1] ?? null;
-      setMoments((cur) => cur.filter((m) => m.id !== selected.id));
-      setSelectedId(next?.id ?? null);
-    },
-    [selected, moments],
-  );
+    };
+  }, []);
 
-  const applyAdjust = useCallback(async () => {
+  const openEditor = async () => {
     if (!selected) return;
-    const r = await fetch(`/api/moments/${selected.id}/adjust`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ startAdjustMs: Math.round(startAdj * 1000), endAdjustMs: Math.round(endAdj * 1000) }),
-    });
-    const b = await r.json().catch(() => ({}));
-    setMsg(r.ok ? "Ajuste aplicado." : (b.error ?? "Não foi possível ajustar."));
-    if (r.ok) videoRef.current?.load();
-  }, [selected, startAdj, endAdj]);
+    const r = await fetch(`/api/moments/${selected.id}/approve`, { method: "POST" });
+    const b = (await r.json().catch(() => ({}))) as { projectId?: string; error?: string };
+    if (r.ok && b.projectId) router.push(`/app/editor/${b.projectId}`);
+    else toast(b.error ?? "Não foi possível abrir no editor.");
+  };
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      const k = e.key.toLowerCase();
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const t = ev.target as HTMLElement;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "slider") return;
+      const k = ev.key.toLowerCase();
       if (k === "a") decide("approve");
       else if (k === "d") decide("discard");
       else if (k === "j") move(1);
       else if (k === "k") move(-1);
-      else if (k === " ") {
-        e.preventDefault();
-        const v = videoRef.current;
-        if (v) (v.paused ? v.play() : v.pause());
+      else if (k === " " && t.tagName !== "BUTTON") {
+        ev.preventDefault();
+        player.current?.toggle();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [decide, move]);
 
+  const seeNew = () => {
+    setNewCount(0);
+    setTab("pending");
+    listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const channel = monitorId ? all[0]?.channelLogin : undefined;
+  const canApprove = !!selected && selected.state !== "expired" && selected.state !== "approved" && !!selected.assetId;
+  const changed = s !== 0 || e !== dur;
+
   return (
-    <section>
-      <nav aria-label="Estado dos cortes">
-        {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
-          <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t}>
-            {TAB_LABEL[t]}
-          </button>
-        ))}
-        {fresh > 0 && <span> · {fresh} novos</span>}
-      </nav>
-      {msg && <p role="status">{msg}</p>}
-      {moments.length === 0 ? (
-        <p>Nada por aqui ainda. Estamos de olho no chat.</p>
-      ) : (
-        <div style={{ display: "flex", gap: 16 }}>
-          <ul style={{ listStyle: "none", padding: 0, width: 280 }}>
-            {moments.map((m) => (
-              <li key={m.id}>
-                <button onClick={() => setSelectedId(m.id)} aria-current={m.id === selectedId}>
-                  {m.channelLogin} · {REASON[m.reason] ?? m.reason} · {Math.round(m.score * 100)} · {ago(m.startTs)}
-                  {m.assetId ? "" : " (cortando…)"}
-                </button>
-              </li>
+    <div className="-mb-[90px] grid h-[calc(100vh-56px)] grid-cols-[372px_minmax(0,1fr)]">
+      <section className="flex min-h-0 flex-col border-r border-line bg-bg-side" aria-label="Lista de cortes">
+        <div className="flex flex-col gap-3 px-4 pt-4">
+          <div role="tablist" aria-label="Estado dos cortes" className="flex gap-1 rounded-xl bg-surface-2 p-1">
+            {TABS.map((t) => (
+              <button
+                key={t.id} role="tab" aria-selected={tab === t.id}
+                onClick={() => { setTab(t.id); setSelectedId(null); }}
+                className={cn("flex-1 whitespace-nowrap rounded-[9px] px-1.5 py-2 text-[13px] font-bold hover:text-text", tab === t.id ? "bg-surface-4 text-text" : "text-text-3")}
+              >
+                {t.label} <span className="font-mono text-xs opacity-85">({counts[t.id]})</span>
+              </button>
             ))}
-          </ul>
-          <div>
-            {selected?.state === "expired" ? (
-              <p>Esse trecho já saiu do buffer.</p>
-            ) : videoUrl ? (
-              <video ref={videoRef} src={videoUrl} controls style={{ maxHeight: 420 }} />
-            ) : (
-              <p>{selected?.assetId ? "Carregando o vídeo…" : "Estamos cortando esse trecho…"}</p>
-            )}
-            {selected && selected.assetId && (
-              <div>
-                <label>
-                  Início (s, −5 a 5): <input type="number" min={-5} max={5} step={0.5} value={startAdj} onChange={(e) => setStartAdj(Number(e.target.value))} />
-                </label>
-                <label>
-                  Fim (s, −5 a 5): <input type="number" min={-5} max={5} step={0.5} value={endAdj} onChange={(e) => setEndAdj(Number(e.target.value))} />
-                </label>
-                <button onClick={applyAdjust}>Aplicar ajuste</button>
-              </div>
-            )}
-            {selected && tab === "pending" && (
-              <div>
-                <button onClick={() => decide("approve")}>Aprovar (A)</button>
-                <button onClick={() => decide("discard")}>Descartar (D)</button>
-                <button onClick={() => decide("approve", true)}>Abrir no editor</button>
-              </div>
-            )}
-            <p>Atalhos: A aprovar · D descartar · J próximo · K anterior · Espaço reproduzir</p>
           </div>
+          {monitorId && (
+            <div className="flex items-center justify-between rounded-[10px] bg-surface-2 px-3 py-2 text-[12.5px] text-text-2">
+              <span>Só de <b className="text-text">@{channel ?? "…"}</b></span>
+              <Link href="/app/cortes" className="font-semibold">Ver todos</Link>
+            </div>
+          )}
+          {newCount > 0 && (
+            <button onClick={seeNew} className="animate-alx-up self-center rounded-full border border-accent/40 bg-accent/15 px-3.5 py-[5px] text-[12.5px] font-bold text-accent-soft hover:bg-accent/25">
+              ↑ {newCount} {newCount === 1 ? "novo" : "novos"}
+            </button>
+          )}
         </div>
-      )}
-    </section>
+        <div ref={listRef} className="flex flex-1 flex-col gap-2.5 overflow-auto px-4 pb-[90px] pt-3">
+          {loading &&
+            [0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-[123px] animate-alx-shim rounded-[14px] bg-[linear-gradient(90deg,#17171a_0,#232328_150px,#17171a_300px)] bg-[length:600px_100%]" aria-hidden />
+            ))}
+          {!loading && list.map((m) => <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)} onPick={() => select(m.id)} />)}
+          {!loading && list.length === 0 && (
+            <div className="mx-2.5 mt-[60px] text-center text-text-2">
+              <div className="mx-auto mb-[18px] h-[84px] w-[84px] rounded-full bg-[radial-gradient(circle,#2f5bff_0_6%,transparent_7%),repeating-radial-gradient(circle,transparent_0_11px,#2c2c32_12px_13px)]" aria-hidden />
+              <div className="mb-1.5 font-display text-[19px] font-bold text-text">{tab === "pending" ? "Nada por aqui ainda." : tab === "approved" ? "Nenhum corte aprovado." : "Nenhum corte descartado."}</div>
+              <div>{tab === "pending" ? "Estamos de olho no chat." : "Quando você decidir um corte, ele aparece aqui."}</div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="min-w-0 overflow-auto px-7 pb-[90px] pt-5" aria-label="Corte selecionado">
+        {!selected ? (
+          <div className="flex h-full items-center justify-center text-[15px] text-text-3">Os cortes aparecem aqui assim que a IA encontrar um pico.</div>
+        ) : (
+          <>
+            <div className="mb-[18px] flex flex-wrap items-center gap-3.5">
+              <div className="min-w-[240px] flex-1">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="font-display text-[21px] font-bold">@{selected.channelLogin}</span>
+                  <ReasonChip reason={selected.reason} />
+                  {changed && <span className="rounded-full bg-accent/15 px-[9px] py-[3px] text-xs font-bold text-accent-soft">Ajustado por você</span>}
+                </div>
+                <div className="mt-0.5 text-[13px] text-text-3">
+                  {ago(selected.startTs)} · pontuação {scoreOf(selected)} · {mmss(e - s)} de duração
+                </div>
+              </div>
+              {(selected.state === "pending" || selected.state === "expired") && (
+                <button onClick={() => decide("discard")} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
+                  Descartar <Kbd>D</Kbd>
+                </button>
+              )}
+              {canApprove && (
+                <button onClick={() => decide("approve")} className="flex items-center gap-[9px] rounded-xl bg-success px-[18px] py-2.5 font-extrabold text-[#06210f] hover:bg-success-text active:translate-y-px">
+                  ✓ Aprovar <Kbd className="border-0 bg-[#06210f]/20 text-[#06210f]">A</Kbd>
+                </button>
+              )}
+              {selected.assetId && selected.state !== "expired" && (selected.state === "pending" || selected.state === "approved") && (
+                <button onClick={openEditor} className="rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Abrir no editor</button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-[268px_minmax(0,1fr)] items-start gap-6">
+              <ClipPlayer
+                ref={player} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
+                start={inS + s} end={inS + e} onTime={onTime}
+              />
+              <div className="flex min-w-0 flex-col gap-4">
+                {stats ? (
+                  <ChatChart series={series} s={s} e={e} t={playT} />
+                ) : (
+                  <div className="rounded-2xl border border-line bg-surface px-[18px] py-4 text-[13.5px] text-text-2">
+                    <b className="mb-1 block text-text">Sem gráfico do chat para este corte</b>
+                    {selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
+                      ? "Este momento não veio do chat, então não há mensagens para mostrar."
+                      : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
+                  </div>
+                )}
+                <div className="rounded-2xl border border-line bg-surface px-[18px] py-3.5 text-[13.5px] leading-normal text-text-2">
+                  <WhyText reason={selected.reason} stats={stats} />
+                </div>
+                <div className="flex flex-wrap gap-x-[18px] gap-y-2 px-1 py-0.5 text-[12.5px] text-text-2">
+                  {KEYS.map((k) => (
+                    <span key={k.k} className="flex items-center gap-[7px]">
+                      <kbd className="rounded-md border border-b-2 border-line-2 bg-surface-3 px-[7px] py-px font-mono text-[11.5px] text-text">{k.k}</kbd>
+                      {k.l}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {playerStatus === "ok" && (
+              <TrimStrip
+                series={series.length ? series : new Array(dur + 10).fill(0)} dur={dur} s={s} e={e} t={playT} minS={minS} maxE={maxE}
+                onChange={(ns, ne) => setTrim({ id: selected.id, s: ns, e: ne })}
+                onCommit={(ns, ne) => saveTrim(selected.id, ns, ne, dur)}
+                onReset={() => { setTrim({ id: selected.id, s: 0, e: dur }); saveTrim(selected.id, 0, dur, dur); }}
+              />
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function WhyText({ reason, stats }: { reason: string; stats: ReturnType<typeof chatStats> | null }) {
+  const full = whyText(reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0);
+  const i = full.indexOf(".") + 1;
+  return (
+    <>
+      <b className="text-text">{full.slice(0, i)}</b>
+      {full.slice(i)}
+    </>
   );
 }

@@ -5,7 +5,7 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { MemoryS3 } from "@alx/storage";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleAdjust, handleApprove, handleAssetFile, handleAssetUrl, handleDiscard, handleListMoments } from "../lib/moments";
+import { handleAdjust, handleApprove, handleAssetFile, handleAssetUrl, handleDiscard, handleListMoments, handleMomentDetail } from "../lib/moments";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -214,6 +214,34 @@ describe("link do arquivo", () => {
     expect((await handleAssetUrl(await as(a, "http://x/"), c.assetId, d())).status).toBe(404);
   });
 });
+describe("detalhe do corte", () => {
+  it("devolve a janela do clipe, o ajuste salvo e as mensagens por segundo do chat", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const { s, e } = (await pool.query("SELECT extract(epoch FROM start_ts)*1000 AS s, extract(epoch FROM end_ts)*1000 AS e FROM moments WHERE id=$1", [c.momentId])).rows[0];
+    // janela de 5 s que começa 5 s antes do corte: 50 msgs => 10/s nos 5 primeiros segundos
+    await pool.query("INSERT INTO chat_windows (monitor_id, window_start, window_ms, msgs, unique_chatters) VALUES ($1, to_timestamp($2/1000.0), 5000, 50, 9)", [c.monitorId, Number(s) - 5000]);
+    await handleAdjust(await as(a, "http://x/", post({ startAdjustMs: -2000, endAdjustMs: 1000 })), c.momentId, d());
+    const res = await handleMomentDetail(await as(a, "http://x/"), c.momentId, d());
+    expect(res.status).toBe(200);
+    const b = (await res.json()) as any;
+    expect(b).toMatchObject({ originalInMs: 3200, originalOutMs: 41000, assetDurationMs: 44000, marginMs: 5000, adjust: { startAdjustMs: -2000, endAdjustMs: 1000 } });
+    expect(b.chat).toHaveLength(Math.ceil((Number(e) - Number(s) + 10000) / 1000));
+    expect(b.chat.slice(0, 5)).toEqual([10, 10, 10, 10, 10]);
+    expect(b.chat[5]).toBe(0);
+  });
+
+  it("sem adjuste usa o clipe atual; de outro usuário => 404; sem sessão => 401", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const c = await seedCut(a);
+    const ok = (await (await handleMomentDetail(await as(a, "http://x/"), c.momentId, d())).json()) as any;
+    expect(ok.adjust).toEqual({ startAdjustMs: 0, endAdjustMs: 0 });
+    expect((await handleMomentDetail(await as(b, "http://x/"), c.momentId, d())).status).toBe(404);
+    expect((await handleMomentDetail(new Request("http://x/"), c.momentId, d())).status).toBe(401);
+  });
+});
+
 describe("bytes do arquivo", () => {
   it("o dono baixa o arquivo; outro usuario recebe 404", async () => {
     const a = await seedUser(pool);

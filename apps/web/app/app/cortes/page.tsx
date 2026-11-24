@@ -1,10 +1,8 @@
 import { CortesPanel } from "./cortes-panel";
 
-export default function CortesPage() {
-  return (
-    <main>
-      <h1>Cortes</h1>
-      <CortesPanel />
-    </main>
-  );
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function CortesPage({ searchParams }: { searchParams: Promise<{ monitor?: string }> }) {
+  const { monitor } = await searchParams;
+  return <CortesPanel monitorId={monitor && UUID.test(monitor) ? monitor : undefined} />;
 }
