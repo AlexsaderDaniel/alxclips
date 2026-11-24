@@ -50,7 +50,7 @@ export async function renderProject(
     for (const [name, text] of Object.entries(plan.textFiles)) await writeFile(join(work, name), text, "utf8");
 
     await new Promise<void>((done, fail) => {
-      const proc = spawn(o.ffmpegPath ?? "ffmpeg", [...plan.args, "-progress", "pipe:1", "-nostats", outPath], { stdio: ["ignore", "pipe", "pipe"] });
+      const proc = spawn(/* turbopackIgnore: true */ o.ffmpegPath ?? "ffmpeg", [...plan.args, "-progress", "pipe:1", "-nostats", outPath], { stdio: ["ignore", "pipe", "pipe"] });
       let stderr = "";
       let buf = "";
       proc.stderr.on("data", (b: Buffer) => (stderr = (stderr + b.toString()).slice(-4000)));

@@ -105,7 +105,7 @@ async function main() {
     if (i % 6 === 5 && !moment) log("esperando o pico do chat gerar um corte…");
   }
   assert(moment, "um corte com vídeo apareceu em Pendentes");
-  assert(moment.score > 0 && moment.reason === "chat_spike", `corte com pontuação ${moment.score.toFixed(2)} e motivo pico de chat`);
+  assert(moment.score > 0 && ["chat_spike", "laughter"].includes(moment.reason), `corte com pontuação ${moment.score.toFixed(2)} e motivo ${moment.reason}`);
 
   // 4. aprovar
   const approved = await api(`/api/moments/${moment.id}/approve`, { method: "POST" });

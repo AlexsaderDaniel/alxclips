@@ -14,3 +14,5 @@ next-env.d.ts
 
 .cache
 apps/web/public/editor
+apps/web/AGENTS.md
+.cache-build.log
