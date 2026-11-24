@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { gradient, hueOf, mmss } from "@/lib/gradient";
+
+type Project = { id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
+type Sort = "recentes" | "nome" | "situacao";
+
+function when(ts: number): string {
+  const d = new Date(ts);
+  const now = new Date();
+  const hm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return `hoje, ${hm}`;
+  return d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "");
+}
+
+export function ProjetosPanel() {
+  const [list, setList] = useState<Project[] | null>(null);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<Sort>("recentes");
+
+  useEffect(() => {
+    fetch("/api/projects")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setList)
+      .catch(() => setList([]));
+  }, []);
+
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const l = (list ?? []).filter((p) => !t || p.title.toLowerCase().includes(t) || (p.channelLogin ?? "").toLowerCase().includes(t));
+    if (sort === "nome") return [...l].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+    if (sort === "situacao") return [...l].sort((a, b) => a.state.localeCompare(b.state));
+    return l;
+  }, [list, q, sort]);
+
+  return (
+    <div className="mx-auto max-w-[1160px] px-10 pt-10">
+      <div className="mb-[26px] flex flex-wrap items-center gap-3.5">
+        <h1 className="m-0 min-w-[180px] flex-1 font-display text-[32px] font-extrabold tracking-[-0.025em]">Projetos</h1>
+        <input
+          value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou canal" aria-label="Buscar projetos"
+          className="w-[280px] rounded-xl border border-surface-4 bg-surface px-3.5 py-2.5 outline-none focus:border-accent"
+        />
+        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Ordenar" className="rounded-xl border border-surface-4 bg-surface px-3 py-2.5 outline-none focus:border-accent">
+          <option value="recentes">Mais recentes</option>
+          <option value="nome">Nome (A–Z)</option>
+          <option value="situacao">Situação</option>
+        </select>
+      </div>
+
+      {list === null ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px]" aria-busy>
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-[285px] animate-alx-shim rounded-2xl bg-[linear-gradient(90deg,#141416_0,#1c1c20_150px,#141416_300px)] bg-[length:600px_100%]" />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px]">
+          {shown.map((p, i) => (
+            <Link
+              key={p.id} href={`/app/editor/${p.id}`}
+              className="flex animate-alx-up flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left text-text transition hover:-translate-y-0.5 hover:border-accent hover:text-text"
+            >
+              <div className="relative h-[210px]" style={{ background: gradient(hueOf(p.channelLogin ?? p.id), i * 11 + Math.round(p.durationMs / 1000)) }}>
+                <span className={`absolute left-2.5 top-2.5 rounded-full px-[9px] py-[3px] text-[11.5px] font-bold text-[#1a1305] ${p.state === "exported" ? "bg-success/90" : "bg-warning/90"}`}>
+                  {p.state === "exported" ? "Exportado" : "Rascunho"}
+                </span>
+                <span className="absolute bottom-2.5 right-2.5 rounded-[5px] bg-bg/80 px-1.5 py-px font-mono text-[11px]">{mmss(p.durationMs / 1000)}</span>
+              </div>
+              <div className="px-3.5 pb-3.5 pt-3">
+                <div className="mb-[3px] truncate font-bold">{p.title}</div>
+                <div className="truncate text-[12.5px] text-text-3">{p.channelLogin ? `@${p.channelLogin} · ` : ""}{when(p.updatedAt)}</div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+      {list !== null && shown.length === 0 && (
+        <div className="py-[70px] text-center text-text-2">
+          {list.length === 0 ? (
+            <>Seus projetos aparecem aqui quando você aprovar um corte. <Link href="/app/cortes">Ver cortes</Link></>
+          ) : "Nenhum projeto com esse nome ou canal."}
+        </div>
+      )}
+    </div>
+  );
+}
