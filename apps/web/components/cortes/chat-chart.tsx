@@ -22,12 +22,12 @@ export function ChatChart({ series, s, e, t }: { series: number[]; s: number; e:
   const cx1 = X(e + 5);
   const px = X(Math.min(e, Math.max(s, t)) + 5);
   return (
-    <div className="rounded-2xl border border-line bg-surface px-[18px] py-4">
-      <div className="mb-2 flex items-baseline justify-between">
+    <div className="rounded-2xl border border-line bg-surface px-[18px] py-3.5">
+      <div className="mb-1.5 flex items-baseline justify-between">
         <div className="font-bold">Mensagens por segundo no chat</div>
         <div className="text-xs text-text-3">por que a IA escolheu isso</div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="none" className="block" role="img"
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="none" className="block h-[96px] w-full" role="img"
         aria-label={`Gráfico do chat: linha de base ${fmt(base)} mensagens por segundo, pico de ${fmt(peak)}.`}>
         <rect x={cx0} y="0" width={Math.max(0, cx1 - cx0)} height={H} fill="rgba(47,91,255,.1)" />
         <line x1="0" x2={W} y1={Y(base)} y2={Y(base)} stroke="#8f929d" strokeWidth="1" strokeDasharray="4 4" />

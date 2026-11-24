@@ -76,7 +76,7 @@ export function ClipPlayer({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[18px] border border-line shadow-player ${aspect === "9:16" ? "h-[476px] w-[268px]" : "aspect-video w-[380px]"}`}
+      className={`relative overflow-hidden rounded-[18px] border border-line shadow-player ${aspect === "9:16" ? "h-[476px] w-[268px]" : "aspect-video w-full"}`}
       style={{ background: scene }}
     >
       {status === "ok" && url && (

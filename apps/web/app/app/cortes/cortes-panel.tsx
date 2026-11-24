@@ -383,22 +383,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               )}
             </div>
 
-            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-6">
+            <div className={cn("items-start gap-6", aspect === "9:16" ? "grid grid-cols-[268px_minmax(0,1fr)]" : "flex max-w-[780px] flex-col gap-4")}>
               <ClipPlayer
                 ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
               />
               <div className="flex w-full min-w-0 flex-col gap-4">
-                {stats ? (
-                  <ChatChart series={series} s={s} e={e} t={playT} />
-                ) : (
-                  <div className="rounded-2xl border border-line bg-surface px-[18px] py-4 text-[13.5px] text-text-2">
-                    <b className="mb-1 block text-text">Sem gráfico do chat para este corte</b>
-                    {selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
-                      ? "Este momento não veio do chat, então não há mensagens para mostrar."
-                      : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
-                  </div>
-                )}
                 <div className="rounded-2xl border border-line bg-surface px-[18px] py-3.5 text-[13.5px] leading-normal text-text-2">
                   <WhyText reason={selected.reason} stats={stats} />
                 </div>
@@ -422,6 +412,20 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 onReset={() => { setTrim({ id: selected.id, s: 0, e: dur }); saveTrim(selected.id, 0, dur, dur); }}
               />
             )}
+
+            {/* o gráfico do chat fica embaixo, compacto: o vídeo e o ajuste têm prioridade */}
+            <div className="mt-4">
+              {stats ? (
+                <ChatChart series={series} s={s} e={e} t={playT} />
+              ) : (
+                <div className="rounded-2xl border border-line bg-surface px-[18px] py-3.5 text-[13px] text-text-2">
+                  <b className="text-text">Sem gráfico do chat para este corte.</b>{" "}
+                  {selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
+                    ? "Este momento não veio do chat, então não há mensagens para mostrar."
+                    : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
+                </div>
+              )}
+            </div>
           </>
         )}
       </section>
