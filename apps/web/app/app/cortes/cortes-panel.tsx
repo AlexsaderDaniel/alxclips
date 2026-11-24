@@ -432,11 +432,9 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
               />
-              {/* o cartão ocupa só a altura da prévia (rola por dentro se faltar espaço) em vez de empurrar a página */}
-              <div className="relative min-h-[300px] self-stretch">
-                <div className="absolute inset-0">
-                  <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
-                </div>
+              {/* o cartão tem a altura do próprio conteúdo; só rola por dentro se passar da altura da prévia */}
+              <div className="self-start">
+                <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
               </div>
             </div>
 

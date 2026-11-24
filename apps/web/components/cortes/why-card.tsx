@@ -24,7 +24,7 @@ export function WhyCard({ reason, score, detail }: { reason: string; score: numb
   const Icon = ICON[reason] ?? MessageSquare;
   const note = scoreNote(reason);
   return (
-    <aside className="flex h-full w-full flex-col gap-3 overflow-auto rounded-2xl border border-line bg-surface p-4" aria-label="Por que a IA marcou este momento">
+    <aside className="flex max-h-[max(340px,calc(100vh_-_416px))] w-full flex-col gap-3 overflow-auto rounded-2xl border border-line bg-surface p-4" aria-label="Por que a IA marcou este momento">
       <div>
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-accent/15 text-accent-soft" aria-hidden>
