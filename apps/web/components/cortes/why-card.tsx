@@ -8,7 +8,7 @@ const KEYS = [
   { k: "D", l: "Descartar" },
   { k: "J / K", l: "Próximo / anterior" },
   { k: "Espaço", l: "Reproduzir" },
-  { k: "← →", l: "±5 s" },
+  { k: "← →", l: "Voltar / avançar 5 s" },
 ];
 
 /** O que a pontuação significa, conforme o tipo do corte. */
@@ -18,31 +18,35 @@ function scoreNote(reason: string): string | null {
   return `quanto ${what} desta live (0 a 100). Serve para ordenar a revisão, não é nota de qualidade.`;
 }
 
-/** Por que a IA marcou este momento, o que a pontuação quer dizer e os atalhos do teclado, num cartão só. */
+/** Por que a IA marcou este momento, o que a pontuação quer dizer e os atalhos: um cartão vertical, feito para ficar ao lado da prévia. */
 export function WhyCard({ reason, score, detail }: { reason: string; score: number; detail: string }) {
   const Icon = ICON[reason] ?? MessageSquare;
   const note = scoreNote(reason);
   return (
-    <div className="rounded-2xl border border-line bg-surface px-4 py-3.5">
-      <div className="flex items-start gap-3">
-        <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-accent/15 text-accent-soft" aria-hidden>
-          <Icon size={17} />
+    <aside className="flex w-full flex-col gap-3.5 rounded-2xl border border-line bg-surface p-4" aria-label="Por que a IA marcou este momento">
+      <div>
+        <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent-soft" aria-hidden>
+          <Icon size={18} />
         </div>
-        <div className="min-w-0 text-[13px] leading-normal text-text-2">
-          <div className="font-bold text-text">{TITLE[reason] ?? "Momento detectado"} <span className="font-normal text-text-3">· por que a IA marcou</span></div>
-          <p className="mt-0.5">{detail}</p>
-          {note && <p className="mt-1.5 text-text-3"><b className="font-semibold text-text-2">Pontuação {score}:</b> {note}</p>}
-        </div>
+        <div className="text-[11px] font-bold uppercase tracking-[.08em] text-text-3">Por que a IA marcou</div>
+        <div className="mt-0.5 text-base font-bold">{TITLE[reason] ?? "Momento detectado"}</div>
+        <p className="mt-1.5 text-[13px] leading-normal text-text-2">{detail}</p>
       </div>
 
-      <ul className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1.5 border-t border-line pt-3 text-[12px] text-text-3" aria-label="Atalhos do teclado">
+      {note && (
+        <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-[12.5px] leading-normal text-text-2">
+          <b className="text-text">Pontuação {score}:</b> {note}
+        </p>
+      )}
+
+      <ul className="flex flex-col gap-2 border-t border-line pt-3.5 text-[12.5px] text-text-2" aria-label="Atalhos do teclado">
         {KEYS.map((k) => (
-          <li key={k.k} className="flex items-center gap-1.5">
-            <kbd className="rounded border border-b-2 border-line-2 bg-surface-3 px-1.5 text-center font-mono text-[11px] text-text">{k.k}</kbd>
+          <li key={k.k} className="flex items-center gap-2.5">
+            <kbd className="min-w-[44px] rounded-md border border-b-2 border-line-2 bg-surface-3 px-1.5 py-px text-center font-mono text-[11px] text-text">{k.k}</kbd>
             {k.l}
           </li>
         ))}
       </ul>
-    </div>
+    </aside>
   );
 }
