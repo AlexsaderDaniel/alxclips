@@ -1,5 +1,6 @@
 import type { Queryable } from "@alx/db";
 import { getBalance } from "./ledger";
+import { checkPaused } from "./pauses";
 
 export type MonitorStartCheck =
   | { ok: true; billing: "included" | "credits" }
@@ -26,6 +27,7 @@ export async function checkMonitorStart(db: Queryable, userId: string, now: Date
     )
   ).rows[0];
   if (!u || u.status === "suspended") return { ok: false, reason: "suspended" };
+  if ((await checkPaused(db, { userId }, now)).paused) return { ok: false, reason: "paused" };
   const active = (
     await db.query(
       `SELECT count(*)::int AS c FROM monitors WHERE user_id = $1 AND status IN ('pending','waiting_live','running','paused')`,

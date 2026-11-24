@@ -112,6 +112,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@alx/admin':
+        specifier: workspace:*
+        version: link:../../packages/admin
       '@alx/costs':
         specifier: workspace:*
         version: link:../../packages/costs
@@ -149,6 +152,9 @@ importers:
 
   packages/admin:
     dependencies:
+      '@alx/credits':
+        specifier: workspace:*
+        version: link:../credits
       '@alx/db':
         specifier: workspace:*
         version: link:../db

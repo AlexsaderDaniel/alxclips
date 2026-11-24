@@ -3,7 +3,7 @@ import { checkMonitorStart } from "@alx/credits";
 import { parseChannelLink, type HelixCore } from "@alx/twitch";
 
 export type StartDeps = { pool: Pool; helix: HelixCore; captureModeBEnabled: boolean };
-export type StartError = "link_invalido" | "canal_inexistente" | "limite" | "modo_b_desativado" | "modo_a_indisponivel";
+export type StartError = "link_invalido" | "canal_inexistente" | "limite" | "modo_b_desativado" | "modo_a_indisponivel" | "limite_de_custo";
 export type StartResult =
   | { monitorId: string; status: "waiting_live" | "pending" }
   | { error: StartError; detail?: string };
@@ -42,7 +42,7 @@ export async function startMonitor(
   }
 
   const check = await checkMonitorStart(pool, userId);
-  if (!check.ok) return { error: "limite", detail: check.reason };
+  if (!check.ok) return check.reason === "paused" ? { error: "limite_de_custo" } : { error: "limite", detail: check.reason };
 
   const profileId = opts.profileId ?? (await defaultProfileId(pool, userId));
   const stream = await helix.getStream(channel.id);

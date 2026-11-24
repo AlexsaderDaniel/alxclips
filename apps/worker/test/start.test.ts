@@ -104,4 +104,10 @@ describe("startMonitor", () => {
     await grant(pool, u, 5, "admin_grant", `g:${u}`);
     expect(await startMonitor(deps(), u, "canal_x")).toMatchObject({ status: "waiting_live" });
   });
+
+  it("usuario com pausa de custo => limite_de_custo", async () => {
+    const u = await seedUser(pool);
+    await pool.query("INSERT INTO pauses (scope, user_id, reason) VALUES ('user', $1, 'teste')", [u]);
+    expect(await startMonitor(deps(), u, "canal_x")).toEqual({ error: "limite_de_custo" });
+  });
 });

@@ -11,6 +11,7 @@ const MESSAGES: Record<string, { status: number; text: string }> = {
   canal_inexistente: { status: 422, text: "Não encontramos esse canal na Twitch." },
   limite: { status: 409, text: "Você atingiu o limite de monitores do seu plano ou já está monitorando esse canal." },
   modo_b_desativado: { status: 503, text: "O monitoramento por buffer está desativado neste ambiente." },
+  limite_de_custo: { status: 403, text: "Monitoramento pausado por limite de custo. Fale com o administrador." },
   modo_a_indisponivel: { status: 403, text: "O modo de clipe oficial só vale para o seu próprio canal, depois de conectá-lo." },
 };
 

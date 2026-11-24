@@ -1,3 +1,4 @@
+import { checkPaused } from "@alx/credits";
 import { createRenderQueue } from "@alx/exports";
 import { createS3, s3ConfigFromEnv, type S3Like } from "@alx/storage";
 import { createHelix, makeUserTokenProvider } from "@alx/twitch";
@@ -29,5 +30,5 @@ export function momentDeps() {
 const gq = globalThis as unknown as { __alxQueue?: ReturnType<typeof createRenderQueue> };
 export function exportDeps() {
   gq.__alxQueue ??= createRenderQueue(process.env.REDIS_URL ?? "redis://localhost:6380");
-  return { pool: getPool(), s3: getS3(), enqueue: gq.__alxQueue.enqueue };
+  return { pool: getPool(), s3: getS3(), enqueue: gq.__alxQueue.enqueue, checkPaused: (o: { userId: string }) => checkPaused(getPool(), o) };
 }
