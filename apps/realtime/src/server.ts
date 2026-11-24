@@ -36,7 +36,7 @@ async function pendingSince(pool: Pool, userId: string, sinceId: string): Promis
               mo.channel_login,
               (SELECT a.id FROM projects p JOIN assets a ON a.project_id = p.id WHERE p.moment_id = m.id LIMIT 1) AS asset_id
        FROM moments m JOIN monitors mo ON mo.id = m.monitor_id
-       WHERE mo.user_id = $1 AND m.state = 'pending'
+       WHERE mo.user_id = $1 AND m.state = 'pending' AND m.deleted_at IS NULL
          AND m.created_at > (SELECT m2.created_at FROM moments m2 JOIN monitors mo2 ON mo2.id = m2.monitor_id WHERE m2.id = $2 AND mo2.user_id = $1)
        ORDER BY m.created_at, m.id`,
       [userId, sinceId],

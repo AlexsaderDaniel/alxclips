@@ -31,7 +31,7 @@ export function handleListMoments(req: Request, d: MomentDeps): Promise<Response
     if (monitorId && !isUuid(monitorId)) return json(422, { error: "Monitor inválido." });
     const rows = (
       await d.pool.query(
-        `${SELECT_VIEW} WHERE mo.user_id = $1 AND ($2::text IS NULL OR m.state = $2) AND ($3::uuid IS NULL OR m.monitor_id = $3)
+        `${SELECT_VIEW} WHERE mo.user_id = $1 AND m.deleted_at IS NULL AND ($2::text IS NULL OR m.state = $2) AND ($3::uuid IS NULL OR m.monitor_id = $3)
          ORDER BY m.created_at DESC, m.id LIMIT 200`,
         [s.userId, state, monitorId],
       )
@@ -49,7 +49,7 @@ async function loadOwned(pool: Pool, userId: string, momentId: string): Promise<
       `SELECT m.id, m.state, m.signals, p.id AS project_id, a.id AS asset_id, (a.deleted_at IS NOT NULL) AS asset_deleted
        FROM moments m JOIN monitors mo ON mo.id = m.monitor_id
        LEFT JOIN projects p ON p.moment_id = m.id LEFT JOIN assets a ON a.project_id = p.id
-       WHERE m.id = $1 AND mo.user_id = $2 ORDER BY p.created_at LIMIT 1`,
+       WHERE m.id = $1 AND mo.user_id = $2 AND m.deleted_at IS NULL ORDER BY p.created_at LIMIT 1`,
       [momentId, userId],
     )
   ).rows[0];
@@ -157,6 +157,33 @@ export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Pro
     } finally {
       client.release();
     }
+  });
+}
+
+/**
+ * Excluir de vez: some da lista, o projeto é apagado e o vídeo vai para a faxina.
+ * A linha do corte fica (feedback de aprovação e limite por hora dependem dela). Repetir não faz mal.
+ */
+export function handleDeleteMoment(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(momentId)) return NOT_FOUND();
+    const own = (await d.pool.query("SELECT 1 FROM moments m JOIN monitors mo ON mo.id = m.monitor_id WHERE m.id = $1 AND mo.user_id = $2", [momentId, s.userId])).rows[0];
+    if (!own) return NOT_FOUND();
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("UPDATE moments SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL", [momentId]);
+      await client.query("UPDATE assets SET expires_at = now() WHERE deleted_at IS NULL AND project_id IN (SELECT id FROM projects WHERE moment_id = $1)", [momentId]);
+      await client.query("UPDATE projects SET deleted_at = now() WHERE moment_id = $1 AND deleted_at IS NULL", [momentId]);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    return json(200, { ok: true });
   });
 }
 

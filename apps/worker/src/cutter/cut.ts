@@ -27,7 +27,7 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
   const { pool } = d;
   const m = (
     await pool.query(
-      `SELECT m.id, m.monitor_id, m.score::float AS score, m.reason, m.signals,
+      `SELECT m.id, m.monitor_id, m.score::float AS score, m.reason, m.signals, m.deleted_at,
               floor(extract(epoch FROM m.start_ts) * 1000)::bigint AS s, floor(extract(epoch FROM m.end_ts) * 1000)::bigint AS e,
               mo.user_id, mo.channel_id, mo.channel_login,
               p.aspect, p.pad_before_ms, p.pad_after_ms
@@ -38,6 +38,7 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
   ).rows[0];
   if (!m) throw new Error(`Momento ${momentId} não existe`);
 
+  if (m.deleted_at) return { expired: true }; // excluído antes de o corte ficar pronto: não recria projeto
   const done = await existingCut(pool, momentId);
   if (done) return done;
 

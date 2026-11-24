@@ -8,7 +8,9 @@ import { ago, ClipCard, type Moment, sceneOf, scoreOf } from "@/components/corte
 import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
-import { Kbd } from "@/components/ui/button";
+import { Trash2 } from "lucide-react";
+import { Button, Kbd } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -71,6 +73,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const [detail, setDetail] = useState<{ id: string; d: Detail | null } | null>(null);
   const [trim, setTrim] = useState<{ id: string; s: number; e: number } | null>(null);
   const [playT, setPlayT] = useState(0);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const player = useRef<PlayerHandle>(null);
   const latestId = useRef<string | null>(null);
   const tabRef = useRef(tab);
@@ -193,7 +197,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const inS = (d?.originalInMs ?? 0) / 1000;
   const onTime = useCallback((ft: number) => setPlayT(ft - inS), [inS]);
   const urlOk = selected?.assetId && url?.assetId === selected.assetId ? url : null;
-  const playerStatus = selected?.state === "expired" ? "expired" : !selected?.assetId ? "cutting" : urlOk?.failed ? "gone" : urlOk?.url ? "ok" : "loading";
+  const playerStatus = selected?.state === "expired" ? "expired" : !selected?.assetId ? (selected?.state === "pending" ? "cutting" : selected?.state === "discarded" ? "discarded" : "gone") : urlOk?.failed ? "gone" : urlOk?.url ? "ok" : "loading";
 
   const saveTrim = useCallback(
     (id: string, ns: number, ne: number, d0: number) => {
@@ -267,6 +271,25 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
       }
     };
   }, []);
+
+  /** Excluir de vez (com confirmação): some da lista, o vídeo e o projeto são apagados. */
+  const removeCut = async () => {
+    if (!selected) return;
+    const id = selected.id;
+    setDeleting(true);
+    const r = await fetch(`/api/moments/${id}`, { method: "DELETE" });
+    setDeleting(false);
+    if (!r.ok) return toast("Não foi possível excluir. Tente de novo.");
+    clearTimeout(queue.current.get(id)?.timer);
+    queue.current.delete(id);
+    const i = list.findIndex((m) => m.id === id);
+    const next = list[i + 1] ?? list[i - 1] ?? null;
+    setAll((cur) => cur.filter((m) => m.id !== id));
+    setSelectedId(next?.id ?? null);
+    setConfirmDel(false);
+    toast("Corte excluído");
+    refresh();
+  };
 
   const openEditor = async () => {
     if (!selected) return;
@@ -368,6 +391,9 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                   {ago(selected.startTs)} · pontuação {scoreOf(selected)} · {mmss(e - s)} de duração
                 </div>
               </div>
+              <button onClick={() => setConfirmDel(true)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 font-semibold text-text-2 hover:bg-danger/10 hover:text-danger-text" title="Excluir este corte de vez">
+                <Trash2 size={16} aria-hidden /> Excluir
+              </button>
               {(selected.state === "pending" || selected.state === "expired") && (
                 <button onClick={() => decide("discard")} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
                   Descartar <Kbd>D</Kbd>
@@ -419,6 +445,19 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           </>
         )}
       </section>
+
+      <Modal open={confirmDel && !!selected} onClose={() => !deleting && setConfirmDel(false)} title="Excluir corte" className="w-[440px] bg-[#18181b] p-[26px]">
+        <div className="mb-2 font-display text-[22px] font-bold">Excluir este corte?</div>
+        <p className="mb-[22px] text-text-2">
+          {selected?.state === "approved"
+            ? "Esse corte já foi aprovado. Excluir apaga também o projeto (em Projetos) e o vídeo. Não dá para desfazer."
+            : "O corte some da lista e o vídeo é apagado. Não dá para desfazer."}
+        </p>
+        <div className="flex justify-end gap-2.5">
+          <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" disabled={deleting} onClick={() => setConfirmDel(false)}>Cancelar</Button>
+          <Button variant="danger" className="rounded-xl px-6 py-[11px] font-extrabold" disabled={deleting} onClick={() => void removeCut()}>{deleting ? "Excluindo…" : "Excluir de vez"}</Button>
+        </div>
+      </Modal>
     </div>
   );
 }

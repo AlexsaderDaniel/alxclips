@@ -5,7 +5,7 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { MemoryS3, thumbKey } from "@alx/storage";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleAdjust, handleApprove, handleAssetFile, handleAssetThumb, handleAssetUrl, handleDiscard, handleListMoments, handleMomentDetail } from "../lib/moments";
+import { handleAdjust, handleApprove, handleAssetFile, handleAssetThumb, handleDeleteMoment, handleAssetUrl, handleDiscard, handleListMoments, handleMomentDetail } from "../lib/moments";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -253,6 +253,47 @@ describe("detalhe do corte", () => {
     expect(ok.adjust).toEqual({ startAdjustMs: 0, endAdjustMs: 0 });
     expect((await handleMomentDetail(await as(b, "http://x/"), c.momentId, d())).status).toBe(404);
     expect((await handleMomentDetail(new Request("http://x/"), c.momentId, d())).status).toBe(401);
+  });
+});
+
+describe("excluir corte", () => {
+  const del = async (u: string, id: string) => handleDeleteMoment(await as(u, "http://x/", { method: "DELETE" }), id, d());
+
+  it("some da lista, apaga o projeto e manda o vídeo para a faxina; vale para corte aprovado também", async () => {
+    const a = await seedUser(pool);
+    const pend = await seedCut(a);
+    const appr = await seedCut(a, { state: "approved" });
+    const keep = await seedCut(a);
+    expect((await del(a, pend.momentId)).status).toBe(200);
+    expect((await del(a, appr.momentId)).status).toBe(200);
+    const list = (await (await handleListMoments(await as(a, "http://x/api/moments"), d())).json()) as { id: string }[];
+    expect(list.map((m) => m.id)).toEqual([keep.momentId]);
+    for (const c of [pend, appr]) {
+      expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [c.projectId])).rows[0].deleted_at).not.toBeNull();
+      expect((await pool.query("SELECT expires_at <= now() AS due FROM assets WHERE id = $1", [c.assetId])).rows[0].due).toBe(true);
+    }
+    // o outro corte continua intacto
+    expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [keep.projectId])).rows[0].deleted_at).toBeNull();
+  });
+
+  it("repetir é inofensivo; depois de excluído, aprovar/ajustar/detalhe dão 404; a decisão já gravada continua no banco", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await handleDiscard(await as(a, "http://x/", post()), c.momentId, d());
+    expect((await del(a, c.momentId)).status).toBe(200);
+    expect((await del(a, c.momentId)).status).toBe(200);
+    expect((await handleApprove(await as(a, "http://x/", post()), c.momentId, d())).status).toBe(404);
+    expect((await handleMomentDetail(await as(a, "http://x/"), c.momentId, d())).status).toBe(404);
+    expect((await pool.query("SELECT count(*)::int AS n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
+  });
+
+  it("de outro usuário => 404 e nada é apagado; sem sessão => 401", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const c = await seedCut(a);
+    expect((await del(b, c.momentId)).status).toBe(404);
+    expect((await pool.query("SELECT deleted_at FROM moments WHERE id = $1", [c.momentId])).rows[0].deleted_at).toBeNull();
+    expect((await handleDeleteMoment(new Request("http://x/", { method: "DELETE" }), c.momentId, d())).status).toBe(401);
   });
 });
 

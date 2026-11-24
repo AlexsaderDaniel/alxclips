@@ -52,7 +52,7 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
       await d.pool.query(
         `SELECT m.id, m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode", m.detection_mode AS "detectionMode",
                 m.minutes_monitored AS "minutesMonitored", m.started_at AS "startedAt", m.error_message AS "errorMessage",
-                (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id) AS "moments"
+                (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id AND x.deleted_at IS NULL) AS "moments"
          FROM monitors m WHERE m.user_id = $1 AND m.hidden_at IS NULL ORDER BY m.started_at DESC LIMIT 100`,
         [s.userId],
       )

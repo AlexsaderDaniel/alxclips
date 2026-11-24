@@ -18,7 +18,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
     if (!u) return json(401, { error: "Entre com a Twitch para continuar." });
     const pending = (
       await d.pool.query(
-        `SELECT count(*)::int AS n FROM moments m JOIN monitors mo ON mo.id = m.monitor_id WHERE mo.user_id = $1 AND m.state = 'pending'`,
+        `SELECT count(*)::int AS n FROM moments m JOIN monitors mo ON mo.id = m.monitor_id WHERE mo.user_id = $1 AND m.state = 'pending' AND m.deleted_at IS NULL`,
         [s.userId],
       )
     ).rows[0].n;

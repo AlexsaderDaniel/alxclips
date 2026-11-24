@@ -4,7 +4,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { mmss } from "@/lib/gradient";
 
 export type PlayerHandle = { toggle: () => void; seekBy: (seconds: number) => void; seekTo: (fileSeconds: number) => void };
-export type PlayerStatus = "loading" | "cutting" | "expired" | "gone" | "ok";
+export type PlayerStatus = "loading" | "cutting" | "expired" | "gone" | "discarded" | "ok";
 
 /** Prévia do corte no formato escolhido (9:16 vertical ou 16:9 horizontal). Toca só a janela [start, end] (segundos do arquivo), então ajustar início/fim não recarrega o vídeo. */
 export function ClipPlayer({
@@ -138,12 +138,18 @@ export function ClipPlayer({
           <span className="rounded-full bg-bg/80 px-3.5 py-2 text-[13px] font-semibold">{status === "cutting" ? "Cortando esse trecho…" : "Carregando prévia…"}</span>
         </div>
       )}
-      {(status === "expired" || status === "gone") && (
-        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-surface p-7 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-danger/15 text-[22px] font-black text-danger-text" aria-hidden>!</div>
-          <div className="font-display text-[19px] font-bold">{status === "expired" ? "Esse trecho já saiu do buffer" : "O arquivo deste corte foi apagado"}</div>
+      {(status === "expired" || status === "gone" || status === "discarded") && (
+        <div role={status === "discarded" ? "status" : "alert"} className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-surface p-7 text-center">
+          <div className={`flex h-11 w-11 items-center justify-center rounded-full text-[22px] font-black ${status === "discarded" ? "bg-white/10 text-text-2" : "bg-danger/15 text-danger-text"}`} aria-hidden>{status === "discarded" ? "×" : "!"}</div>
+          <div className="font-display text-[19px] font-bold">
+            {status === "expired" ? "Esse trecho já saiu do buffer" : status === "discarded" ? "Corte descartado" : "O arquivo deste corte foi apagado"}
+          </div>
           <div className="text-[13px] text-text-2">
-            {status === "expired" ? "Guardamos só os últimos 30 min da live. Dá para descartar este corte." : "Cortes descartados ou antigos são removidos para liberar espaço."}
+            {status === "expired"
+              ? "Guardamos só os últimos 30 min da live. Dá para descartar este corte."
+              : status === "discarded"
+                ? "O vídeo é apagado ao descartar, para liberar espaço. Use Excluir para tirá-lo da lista."
+                : "Cortes antigos são removidos para liberar espaço."}
           </div>
         </div>
       )}

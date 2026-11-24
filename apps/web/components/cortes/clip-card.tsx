@@ -57,7 +57,7 @@ export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: 
         <div className="flex flex-wrap items-center gap-2">
           <ReasonChip reason={m.reason} />
           {expired && <span className="text-[11.5px] font-semibold text-danger-text">Expirado</span>}
-          {!m.assetId && !expired && <span className="text-[11.5px] text-text-3">Cortando…</span>}
+          {!m.assetId && m.state === "pending" &&<span className="text-[11.5px] text-text-3">Cortando…</span>}
         </div>
         <div className="truncate text-[12.5px] text-text-2">@{m.channelLogin}</div>
       </div>
