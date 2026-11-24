@@ -10,7 +10,7 @@ import { getPool } from "./db";
 export function startForUser() {
   const cfg = configFromEnv();
   const pool = getPool();
-  return (userId: string, link: string, opts?: { detection?: "chat" | "audio" | "both"; mode?: "buffer" | "official_clip" }) => {
+  return (userId: string, link: string, opts?: { detection?: "chat" | "audio" | "both"; mode?: "buffer" | "official_clip"; sensitivity?: number | null }) => {
     const getToken = makeUserTokenProvider({
       pool, userId, encKey: cfg.encKey, clientId: cfg.clientId, clientSecret: cfg.clientSecret, oauthBase: cfg.oauthBase,
     });

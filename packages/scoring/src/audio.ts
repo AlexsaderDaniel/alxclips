@@ -52,10 +52,15 @@ export class AudioPeakDetector {
   private readonly inner: MomentDetector;
 
   constructor(
-    private readonly p: DetectorProfile,
+    private p: DetectorProfile,
     private readonly cfg: AudioConfig = DEFAULT_AUDIO,
   ) {
     this.inner = new MomentDetector({ ...p, sensitivity: INTERNAL_SENSITIVITY, reason: "hype" });
+  }
+
+  /** Troca a sensibilidade com o monitor rodando (o limite em dB muda a partir do próximo segmento). */
+  setSensitivity(sensitivity: number): void {
+    this.p = { ...this.p, sensitivity: clamp(sensitivity, 0, 1) };
   }
 
   push(seg: AudioSegment): DetectedMoment[] {

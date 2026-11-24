@@ -51,8 +51,8 @@ export function PerfilForm() {
         </div>
 
         <Panel>
-          <div className="mb-1 text-base font-bold">Sensibilidade</div>
-          <div className="mb-3.5 text-[13px] text-text-3">Quão forte precisa ser o pico para virar corte.</div>
+          <div className="mb-1 text-base font-bold">Sensibilidade padrão</div>
+          <div className="mb-3.5 text-[13px] text-text-3">Com quanta sensibilidade cada monitor novo começa. Depois você ajusta a de cada live em Monitores, até com ela rodando.</div>
           <input type="range" min={0} max={100} value={sens} onChange={(e) => set({ sensitivity: Number(e.target.value) / 100 })} aria-label="Sensibilidade" className="h-7 w-full" />
           <div className="mt-0.5 flex justify-between text-[12.5px] text-text-2"><span>Menos cortes, mais certeiros</span><span>Mais cortes</span></div>
         </Panel>

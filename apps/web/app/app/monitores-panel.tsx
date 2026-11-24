@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { StatusChip, type MonitorStatus } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { SensitivitySlider } from "@/components/monitors/sensitivity-slider";
 import { gradient, hueOf } from "@/lib/gradient";
 
 type Monitor = {
   id: string; channelLogin: string; status: MonitorStatus; captureMode: string; detectionMode: "chat" | "audio" | "both";
-  minutesMonitored: number; startedAt: string; errorMessage: string | null; moments: number;
+  minutesMonitored: number; startedAt: string; errorMessage: string | null; moments: number; sensitivity: number; customSensitivity: boolean;
 };
 type Detection = "chat" | "audio" | "both";
 type Err = { kind: "invalid" | "limit" | "other"; text: string } | null;
@@ -38,11 +39,32 @@ export function MonitoresPanel() {
   const [link, setLink] = useState("");
   const [detection, setDetection] = useState<Detection>("chat");
   const [err, setErr] = useState<Err>(null);
+  const [sensitivity, setSensitivity] = useState(0.4);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const sensTouched = useRef(false);
   const input = useRef<HTMLInputElement>(null);
 
+  // a sensibilidade do formulário começa no valor padrão do Perfil de corte
+  useEffect(() => {
+    fetch("/api/profiles")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: { isDefault: boolean; sensitivity: number }[]) => {
+        const p = list.find((x) => x.isDefault) ?? list[0];
+        if (p && !sensTouched.current) setSensitivity(p.sensitivity);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  // se a lista não carregar, mantém a que já estava na tela e avisa (nunca some em silêncio)
   const load = useCallback(async () => {
-    const r = await fetch("/api/monitors");
-    if (r.ok) setMonitors(await r.json());
+    try {
+      const r = await fetch("/api/monitors");
+      if (!r.ok) throw new Error(String(r.status));
+      setMonitors(await r.json());
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    }
   }, []);
   useEffect(() => {
     load();
@@ -53,7 +75,7 @@ export function MonitoresPanel() {
   async function start(e?: React.FormEvent) {
     e?.preventDefault();
     setErr(null);
-    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection }) });
+    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection, sensitivity }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
       setErr({ kind: body.code === "link_invalido" || body.code === "canal_inexistente" ? "invalid" : body.code === "limite" ? "limit" : "other", text: body.error ?? "Não foi possível iniciar o monitoramento." });
@@ -74,6 +96,12 @@ export function MonitoresPanel() {
     else if (kind === "stop") say(`Monitor de @${channel} parado.`);
     load();
     refresh();
+  }
+
+  async function saveSensitivity(id: string, channel: string, v: number) {
+    const r = await fetch(`/api/monitors/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ sensitivity: v }) });
+    if (!r.ok) say(`Não consegui salvar a sensibilidade de @${channel}.`);
+    else load();
   }
 
   const active = (monitors ?? []).filter((m) => ACTIVE.includes(m.status));
@@ -104,6 +132,9 @@ export function MonitoresPanel() {
           </select>
           <p className="min-w-[260px] flex-1 text-[12.5px] text-text-3">{HELP[detection]}</p>
         </div>
+        <div className="mt-4 max-w-[420px]">
+          <SensitivitySlider value={sensitivity} onChange={(v) => { sensTouched.current = true; setSensitivity(v); }} />
+        </div>
 
         {err?.kind === "invalid" && (
           <div role="alert" className="mt-3.5 flex items-center gap-2.5 font-medium text-danger-text">
@@ -121,6 +152,13 @@ export function MonitoresPanel() {
         {err?.kind === "other" && <div role="alert" className="mt-3.5 font-medium text-danger-text">{err.text}</div>}
         {!err && <p className="mt-3 text-[13px] text-text-3">Pode colar o link completo ou só o nome do canal. A IA começa quando a live entrar no ar.</p>}
       </form>
+
+      {loadFailed && (
+        <div role="alert" className="mt-4 flex items-center gap-3 rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-warning-text">
+          <span className="flex-1">Não consegui carregar seus monitores agora. {monitors ? "A lista abaixo pode estar desatualizada." : "Eles continuam rodando; é só a tela."} Tentando de novo sozinho.</span>
+          <Button size="sm" onClick={() => void load()}>Tentar agora</Button>
+        </div>
+      )}
 
       <details className="mt-4 rounded-[14px] border border-line bg-surface px-[18px] py-3 text-[13.5px] text-text-2">
         <summary className="cursor-pointer font-semibold text-text">Como usar o monitor</summary>
@@ -182,6 +220,9 @@ export function MonitoresPanel() {
                   )}
                   <Link href={`/app/cortes?monitor=${m.id}`} className="rounded-[10px] bg-surface-3 px-3.5 py-[9px] font-semibold text-text hover:bg-surface-4 hover:text-text">Ver cortes</Link>
                   <Button variant="danger" onClick={() => act(m.id, "stop", m.channelLogin)}>Parar</Button>
+                </div>
+                <div className="border-t border-line pt-3.5">
+                  <SensitivitySlider value={m.sensitivity} onCommit={(v) => void saveSensitivity(m.id, m.channelLogin, v)} />
                 </div>
               </div>
             ))}

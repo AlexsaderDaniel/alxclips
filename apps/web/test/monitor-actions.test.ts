@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { handleDeleteMonitor, handleListMonitors, handleResumeMonitor } from "../lib/monitors";
+import { handleDeleteMonitor, handleListMonitors, handleResumeMonitor, handleUpdateMonitor } from "../lib/monitors";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -84,7 +84,7 @@ describe("retomar", () => {
     const res = await handleResumeMonitor(await as(u, { method: "POST" }), old, { ...d(), start: start(calls) });
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ monitorId: "novo", status: "waiting_live" });
-    expect(calls).toEqual([{ userId: u, link: "https://www.twitch.tv/Canal_X", opts: { detection: "both", mode: "buffer" } }]);
+    expect(calls).toEqual([{ userId: u, link: "https://www.twitch.tv/Canal_X", opts: { detection: "both", mode: "buffer", sensitivity: null } }]);
     expect((await pool.query("SELECT hidden_at IS NOT NULL AS h FROM monitors WHERE id = $1", [old])).rows[0].h).toBe(true);
   });
 
@@ -115,5 +115,51 @@ describe("retomar", () => {
     await monitor(u, { detection: "audio" });
     const list = (await (await handleListMonitors(await as(u), d())).json()) as { detectionMode: string; captureMode: string }[];
     expect(list[0]).toMatchObject({ detectionMode: "audio", captureMode: "buffer" });
+  });
+});
+
+describe("sensibilidade por monitor (API)", () => {
+  const patch = async (u: string, id: string, body: unknown) => handleUpdateMonitor(await as(u, { method: "PATCH", body: JSON.stringify(body) }), id, d());
+  const sensOf = async (id: string) => (await pool.query("SELECT sensitivity::float AS s FROM monitors WHERE id = $1", [id])).rows[0].s;
+
+  it("a lista mostra a sensibilidade efetiva (própria ou a do perfil) e se é personalizada", async () => {
+    const u = await seedUser(pool);
+    const a = await monitor(u, { login: "a" });
+    const b = await monitor(u, { login: "b" });
+    await pool.query("UPDATE cut_profiles SET sensitivity = 0.4 WHERE user_id = $1", [u]);
+    await pool.query("UPDATE monitors SET sensitivity = 0.9 WHERE id = $1", [b]);
+    const list = (await (await handleListMonitors(await as(u), d())).json()) as { id: string; sensitivity: number; customSensitivity: boolean }[];
+    const byId = Object.fromEntries(list.map((x) => [x.id, x]));
+    expect(byId[a]).toMatchObject({ sensitivity: 0.4, customSensitivity: false });
+    expect(byId[b]).toMatchObject({ sensitivity: 0.9, customSensitivity: true });
+  });
+
+  it("PATCH grava a sensibilidade (0 a 1) e null volta a usar a do perfil", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, { status: "running" });
+    expect((await patch(u, m, { sensitivity: 0.65 })).status).toBe(200);
+    expect(await sensOf(m)).toBeCloseTo(0.65);
+    expect((await patch(u, m, { sensitivity: null })).status).toBe(200);
+    expect(await sensOf(m)).toBeNull();
+  });
+
+  it("valor inválido => 422; monitor de outro usuário => 404; sem sessão => 401", async () => {
+    const u = await seedUser(pool);
+    const o = await seedUser(pool);
+    const m = await monitor(u, { status: "running" });
+    for (const bad of [{ sensitivity: 1.5 }, { sensitivity: -0.1 }, { sensitivity: "alta" }, {}]) expect((await patch(u, m, bad)).status).toBe(422);
+    expect((await patch(o, m, { sensitivity: 0.5 })).status).toBe(404);
+    expect(await sensOf(m)).toBeNull();
+    expect((await handleUpdateMonitor(new Request("http://x/", { method: "PATCH", body: "{}" }), m, d())).status).toBe(401);
+  });
+
+  it("ao retomar um monitor parado, a sensibilidade personalizada acompanha", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, { status: "stopped" });
+    await pool.query("UPDATE monitors SET sensitivity = 0.8 WHERE id = $1", [m]);
+    let received: unknown;
+    const res = await handleResumeMonitor(await as(u, { method: "POST" }), m, { ...d(), start: async (_u, _l, opts) => ((received = opts), { monitorId: "novo", status: "pending" as const }) });
+    expect(res.status).toBe(201);
+    expect(received).toMatchObject({ sensitivity: 0.8 });
   });
 });

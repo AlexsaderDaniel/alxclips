@@ -32,7 +32,12 @@ export class MomentDetector {
   private open: Entry[] | null = null;
   private held: DetectedMoment | null = null;
 
-  constructor(private readonly p: DetectorProfile) {}
+  constructor(private p: DetectorProfile) {}
+
+  /** Troca a sensibilidade com o monitor rodando (vale a partir da próxima janela). */
+  setSensitivity(sensitivity: number): void {
+    this.p = { ...this.p, sensitivity: Math.min(1, Math.max(0, sensitivity)) };
+  }
 
   push(w: ChatWindow, s: ScoredWindow): DetectedMoment[] {
     const out: DetectedMoment[] = [];

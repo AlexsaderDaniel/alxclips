@@ -55,7 +55,7 @@ export type WatchOptions = {
 
 export async function ensureProfile(pool: Pool, userId: string, monitorId?: string): Promise<{ id: string; detector: DetectorProfile }> {
   let row = monitorId
-    ? (await pool.query("SELECT p.* FROM cut_profiles p JOIN monitors m ON m.profile_id = p.id WHERE m.id = $1", [monitorId])).rows[0]
+    ? (await pool.query("SELECT p.*, COALESCE(m.sensitivity, p.sensitivity) AS effective_sensitivity FROM cut_profiles p JOIN monitors m ON m.profile_id = p.id WHERE m.id = $1", [monitorId])).rows[0]
     : (await pool.query("SELECT * FROM cut_profiles WHERE user_id = $1 AND is_default", [userId])).rows[0];
   if (!row) {
     row = (await pool.query("INSERT INTO cut_profiles (user_id, name, is_default) VALUES ($1, 'padrão', true) RETURNING *", [userId])).rows[0];
@@ -63,7 +63,7 @@ export async function ensureProfile(pool: Pool, userId: string, monitorId?: stri
   return {
     id: row.id,
     detector: {
-      sensitivity: Number(row.sensitivity),
+      sensitivity: Number(row.effective_sensitivity ?? row.sensitivity),
       minDurationMs: row.min_duration_ms,
       maxDurationMs: row.max_duration_ms,
       padBeforeMs: row.pad_before_ms,
@@ -162,6 +162,7 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
     },
   });
 
+  let liveSensitivity = profile.sensitivity;
   let lastPoll = deps.now();
   let offlineStreak = 0;
   while (true) {
@@ -169,6 +170,19 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
     queue.push(...aggregator.flush(deps.now()));
     await processQueue();
     if (chatError || o.signal?.aborted) break;
+    // a sensibilidade pode ser mudada na tela com o monitor rodando: relê a cada janela (consulta leve)
+    if (o.monitorId) {
+      try {
+        const cur = (await pool.query("SELECT COALESCE(m.sensitivity, p.sensitivity)::float AS s FROM monitors m JOIN cut_profiles p ON p.id = m.profile_id WHERE m.id = $1", [monitorId])).rows[0]?.s;
+        if (typeof cur === "number" && cur !== liveSensitivity) {
+          liveSensitivity = cur;
+          detector.setSensitivity(cur);
+          log(`sensibilidade do chat agora em ${Math.round(cur * 100)}%`);
+        }
+      } catch {
+        /* mantém a atual */
+      }
+    }
     if (deps.now() - lastPoll >= POLL_STREAM_MS) {
       lastPoll = deps.now();
       try {

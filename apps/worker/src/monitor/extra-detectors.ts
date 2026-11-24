@@ -41,6 +41,10 @@ export function makeAudioPipeline(o: {
   };
 
   return {
+    /** Troca a sensibilidade com o monitor rodando. */
+    setSensitivity(sensitivity: number): void {
+      detector.setSensitivity(sensitivity);
+    },
     onSegment(seg: { startTs: number; endTs: number; meanDb: number | null; maxDb?: number | null }): void {
       if (seg.meanDb === null) return;
       enqueue(detector.push({ startTs: seg.startTs, endTs: seg.endTs, meanDb: seg.meanDb, ...(seg.maxDb == null ? {} : { maxDb: seg.maxDb }) }));

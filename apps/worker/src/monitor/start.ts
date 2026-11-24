@@ -24,7 +24,7 @@ export async function startMonitor(
   deps: StartDeps,
   userId: string,
   input: string,
-  opts: { profileId?: string; mode?: "buffer" | "official_clip"; detection?: "chat" | "audio" | "both" } = {},
+  opts: { profileId?: string; mode?: "buffer" | "official_clip"; detection?: "chat" | "audio" | "both"; sensitivity?: number | null } = {},
 ): Promise<StartResult> {
   const { pool, helix } = deps;
   const login = parseChannelLink(input);
@@ -51,9 +51,9 @@ export async function startMonitor(
   const status = stream ? "pending" : "waiting_live";
   try {
     const r = await pool.query(
-      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [userId, channel.id, channel.login, mode, profileId, status, detection],
+      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode, sensitivity)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [userId, channel.id, channel.login, mode, profileId, status, detection, opts.sensitivity ?? null],
     );
     return { monitorId: r.rows[0].id, status };
   } catch (err) {

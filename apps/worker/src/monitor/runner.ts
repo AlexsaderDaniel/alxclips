@@ -96,8 +96,23 @@ export async function runMonitor(
       }
     })();
 
+    let audioSens: number | null = null;
     const beat = setInterval(() => {
       pool.query("UPDATE monitors SET last_heartbeat_at = now() WHERE id = $1", [monitorId]).catch(() => undefined);
+      // sensibilidade do volume mudada na tela vale em até 10 s, sem reiniciar o monitor
+      if (audio) {
+        pool
+          .query("SELECT COALESCE(m.sensitivity, p.sensitivity)::float AS s FROM monitors m JOIN cut_profiles p ON p.id = m.profile_id WHERE m.id = $1", [monitorId])
+          .then((r) => {
+            const s = r.rows[0]?.s;
+            if (typeof s === "number" && s !== audioSens) {
+              if (audioSens !== null) log(`sensibilidade do volume agora em ${Math.round(s * 100)}%`);
+              audioSens = s;
+              audio.setSensitivity(s);
+            }
+          })
+          .catch(() => undefined);
+      }
     }, 10_000);
     beat.unref();
 

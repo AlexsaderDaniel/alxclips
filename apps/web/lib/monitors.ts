@@ -5,7 +5,11 @@ import { requireUser } from "./session";
 
 export type MonitorDeps = { pool: Pool; secret?: string };
 export type Detection = "chat" | "audio" | "both";
-export type StartMonitorDeps = MonitorDeps & { start: (userId: string, link: string, opts?: { detection?: Detection; mode?: "buffer" | "official_clip" }) => Promise<StartResult> };
+export type StartMonitorDeps = MonitorDeps & {
+  start: (userId: string, link: string, opts?: { detection?: Detection; mode?: "buffer" | "official_clip"; sensitivity?: number | null }) => Promise<StartResult>;
+};
+
+const validSensitivity = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
 const MESSAGES: Record<string, { status: number; text: string }> = {
   link_invalido: { status: 422, text: "Esse link não é de um canal da Twitch." },
@@ -40,7 +44,11 @@ export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<R
     if (detection !== undefined && detection !== "chat" && detection !== "audio" && detection !== "both") {
       return json(422, { error: "Escolha a detecção: chat, volume ou os dois." });
     }
-    const r = await d.start(s.userId, link, { detection });
+    const sensitivity = body?.sensitivity;
+    if (sensitivity !== undefined && sensitivity !== null && !validSensitivity(sensitivity)) {
+      return json(422, { error: "A sensibilidade vai de 0 a 100%." });
+    }
+    const r = await d.start(s.userId, link, { detection, sensitivity: sensitivity ?? null });
     return "error" in r ? startError(r) : json(201, r);
   });
 }
@@ -52,12 +60,27 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
       await d.pool.query(
         `SELECT m.id, m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode", m.detection_mode AS "detectionMode",
                 m.minutes_monitored AS "minutesMonitored", m.started_at AS "startedAt", m.error_message AS "errorMessage",
+                COALESCE(m.sensitivity, p.sensitivity)::float AS "sensitivity", (m.sensitivity IS NOT NULL) AS "customSensitivity",
                 (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id AND x.deleted_at IS NULL) AS "moments"
-         FROM monitors m WHERE m.user_id = $1 AND m.hidden_at IS NULL ORDER BY m.started_at DESC LIMIT 100`,
+         FROM monitors m JOIN cut_profiles p ON p.id = m.profile_id
+         WHERE m.user_id = $1 AND m.hidden_at IS NULL ORDER BY m.started_at DESC LIMIT 100`,
         [s.userId],
       )
     ).rows;
     return json(200, rows);
+  });
+}
+
+/** Muda a sensibilidade só deste monitor (0 a 1); null volta a usar a do perfil. O monitor rodando passa a usar o novo valor em segundos. */
+export function handleUpdateMonitor(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
+    const sensitivity = (await readJson(req))?.sensitivity;
+    if (sensitivity !== null && !validSensitivity(sensitivity)) return json(422, { error: "A sensibilidade vai de 0 a 100%." });
+    const r = await d.pool.query("UPDATE monitors SET sensitivity = $3 WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL RETURNING id", [monitorId, s.userId, sensitivity]);
+    if (!r.rowCount) return json(404, { error: "Monitor não encontrado." });
+    return json(200, { ok: true });
   });
 }
 
@@ -130,13 +153,13 @@ export function handleResumeMonitor(req: Request, monitorId: string, d: StartMon
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const m = (
       await d.pool.query(
-        "SELECT channel_login, status, detection_mode, capture_mode FROM monitors WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL",
+        "SELECT channel_login, status, detection_mode, capture_mode, sensitivity::float AS sensitivity FROM monitors WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL",
         [monitorId, s.userId],
       )
     ).rows[0];
     if (!m) return json(404, { error: "Monitor não encontrado." });
     if (ACTIVE.includes(m.status)) return json(409, { error: "Esse monitor já está ativo." });
-    const r = await d.start(s.userId, `https://www.twitch.tv/${m.channel_login}`, { detection: m.detection_mode, mode: m.capture_mode });
+    const r = await d.start(s.userId, `https://www.twitch.tv/${m.channel_login}`, { detection: m.detection_mode, mode: m.capture_mode, sensitivity: m.sensitivity });
     if ("error" in r) return startError(r);
     await d.pool.query("UPDATE monitors SET hidden_at = now() WHERE id = $1", [monitorId]);
     return json(201, r);
