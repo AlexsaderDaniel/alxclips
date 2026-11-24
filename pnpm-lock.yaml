@@ -147,6 +147,19 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/admin:
+    dependencies:
+      '@alx/db':
+        specifier: workspace:*
+        version: link:../db
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+
   packages/costs:
     dependencies:
       '@alx/db':
