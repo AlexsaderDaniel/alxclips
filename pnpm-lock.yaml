@@ -57,6 +57,9 @@ importers:
       '@alx/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@alx/openreel-adapter':
+        specifier: workspace:*
+        version: link:../../packages/openreel-adapter
       '@alx/project':
         specifier: workspace:*
         version: link:../../packages/project

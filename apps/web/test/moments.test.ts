@@ -5,7 +5,7 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { MemoryS3 } from "@alx/storage";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleAdjust, handleApprove, handleAssetUrl, handleDiscard, handleListMoments } from "../lib/moments";
+import { handleAdjust, handleApprove, handleAssetFile, handleAssetUrl, handleDiscard, handleListMoments } from "../lib/moments";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -212,5 +212,17 @@ describe("link do arquivo", () => {
     const c = await seedCut(a);
     await pool.query("UPDATE assets SET deleted_at = now() WHERE id = $1", [c.assetId]);
     expect((await handleAssetUrl(await as(a, "http://x/"), c.assetId, d())).status).toBe(404);
+  });
+});
+describe("bytes do arquivo", () => {
+  it("o dono baixa o arquivo; outro usuario recebe 404", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const c = await seedCut(a);
+    const ok = await handleAssetFile(await as(a, "http://x/"), c.assetId, d());
+    expect(ok.status).toBe(200);
+    expect(Buffer.from(await ok.arrayBuffer()).toString()).toBe("video");
+    expect((await handleAssetFile(await as(b, "http://x/"), c.assetId, d())).status).toBe(404);
+    expect((await handleAssetFile(new Request("http://x/"), c.assetId, d())).status).toBe(401);
   });
 });

@@ -11,3 +11,6 @@ playwright-report
 .next
 next-env.d.ts
 *.tsbuildinfo
+
+.cache
+apps/web/public/editor

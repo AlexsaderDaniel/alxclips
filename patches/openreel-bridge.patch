@@ -1,0 +1,99 @@
+diff --git a/apps/web/src/alx-bridge.ts b/apps/web/src/alx-bridge.ts
+new file mode 100644
+index 0000000..7317c1d
+--- /dev/null
++++ b/apps/web/src/alx-bridge.ts
+@@ -0,0 +1,82 @@
++/**
++ * ALXclips: ponte entre o editor (dentro de um iframe) e a página que o hospeda.
++ * Protocolo (origem verificada nos dois lados; a origem do host vem em ?host=):
++ *   host -> editor  { type: "alx:load", project, media: { [mediaId]: url } }
++ *   editor -> host  { type: "alx:ready" } e { type: "alx:change", project }  (change com debounce de 1 s)
++ */
++import { useProjectStore } from "./stores/project-store";
++
++const params = new URLSearchParams(window.location.search);
++const hostOrigin = params.get("host");
++const inFrame = window.parent !== window;
++
++if (inFrame && hostOrigin) {
++  // Dentro do ALXclips ninguém precisa do tour de boas-vindas do OpenReel.
++  try {
++    localStorage.setItem("openreel-onboarding-complete", "true");
++  } catch {
++    // armazenamento bloqueado: o tour aparece, sem prejuízo
++  }
++  let loading = false;
++  let timer: ReturnType<typeof setTimeout> | undefined;
++  let lastSent = "";
++
++  const post = (msg: unknown) => window.parent.postMessage(msg, hostOrigin);
++
++  /** Projeto sem os bytes da mídia, pronto para structured clone. */
++  const snapshot = () => {
++    const p = useProjectStore.getState().getFullProject();
++    const items = p.mediaLibrary.items.map((i) => ({
++      ...i,
++      blob: null,
++      fileHandle: null,
++      thumbnailUrl: null,
++      waveformData: null,
++      filmstripThumbnails: undefined,
++      isPlaceholder: true,
++    }));
++    return JSON.parse(JSON.stringify({ ...p, mediaLibrary: { ...p.mediaLibrary, items } }));
++  };
++
++  useProjectStore.subscribe(() => {
++    if (loading) return;
++    clearTimeout(timer);
++    timer = setTimeout(() => {
++      const project = snapshot();
++      const key = JSON.stringify(project);
++      if (key === lastSent) return;
++      lastSent = key;
++      post({ type: "alx:change", project });
++    }, 1000);
++  });
++
++  window.addEventListener("message", async (e) => {
++    if (e.origin !== hostOrigin || e.source !== window.parent) return;
++    const data = e.data as { type?: string; project?: any; media?: Record<string, string> };
++    if (data?.type !== "alx:load" || !data.project) return;
++    loading = true;
++    try {
++      const store = useProjectStore.getState();
++      store.loadProject(data.project);
++      // loadProject pode ficar na fila até os módulos do motor carregarem: espera o projeto entrar de fato.
++      for (let i = 0; i < 100 && useProjectStore.getState().project.id !== data.project.id; i++) {
++        await new Promise((r) => setTimeout(r, 100));
++      }
++      if (useProjectStore.getState().project.id !== data.project.id) throw new Error("o projeto não carregou a tempo");
++      for (const [id, url] of Object.entries(data.media ?? {})) {
++        const res = await fetch(url);
++        if (!res.ok) throw new Error(`mídia ${id}: HTTP ${res.status}`);
++        const blob = await res.blob();
++        const item = data.project.mediaLibrary.items.find((i: { id: string }) => i.id === id);
++        await useProjectStore.getState().replaceMediaAsset(id, new File([blob], item?.name ?? `${id}.mp4`, { type: blob.type || "video/mp4" }), undefined, { restorePlaceholder: true });
++      }
++      lastSent = JSON.stringify(snapshot());
++    } catch (err) {
++      post({ type: "alx:error", message: (err as Error).message });
++    } finally {
++      loading = false;
++    }
++  });
++
++  post({ type: "alx:ready" });
++}
+diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
+index 9591055..4f97554 100644
+--- a/apps/web/src/main.tsx
++++ b/apps/web/src/main.tsx
+@@ -1,5 +1,6 @@
+ import React from "react";
+ import ReactDOM from "react-dom/client";
++import "./alx-bridge";
+ import App from "./App";
+ import "./index.css";
+ import { AppProviders } from "./components/AppProviders";

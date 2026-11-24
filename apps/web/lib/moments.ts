@@ -169,3 +169,14 @@ export function handleAssetUrl(req: Request, assetId: string, d: MomentDeps): Pr
     return json(200, { url: await d.s3.signedGetUrl(a.storage_key, 600) });
   });
 }
+/** Bytes do arquivo pelo próprio servidor (mesma origem: o editor não depende de CORS do S3). Só o dono. */
+export function handleAssetFile(req: Request, assetId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(assetId)) return json(404, { error: "Arquivo não encontrado." });
+    const a = (await d.pool.query("SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
+    if (!a) return json(404, { error: "Arquivo não encontrado." });
+    const body = await d.s3.get(a.storage_key);
+    return new Response(new Uint8Array(body), { status: 200, headers: { "content-type": "video/mp4", "content-length": String(body.length), "cache-control": "private, max-age=300" } });
+  });
+}

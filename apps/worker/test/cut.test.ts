@@ -90,6 +90,8 @@ describe("cutMoment", () => {
     const clip = proj.doc.tracks[0].clips[0];
     expect([clip.inMs, clip.outMs]).toEqual([5000, 25_000]);
     expect(proj.doc.assets[0].id).toBe(r.assetId);
+    const ver = (await pool.query("SELECT revision, created_by_kind FROM project_versions WHERE project_id = $1", [r.projectId])).rows;
+    expect(ver).toEqual([{ revision: 1, created_by_kind: "ai" }]);
     expect(readFileSync(file).length).toBeGreaterThan(1000);
   }, 60_000);
 

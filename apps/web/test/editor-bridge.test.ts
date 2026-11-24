@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { editorSrc, mediaUrls, trustedEditorMessage } from "../lib/editor-bridge";
+
+const frame = {};
+const ok = { origin: "http://localhost:3000", source: frame };
+
+describe("ponte do editor", () => {
+  it("aceita ready/change/error do iframe certo", () => {
+    expect(trustedEditorMessage({ ...ok, data: { type: "alx:ready" } }, { origin: ok.origin, frame })).toEqual({ type: "alx:ready" });
+    expect(trustedEditorMessage({ ...ok, data: { type: "alx:change", project: { a: 1 } } }, { origin: ok.origin, frame })?.type).toBe("alx:change");
+  });
+
+  it("ignora origem diferente", () => {
+    expect(trustedEditorMessage({ origin: "https://evil.com", source: frame, data: { type: "alx:change", project: {} } }, { origin: ok.origin, frame })).toBeNull();
+  });
+
+  it("ignora mensagem que não veio do iframe do editor", () => {
+    expect(trustedEditorMessage({ origin: ok.origin, source: {}, data: { type: "alx:change", project: {} } }, { origin: ok.origin, frame })).toBeNull();
+  });
+
+  it("ignora tipos desconhecidos e dados que não são objeto", () => {
+    expect(trustedEditorMessage({ ...ok, data: { type: "qualquer" } }, { origin: ok.origin, frame })).toBeNull();
+    expect(trustedEditorMessage({ ...ok, data: "texto" }, { origin: ok.origin, frame })).toBeNull();
+    expect(trustedEditorMessage({ ...ok, data: null }, { origin: ok.origin, frame })).toBeNull();
+  });
+
+  it("monta as URLs de mídia e do iframe", () => {
+    expect(mediaUrls(["a", "b"])).toEqual({ a: "/api/assets/a/file", b: "/api/assets/b/file" });
+    expect(editorSrc("http://localhost:3000")).toBe("/editor/index.html?host=http%3A%2F%2Flocalhost%3A3000#/editor");
+  });
+});

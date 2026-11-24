@@ -1,0 +1,161 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { migrate } from "@alx/db";
+import { resetTestDb, seedUser } from "@alx/db/testing";
+import { InvalidProjectError } from "@alx/project";
+import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
+import { handleGetProject, handleListVersions, handleRestoreVersion, handleSaveProject } from "../lib/project-routes";
+import { listVersions, ProjectNotFoundError, RevisionConflictError, restoreVersion, saveProject } from "../lib/projects";
+import { sealSession, SESSION_COOKIE } from "../lib/session";
+
+const SECRET = "s".repeat(40);
+let pool: Pool;
+beforeAll(async () => {
+  pool = await resetTestDb();
+  await migrate(pool);
+});
+afterAll(async () => {
+  await pool.end();
+});
+beforeEach(async () => {
+  await pool.query("TRUNCATE users CASCADE");
+});
+
+function docFor(projectId: string, over: (d: any) => void = () => undefined): any {
+  const d = structuredClone(example) as any;
+  d.id = projectId;
+  over(d);
+  return d;
+}
+async function seedProject(userId: string): Promise<{ id: string; doc: any }> {
+  const id = randomUUID();
+  const doc = docFor(id);
+  await pool.query("INSERT INTO projects (id, user_id, title, schema_version, revision, doc) VALUES ($1,$2,'t','1.0.0',1,$3)", [id, userId, JSON.stringify(doc)]);
+  return { id, doc };
+}
+const trimmed = (id: string, outMs: number) => docFor(id, (d) => (d.tracks[0].clips[0].outMs = outMs));
+
+describe("saveProject", () => {
+  it("grava, sobe a revisão e guarda a revisão dentro do documento", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    expect(await saveProject(pool, u, p.id, trimmed(p.id, 30000), 1)).toEqual({ revision: 2 });
+    const row = (await pool.query("SELECT revision, doc FROM projects WHERE id = $1", [p.id])).rows[0];
+    expect(row.revision).toBe(2);
+    expect(row.doc.revision).toBe(2);
+    expect(row.doc.tracks[0].clips[0].outMs).toBe(30000);
+  });
+
+  it("duas abas salvando a mesma revisão: uma vence, a outra recebe conflito (item 4)", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    const r = await Promise.allSettled([saveProject(pool, u, p.id, trimmed(p.id, 20000), 1), saveProject(pool, u, p.id, trimmed(p.id, 25000), 1)]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect((r.find((x) => x.status === "rejected") as PromiseRejectedResult).reason).toBeInstanceOf(RevisionConflictError);
+    expect((await pool.query("SELECT revision FROM projects WHERE id = $1", [p.id])).rows[0].revision).toBe(2);
+  });
+
+  it("documento inválido não grava nada", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    await expect(saveProject(pool, u, p.id, trimmed(p.id, 3200), 1)).rejects.toBeInstanceOf(InvalidProjectError);
+    await expect(saveProject(pool, u, p.id, { lixo: true }, 1)).rejects.toBeInstanceOf(InvalidProjectError);
+    expect((await pool.query("SELECT revision FROM projects WHERE id = $1", [p.id])).rows[0].revision).toBe(1);
+  });
+
+  it("documento com id de outro projeto é recusado", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    await expect(saveProject(pool, u, p.id, docFor(randomUUID()), 1)).rejects.toBeInstanceOf(InvalidProjectError);
+  });
+
+  it("projeto de outro usuário (ou inexistente) => não encontrado, nada muda", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const p = await seedProject(b);
+    await expect(saveProject(pool, a, p.id, trimmed(p.id, 30000), 1)).rejects.toBeInstanceOf(ProjectNotFoundError);
+    const ghost = randomUUID();
+    await expect(saveProject(pool, a, ghost, docFor(ghost), 1)).rejects.toBeInstanceOf(ProjectNotFoundError);
+    expect((await pool.query("SELECT revision FROM projects WHERE id = $1", [p.id])).rows[0].revision).toBe(1);
+  });
+
+  it("10 salvamentos seguidos geram no máximo 1 versão", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    for (let i = 1; i <= 10; i++) await saveProject(pool, u, p.id, trimmed(p.id, 20000 + i), i);
+    expect((await listVersions(pool, u, p.id)).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("versões", () => {
+  it("restaurar devolve o documento antigo como revisão N+1, sem reescrever a história", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    await pool.query(
+      "INSERT INTO project_versions (project_id, revision, schema_version, doc, created_by_kind, created_at) VALUES ($1,1,'1.0.0',$2,'ai', now() - interval '1 hour')",
+      [p.id, JSON.stringify(p.doc)],
+    );
+    await saveProject(pool, u, p.id, trimmed(p.id, 20000), 1);
+    await saveProject(pool, u, p.id, trimmed(p.id, 21000), 2);
+    const r = await restoreVersion(pool, u, p.id, 1);
+    expect(r.revision).toBe(4);
+    const row = (await pool.query("SELECT revision, doc FROM projects WHERE id = $1", [p.id])).rows[0];
+    expect(row.doc.tracks[0].clips[0].outMs).toBe(41000);
+    expect(row.doc.revision).toBe(4);
+    const versions = await listVersions(pool, u, p.id);
+    expect(versions.map((v) => v.revision)).toContain(4);
+    expect(versions.find((v) => v.revision === 1)).toMatchObject({ revision: 1, createdByKind: "ai" });
+  });
+
+  it("restaurar versão inexistente ou de outro usuário => não encontrado", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const p = await seedProject(b);
+    await expect(restoreVersion(pool, a, p.id, 1)).rejects.toBeInstanceOf(ProjectNotFoundError);
+    const mine = await seedProject(a);
+    await expect(restoreVersion(pool, a, mine.id, 99)).rejects.toBeInstanceOf(ProjectNotFoundError);
+    await expect(listVersions(pool, a, p.id)).rejects.toBeInstanceOf(ProjectNotFoundError);
+  });
+});
+
+describe("rotas", () => {
+  const d = () => ({ pool, secret: SECRET });
+  async function as(userId: string, url: string, init: RequestInit = {}, headers: Record<string, string> = {}) {
+    const c = await sealSession({ userId, role: "user" }, SECRET);
+    return new Request(url, { ...init, headers: { cookie: `${SESSION_COOKIE}=${c}`, "content-type": "application/json", ...headers } });
+  }
+
+  it("PUT exige If-Match (428), grava (200), conflito (409), inválido (422), alheio (404)", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const p = await seedProject(a);
+    const body = (o: any) => ({ method: "PUT", body: JSON.stringify(o) });
+    expect((await handleSaveProject(await as(a, "http://x/", body(trimmed(p.id, 30000))), p.id, d())).status).toBe(428);
+    const ok = await handleSaveProject(await as(a, "http://x/", body(trimmed(p.id, 30000)), { "if-match": "1" }), p.id, d());
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ revision: 2 });
+    expect((await handleSaveProject(await as(a, "http://x/", body(trimmed(p.id, 31000)), { "if-match": "1" }), p.id, d())).status).toBe(409);
+    expect((await handleSaveProject(await as(a, "http://x/", body(trimmed(p.id, 3200)), { "if-match": "2" }), p.id, d())).status).toBe(422);
+    expect((await handleSaveProject(await as(b, "http://x/", body(trimmed(p.id, 30000)), { "if-match": "2" }), p.id, d())).status).toBe(404);
+    expect((await handleSaveProject(new Request("http://x/", body({})), p.id, d())).status).toBe(401);
+  });
+
+  it("GET devolve documento e revisão só ao dono; versões e restauração também", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const p = await seedProject(a);
+    await pool.query("INSERT INTO project_versions (project_id, revision, schema_version, doc, created_by_kind) VALUES ($1,1,'1.0.0',$2,'ai')", [p.id, JSON.stringify(p.doc)]);
+    const got = await handleGetProject(await as(a, "http://x/"), p.id, d());
+    expect(((await got.json()) as { revision: number }).revision).toBe(1);
+    expect((await handleGetProject(await as(b, "http://x/"), p.id, d())).status).toBe(404);
+    const vs = await handleListVersions(await as(a, "http://x/"), p.id, d());
+    expect(((await vs.json()) as unknown[]).length).toBe(1);
+    expect((await handleListVersions(await as(b, "http://x/"), p.id, d())).status).toBe(404);
+    expect((await handleRestoreVersion(await as(b, "http://x/", { method: "POST" }), p.id, "1", d())).status).toBe(404);
+    const r = await handleRestoreVersion(await as(a, "http://x/", { method: "POST" }), p.id, "1", d());
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ revision: 2 });
+    expect((await handleRestoreVersion(await as(a, "http://x/", { method: "POST" }), p.id, "abc", d())).status).toBe(404);
+  });
+});

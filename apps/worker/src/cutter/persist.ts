@@ -88,6 +88,8 @@ export async function persistCut(a: PersistArgs): Promise<ExistingCut> {
       [projectId, a.monitor.userId, a.momentId, `${a.monitor.channelLogin} · ${a.moment.reason}`, JSON.stringify(doc)],
     );
     await client.query("UPDATE assets SET project_id = $2 WHERE id = $1", [assetId, projectId]);
+    // a versao 1 e o que a IA entregou: da para voltar a ela depois de editar
+    await client.query("INSERT INTO project_versions (project_id, revision, schema_version, doc, created_by_kind) VALUES ($1,1,'1.0.0',$2,'ai')", [projectId, JSON.stringify(doc)]);
     if (a.gapMs && a.gapMs > 0) {
       await client.query("UPDATE moments SET signals = signals || $2::jsonb WHERE id = $1", [a.momentId, JSON.stringify({ gapMs: a.gapMs })]);
     }
