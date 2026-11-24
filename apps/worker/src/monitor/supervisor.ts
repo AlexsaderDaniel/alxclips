@@ -175,7 +175,10 @@ export class Supervisor {
       });
       active++;
       await pool.query(
-        `UPDATE monitors SET status = 'running', last_heartbeat_at = to_timestamp($2::double precision/1000) WHERE id = $1`,
+        // a sessão começa quando o monitor passa de "pending" (live nova) a "running"; queda e reinício do filho mantêm a sessão
+        `UPDATE monitors SET status = 'running', last_heartbeat_at = to_timestamp($2::double precision/1000),
+           session_started_at = CASE WHEN status = 'running' AND session_started_at IS NOT NULL THEN session_started_at ELSE to_timestamp($2::double precision/1000) END
+         WHERE id = $1`,
         [r.id, now],
       );
     }

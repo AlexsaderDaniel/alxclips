@@ -210,3 +210,33 @@ describe("foto do canal na lista de monitores", () => {
     expect(byId[b]).toBeNull();
   });
 });
+
+describe("sessão atual do monitor na lista", () => {
+  it("devolve o início da sessão e só os cortes feitos nela (os de lives anteriores não entram)", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, { status: "running", login: "sessao" });
+    const mk = (agoMin: number) =>
+      pool.query(
+        `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, created_at)
+         VALUES ($1, now(), now() + interval '20 s', now(), 0.7, 'chat_spike', 'buffer', now() - ($2 || ' minutes')::interval)`,
+        [m, String(agoMin)],
+      );
+    await mk(300); // live de ontem
+    await mk(200);
+    await mk(5); // da sessão atual
+    await pool.query("UPDATE monitors SET started_at = now() - interval '6 hours', session_started_at = now() - interval '10 minutes' WHERE id = $1", [m]);
+    const [row] = (await (await handleListMonitors(await as(u), d())).json()) as { sessionStartedAt: string; sessionMoments: number; startedAt: string }[];
+    expect(row!.sessionMoments).toBe(1);
+    const mins = (Date.now() - new Date(row!.sessionStartedAt).getTime()) / 60000;
+    expect(mins).toBeGreaterThan(9);
+    expect(mins).toBeLessThan(12);
+  });
+
+  it("sem início de sessão registrado, usa a criação do monitor como reserva", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, { status: "stopped", login: "antigo" });
+    const [row] = (await (await handleListMonitors(await as(u), d())).json()) as { id: string; sessionStartedAt: string; startedAt: string }[];
+    expect(row!.id).toBe(m);
+    expect(row!.sessionStartedAt).toBe(row!.startedAt);
+  });
+});

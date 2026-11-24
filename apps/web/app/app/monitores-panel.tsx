@@ -13,7 +13,7 @@ import { SensitivitySlider } from "@/components/monitors/sensitivity-slider";
 
 type Monitor = {
   id: string; channelLogin: string; status: MonitorStatus; captureMode: string; detectionMode: "chat" | "audio" | "both";
-  minutesMonitored: number; startedAt: string; errorMessage: string | null; moments: number; sensitivity: number; customSensitivity: boolean; avatarUrl: string | null;
+  minutesMonitored: number; startedAt: string; sessionStartedAt: string; sessionMoments: number; errorMessage: string | null; moments: number; sensitivity: number; customSensitivity: boolean; avatarUrl: string | null;
 };
 type Detection = "chat" | "audio" | "both";
 type Err = { kind: "invalid" | "limit" | "other"; text: string } | null;
@@ -25,6 +25,16 @@ const HELP: Record<Detection, string> = {
   audio: "Marca o momento quando o som passa bem do volume em que o streamer costuma falar (grito, risada alta, reação forte). Falar algo normal depois de ficar calado não conta. Não depende do chat, mas num streamer que fala sempre baixo quase nunca marca nada: nesse caso use também o chat ou o Cortar agora. Música ou jogo muito alto o tempo todo atrapalham.",
   both: "Usa os dois sinais: marca quando o chat dispara e também quando o som da live sobe. Gera mais cortes, e alguns serão descartados na revisão.",
 };
+
+/** "3 min", "1 h 20 min": há quanto tempo começou a sessão atual do monitor. */
+function duration(iso: string): string {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return "menos de 1 min";
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r ? `${h} h ${r} min` : `${h} h`;
+}
 
 function ago(iso: string): string {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -231,12 +241,12 @@ export function MonitoresPanel() {
                       <div className="truncate text-[13px] text-text-3">{DETECTION_LABEL[m.detectionMode]}</div>
                     )}
                   </div>
-                  <StatusChip status={m.status} label={m.status === "running" ? `Monitorando há ${Math.max(1, Math.round((Date.now() - new Date(m.startedAt).getTime()) / 60000))} min` : undefined} />
+                  <StatusChip status={m.status} label={m.status === "running" ? `Monitorando há ${duration(m.sessionStartedAt)}` : undefined} />
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
                     <div className="text-xs text-text-3">Cortes na sessão</div>
-                    <div className="font-display text-[28px] font-bold leading-[1.1]">{m.moments}</div>
+                    <div className="font-display text-[28px] font-bold leading-[1.1]">{m.sessionMoments}</div>
                   </div>
                   {m.status === "running" && m.captureMode === "buffer" && (
                     <Button onClick={() => act(m.id, "clip", m.channelLogin)} title="Guarda os últimos 45 segundos da live">Cortar agora</Button>

@@ -61,6 +61,8 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
         `SELECT m.id, m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode", m.detection_mode AS "detectionMode",
                 m.minutes_monitored AS "minutesMonitored", m.started_at AS "startedAt", m.error_message AS "errorMessage",
                 m.avatar_url AS "avatarUrl", COALESCE(m.sensitivity, p.sensitivity)::float AS "sensitivity", (m.sensitivity IS NOT NULL) AS "customSensitivity",
+                COALESCE(m.session_started_at, m.started_at) AS "sessionStartedAt",
+                (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id AND x.deleted_at IS NULL AND x.created_at >= COALESCE(m.session_started_at, m.started_at)) AS "sessionMoments",
                 (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id AND x.deleted_at IS NULL) AS "moments"
          FROM monitors m JOIN cut_profiles p ON p.id = m.profile_id
          WHERE m.user_id = $1 AND m.hidden_at IS NULL ORDER BY m.started_at DESC LIMIT 100`,

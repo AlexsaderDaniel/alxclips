@@ -72,6 +72,54 @@ describe("Supervisor", () => {
     expect((await statusOf(id)).status).toBe("running");
   });
 
+  describe("início da sessão (para mostrar 'monitorando há X min')", () => {
+    const sessionMs = async (id: string) => {
+      const r = (await pool.query("SELECT floor(extract(epoch FROM session_started_at)*1000)::bigint AS s FROM monitors WHERE id = $1", [id])).rows[0].s;
+      return r === null ? null : Number(r);
+    };
+
+    it("ao subir o filho pela primeira vez, a sessão começa naquele instante", async () => {
+      const u = await seedUser(pool);
+      const id = await addMonitor(u);
+      const w = world();
+      await w.sup.tick();
+      expect(await sessionMs(id)).toBe(T0);
+    });
+
+    it("queda e reinício do filho (ou do worker) não reiniciam a sessão", async () => {
+      const u = await seedUser(pool);
+      const id = await addMonitor(u);
+      const w = world();
+      await w.sup.tick();
+      w.spawned[0]!.exit(1);
+      w.advance(30_000);
+      await w.sup.tick();
+      expect(w.spawned).toHaveLength(2);
+      expect(await sessionMs(id)).toBe(T0);
+    });
+
+    it("a live acabou e o streamer reabriu: é uma sessão nova (começa de novo)", async () => {
+      const u = await seedUser(pool);
+      const id = await addMonitor(u, "waiting_live", "777");
+      const live = new Set(["777"]);
+      const w = world({ live });
+      await w.sup.tick();
+      await w.sup.tick();
+      const first = await sessionMs(id);
+      expect(first).toBe(T0);
+      live.delete("777");
+      w.spawned[0]!.exit(0);
+      w.advance(3_600_000);
+      await w.sup.tick();
+      live.add("777");
+      w.advance(30_000);
+      await w.sup.tick();
+      await w.sup.tick();
+      expect(await sessionMs(id)).toBe(w.now());
+      expect(w.now()).toBeGreaterThan(first!);
+    });
+  });
+
   it("filho que morre é reiniciado com backoff 5 s, 10 s, 20 s e segue running", async () => {
     const u = await seedUser(pool);
     const id = await addMonitor(u);
