@@ -6,28 +6,46 @@ const profile = (over: Partial<DetectorProfile> = {}): DetectorProfile => ({
   sensitivity: 0.5, minDurationMs: 15_000, maxDurationMs: 60_000, padBeforeMs: 12_000, padAfterMs: 8_000, minGapMs: 60_000, ...over,
 });
 const T0 = 1_700_000_000_000;
-const seg = (i: number, meanDb: number): AudioSegment => ({ startTs: T0 + i * 4000, endTs: T0 + (i + 1) * 4000, meanDb });
+/** Segmento de 4 s. Sem maxDb informado, a trava de "som seco" não atua. */
+const seg = (i: number, meanDb: number, maxDb?: number): AudioSegment => ({ startTs: T0 + i * 4000, endTs: T0 + (i + 1) * 4000, meanDb, ...(maxDb === undefined ? {} : { maxDb }) });
 
-/** Alimenta o detector com uma série de volumes (dB) e junta tudo o que ele emitir. */
-function run(levels: number[], p = profile()) {
+type Level = number | [mean: number, max: number];
+function run(levels: Level[], p = profile()) {
   const d = new AudioPeakDetector(p);
-  const out = levels.flatMap((db, i) => d.push(seg(i, db)));
+  const out = levels.flatMap((l, i) => (Array.isArray(l) ? d.push(seg(i, l[0], l[1])) : d.push(seg(i, l))));
   return [...out, ...d.flush()];
 }
-const flat = (n: number, db = -30) => Array.from({ length: n }, () => db);
+const flat = (n: number, db: Level = -30) => Array.from({ length: n }, () => db);
 
-describe("AudioPeakDetector", () => {
-  it("volume que sobe de repente acima do normal gera um momento 'hype' com o pico no começo da subida", () => {
+describe("AudioPeakDetector: o que conta como pico", () => {
+  it("volume que sobe e se mantém por 2 segmentos gera um momento 'hype' começando no primeiro", () => {
     const m = run([...flat(30), -18, -18, -18, ...flat(10)]);
     expect(m).toHaveLength(1);
     expect(m[0]).toMatchObject({ reason: "hype", peakTs: T0 + 30 * 4000 });
     expect(m[0]!.score).toBeGreaterThan(0.5);
     expect(m[0]!.startTs).toBeLessThanOrEqual(T0 + 30 * 4000);
-    expect(m[0]!.endTs).toBeGreaterThanOrEqual(T0 + 33 * 4000);
+    expect(m[0]!.endTs).toBeGreaterThanOrEqual(T0 + 32 * 4000);
   });
 
-  it("não dispara durante o aquecimento (poucos segmentos de histórico)", () => {
-    expect(run([...flat(5), -10, -10])).toEqual([]);
+  it("um estalo de um único segmento (tosse, batida no microfone) não gera momento", () => {
+    expect(run([...flat(30), -12, ...flat(10)])).toEqual([]);
+    expect(run([...flat(30), -12, ...flat(3), -12, ...flat(10)])).toEqual([]);
+  });
+
+  it("som seco (pico muito acima da média do trecho) é descartado mesmo durando 2 segmentos", () => {
+    const seco: Level = [-18, 6]; // média -18 dB, pico +6 dB: 24 dB de diferença
+    expect(run([...flat(30), seco, seco, ...flat(10)])).toEqual([]);
+    const sustentado: Level = [-18, -6]; // 12 dB de diferença: voz, risada, grito
+    expect(run([...flat(30), sustentado, sustentado, ...flat(10)])).toHaveLength(1);
+  });
+
+  it("de silêncio para voz normal não é pico: precisa passar de um volume mínimo absoluto", () => {
+    expect(run([...flat(30, -55), -40, -40, -40, ...flat(10, -55)])).toEqual([]);
+    expect(run([...flat(30, -55), -22, -22, -22, ...flat(10, -55)])).toHaveLength(1);
+  });
+
+  it("não dispara durante o aquecimento", () => {
+    expect(run([...flat(5), -10, -10, -10])).toEqual([]);
   });
 
   it("volume estável ou com deriva lenta não dispara", () => {
@@ -36,32 +54,31 @@ describe("AudioPeakDetector", () => {
   });
 
   it("segmentos em silêncio não estragam a linha de base", () => {
-    const m = run([...flat(20), -91, -91, -91, ...flat(10), -18, -18, ...flat(8)]);
-    expect(m).toHaveLength(1);
+    expect(run([...flat(20), -91, -91, -91, ...flat(10), -18, -18, ...flat(8)])).toHaveLength(1);
   });
 
-  it("sensibilidade: +6 dB dispara no máximo e não dispara no mínimo", () => {
+  it("sensibilidade: +6 dB sustentado dispara no máximo e não dispara no mínimo", () => {
     const levels = [...flat(30), -24, -24, ...flat(10)];
     expect(run(levels, profile({ sensitivity: 1 }))).toHaveLength(1);
     expect(run(levels, profile({ sensitivity: 0 }))).toHaveLength(0);
   });
 
   it("dois picos a menos do intervalo mínimo viram um só; a mais, dois", () => {
-    const close = [...flat(30), -18, ...flat(4), -18, ...flat(10)];
+    const close = [...flat(30), -18, -18, ...flat(4), -18, -18, ...flat(10)];
     expect(run(close)).toHaveLength(1);
-    const far = [...flat(30), -18, ...flat(25), -18, ...flat(10)];
+    const far = [...flat(30), -18, -18, ...flat(25), -18, -18, ...flat(10)];
     expect(run(far)).toHaveLength(2);
   });
 
   it("respeita a duração mínima e máxima do perfil", () => {
-    const [m] = run([...flat(30), -18, ...flat(10)], profile({ minDurationMs: 20_000 }));
+    const [m] = run([...flat(30), -18, -18, ...flat(10)], profile({ minDurationMs: 20_000 }));
     expect(m!.endTs - m!.startTs).toBeGreaterThanOrEqual(20_000);
     const [long] = run([...flat(30), ...flat(12, -18), ...flat(5)], profile({ maxDurationMs: 30_000 }));
     expect(long!.endTs - long!.startTs).toBeLessThanOrEqual(30_000);
   });
 
   it("guarda os valores usados na decisão (para calibrar depois)", () => {
-    const [m] = run([...flat(30), -18, -18, ...flat(10)]);
-    expect(m!.signals).toMatchObject({ source: "audio", meanDb: -18, baselineDb: -30 });
+    const [m] = run([...flat(30), [-18, -8], [-18, -8], ...flat(10)]);
+    expect(m!.signals).toMatchObject({ source: "audio", meanDb: -18, baselineDb: -30, crestDb: 10 });
   });
 });

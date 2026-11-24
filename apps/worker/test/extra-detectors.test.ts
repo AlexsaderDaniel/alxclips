@@ -58,7 +58,8 @@ describe("makeAudioPipeline", () => {
     const p = makeAudioPipeline({ pool, monitorId, source: "buffer", profile, onMoment: async () => { throw new Error("cortador fora"); } });
     for (let i = 0; i < 30; i++) p.onSegment(seg(i, -30));
     p.onSegment(seg(30, -17));
-    for (let i = 31; i < 45; i++) p.onSegment(seg(i, -30));
+    p.onSegment(seg(31, -17));
+    for (let i = 32; i < 45; i++) p.onSegment(seg(i, -30));
     await expect(p.flush()).resolves.toBeUndefined();
     expect((await pool.query("SELECT 1 FROM moments")).rowCount).toBe(1);
   });

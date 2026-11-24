@@ -35,9 +35,9 @@ export function makeAudioPipeline(o: {
   };
 
   return {
-    onSegment(seg: { startTs: number; endTs: number; meanDb: number | null }): void {
+    onSegment(seg: { startTs: number; endTs: number; meanDb: number | null; maxDb?: number | null }): void {
       if (seg.meanDb === null) return;
-      enqueue(detector.push({ startTs: seg.startTs, endTs: seg.endTs, meanDb: seg.meanDb }));
+      enqueue(detector.push({ startTs: seg.startTs, endTs: seg.endTs, meanDb: seg.meanDb, ...(seg.maxDb == null ? {} : { maxDb: seg.maxDb }) }));
     },
     async flush(): Promise<void> {
       enqueue(detector.flush());

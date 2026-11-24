@@ -93,7 +93,8 @@ describe("volume por segmento", () => {
   it("mede o volume médio de cada segmento, grava no banco e avisa onSegment", async () => {
     const monitorId = await seedMonitor();
     const seen: (number | null)[] = [];
-    const rec = new BufferRecorder({ pool, s3: new MemoryS3(), source: async () => ["-i", sample], ttlMin: 15, now: () => Date.now(), onSegment: (s) => seen.push(s.meanDb) });
+    const peaks: (number | null)[] = [];
+    const rec = new BufferRecorder({ pool, s3: new MemoryS3(), source: async () => ["-i", sample], ttlMin: 15, now: () => Date.now(), onSegment: (s) => (seen.push(s.meanDb), peaks.push(s.maxDb)) });
     const h = await rec.start(monitorId);
     await h.finished;
     expect(seen.length).toBeGreaterThanOrEqual(2);
@@ -102,6 +103,7 @@ describe("volume por segmento", () => {
       expect(db as number).toBeGreaterThan(-45);
       expect(db as number).toBeLessThan(-5);
     }
+    expect(peaks.every((p, i) => typeof p === "number" && p >= (seen[i] as number))).toBe(true);
     const rows = (await pool.query("SELECT mean_volume_db FROM buffer_segments WHERE monitor_id = $1", [monitorId])).rows;
     expect(rows.length).toBe(seen.length);
     expect(rows.every((r) => typeof r.mean_volume_db === "number")).toBe(true);
