@@ -144,16 +144,44 @@ describe("Supervisor", () => {
     expect(w.spawned).toHaveLength(1);
   });
 
-  it("filho que sai com código 0 (live acabou) => stopped e não reinicia", async () => {
+  it("filho que sai com código 0 (live acabou) => volta a aguardar a live e retoma sozinho quando ela reabre", async () => {
     const u = await seedUser(pool);
-    const id = await addMonitor(u);
-    const w = world();
+    const id = await addMonitor(u, "waiting_live", "555");
+    const live = new Set(["555"]);
+    const w = world({ live });
+    await w.sup.tick(); // entra no ar: sobe o filho
     await w.sup.tick();
-    w.spawned[0]!.exit(0);
+    expect(w.spawned).toHaveLength(1);
+    live.delete("555");
+    w.spawned[0]!.exit(0); // a live acabou
     w.advance(60_000);
     await w.sup.tick();
-    expect((await statusOf(id)).status).toBe("stopped");
+    expect((await statusOf(id)).status).toBe("waiting_live");
+    expect(w.spawned).toHaveLength(1); // não reinicia com a live fora do ar
+    w.advance(60_000);
+    await w.sup.tick();
     expect(w.spawned).toHaveLength(1);
+    live.add("555"); // o streamer reabriu
+    w.advance(30_000);
+    await w.sup.tick();
+    await w.sup.tick();
+    expect(w.spawned).toHaveLength(2);
+    expect((await statusOf(id)).status).toBe("running");
+  });
+
+  it("monitor parado pelo usuário enquanto aguarda não volta sozinho", async () => {
+    const u = await seedUser(pool);
+    const id = await addMonitor(u, "waiting_live", "556");
+    const live = new Set<string>();
+    const w = world({ live });
+    await w.sup.tick();
+    await pool.query("UPDATE monitors SET status = 'stopped' WHERE id = $1", [id]);
+    live.add("556");
+    w.advance(60_000);
+    await w.sup.tick();
+    await w.sup.tick();
+    expect(w.spawned).toHaveLength(0);
+    expect((await statusOf(id)).status).toBe("stopped");
   });
 
   it("10 quedas seguidas => status error com mensagem", async () => {

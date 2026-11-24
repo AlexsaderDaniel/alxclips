@@ -106,8 +106,8 @@ export class Supervisor {
       slot.exit = undefined;
       slot.handle = null;
       if (code === 0) {
-        await pool.query(`UPDATE monitors SET status = 'stopped', stopped_at = COALESCE(stopped_at, to_timestamp($2::double precision/1000))
-                          WHERE id = $1 AND status IN ('pending','running')`, [id, now]);
+        // a live acabou: volta a aguardar e retoma sozinho quando o canal reabrir (só o usuário, com Parar, encerra de vez)
+        await pool.query(`UPDATE monitors SET status = 'waiting_live', last_heartbeat_at = NULL WHERE id = $1 AND status IN ('pending','running')`, [id]);
         this.slots.delete(id);
         finished.add(id);
         continue;
