@@ -1,0 +1,149 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
+import { Logo } from "./ui/logo";
+import { ICON } from "./ui/icons";
+
+export type Me = {
+  login: string;
+  role: "user" | "admin";
+  credits: number;
+  plan: { id: string; name: string; includedHours: number; maxConcurrentMonitors: number; maxAutoCutsPerHour: number | null };
+  usedHours: number;
+  pendingMoments: number;
+  activeMonitors: number;
+};
+
+const MeCtx = createContext<{ me: Me | null; refresh: () => void }>({ me: null, refresh: () => undefined });
+/** Conta atual (saldo, plano, limites). Atualiza sozinha a cada 15 s e quando uma tela pede `refresh()`. */
+export const useMe = () => useContext(MeCtx);
+
+type NavItem = { href: string; label: string; icon: string; badge?: number };
+
+const APP_NAV = (pending: number): NavItem[] => [
+  { href: "/app", label: "Monitores", icon: ICON.monitores },
+  { href: "/app/cortes", label: "Cortes", icon: ICON.cortes, badge: pending },
+  { href: "/app/projetos", label: "Projetos", icon: ICON.projetos },
+  { href: "/app/perfil", label: "Perfil de corte", icon: ICON.perfil },
+  { href: "/app/creditos", label: "Créditos", icon: ICON.creditos },
+  { href: "/app/planos", label: "Planos", icon: ICON.planos },
+];
+
+const ADMIN_NAV: NavItem[] = [
+  { href: "/admin/mes", label: "Visão do mês", icon: ICON.a1 },
+  { href: "/admin/pagar", label: "A pagar", icon: ICON.a2 },
+  { href: "/admin/clientes", label: "Uso por cliente", icon: ICON.a3 },
+  { href: "/admin/monitores", label: "Monitores ao vivo", icon: ICON.a4 },
+  { href: "/admin/jobs", label: "Jobs e filas", icon: ICON.a5 },
+  { href: "/admin/usuarios", label: "Usuários e créditos", icon: ICON.a6 },
+  { href: "/admin/alertas", label: "Alertas e limites", icon: ICON.a2 },
+];
+
+function pageTitle(path: string, admin: boolean): string {
+  if (admin) return `Admin · ${ADMIN_NAV.find((n) => path.startsWith(n.href))?.label ?? ""}`;
+  if (path.startsWith("/app/cortes")) return "Cortes";
+  if (path.startsWith("/app/projetos")) return "Projetos";
+  if (path.startsWith("/app/perfil")) return "Perfil de corte";
+  if (path.startsWith("/app/creditos")) return "Créditos";
+  if (path.startsWith("/app/planos")) return "Planos";
+  return "Monitores";
+}
+
+const isActive = (path: string, href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+
+/** Casca do app: barra lateral de 216 px, topo de 56 px com saldo e menu da conta. O editor ocupa a tela toda. */
+export function AppShell({ admin = false, children }: { admin?: boolean; children: React.ReactNode }) {
+  const path = usePathname();
+  const router = useRouter();
+  const [me, setMe] = useState<Me | null>(null);
+  const [menu, setMenu] = useState(false);
+
+  const refresh = useCallback(() => {
+    fetch("/api/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => m && setMe(m))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    refresh();
+    const t = setInterval(refresh, 15_000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  if (path.startsWith("/app/editor")) return <MeCtx.Provider value={{ me, refresh }}>{children}</MeCtx.Provider>;
+
+  const nav = admin ? ADMIN_NAV : APP_NAV(me?.pendingMoments ?? 0);
+  const usedPct = me && me.plan.includedHours > 0 ? Math.min(100, Math.round((me.usedHours / me.plan.includedHours) * 100)) : 0;
+
+  return (
+    <MeCtx.Provider value={{ me, refresh }}>
+      <aside className="fixed bottom-0 left-0 top-0 z-20 flex w-[216px] flex-col border-r border-line bg-surface px-3 py-4">
+        <Link href="/app" className="px-2 pb-[18px] pt-0.5 hover:text-text"><Logo /></Link>
+        {admin && (
+          <div className="mx-2 mb-2.5 flex flex-col gap-2">
+            <span className="self-start rounded-full bg-warning/10 px-2 py-[3px] text-[11px] font-bold uppercase tracking-[.08em] text-warning">Admin · restrito</span>
+            <Link href="/app" className="text-[13px] text-text-2 hover:text-text">← Voltar ao app</Link>
+          </div>
+        )}
+        <nav aria-label={admin ? "Admin" : "Principal"} className="flex flex-col gap-0.5">
+          {nav.map((n) => {
+            const on = isActive(path, n.href);
+            return (
+              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
+                className={cn("flex items-center gap-[11px] rounded-[10px] px-2.5 py-[9px] text-sm font-semibold hover:bg-[#232328] hover:text-text", on ? "bg-accent/15 text-accent-soft" : "text-text-2")}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={n.icon} /></svg>
+                <span className="flex-1">{n.label}</span>
+                {!!n.badge && <span className="rounded-full bg-accent px-[7px] py-px text-[11px] font-extrabold text-white">{n.badge}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="flex-1" />
+        {!admin && (
+          <>
+            <Link href="/app/creditos" className="mb-2.5 block rounded-xl border border-line bg-surface-2 p-3 hover:border-line-2">
+              <div className="mb-2 flex justify-between text-xs text-text-2">
+                <span className="font-semibold text-text">Plano {me?.plan.name ?? "…"}</span>
+                <span>{me ? `${me.usedHours} de ${me.plan.includedHours} h` : ""}</span>
+              </div>
+              <div className="h-[5px] overflow-hidden rounded-[9px] bg-line"><div className="h-full rounded-[9px] bg-accent" style={{ width: `${usedPct}%` }} /></div>
+            </Link>
+            {me?.role === "admin" && (
+              <Link href="/admin/mes" className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-[13px] text-text-3 hover:bg-[#232328] hover:text-text">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={ICON.admin} /></svg>Admin
+              </Link>
+            )}
+          </>
+        )}
+      </aside>
+      <header className="fixed left-[216px] right-0 top-0 z-[19] flex h-14 items-center justify-between border-b border-line bg-bg/90 px-7 backdrop-blur-[10px]">
+        <h1 className="font-display text-[17px] font-bold tracking-[-0.01em]">{pageTitle(path, admin)}</h1>
+        <div className="relative flex items-center gap-3.5">
+          <Link href="/app/creditos" title="Ver créditos" className="flex items-center gap-2 rounded-full border border-line bg-surface-2 py-1.5 pl-2 pr-3.5 font-bold text-text hover:border-accent hover:text-text">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-text text-xs font-extrabold text-bg" aria-hidden>C</span>
+            {me ? me.credits : "…"} <span className="font-medium text-text-2">créditos</span>
+          </Link>
+          <button onClick={() => setMenu((v) => !v)} aria-label="Menu da conta" aria-expanded={menu}
+            className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[linear-gradient(140deg,#4067ff,#16246e)] text-[13px] font-extrabold text-white">
+            {(me?.login ?? "??").slice(0, 2).toUpperCase()}
+          </button>
+          {menu && (
+            <div className="absolute right-0 top-[46px] w-[220px] animate-alx-up rounded-xl border border-line-2 bg-surface-2 p-1.5 shadow-popover">
+              <div className="mb-1 border-b border-line px-2.5 pb-2.5 pt-2">
+                <div className="font-bold">{me?.login}</div>
+                <div className="text-xs text-text-3">Conta Twitch · plano {me?.plan.name}</div>
+              </div>
+              {me?.role === "admin" && <Link href="/admin/mes" onClick={() => setMenu(false)} className="block rounded-lg px-2.5 py-2 text-text hover:bg-surface-3 hover:text-text">Painel admin</Link>}
+              <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); router.refresh(); }}
+                className="block w-full rounded-lg px-2.5 py-2 text-left text-[#ff8f8f] hover:bg-surface-3">Sair</button>
+            </div>
+          )}
+        </div>
+      </header>
+      <main className="ml-[216px] min-h-screen pb-[90px] pt-14">{children}</main>
+    </MeCtx.Provider>
+  );
+}

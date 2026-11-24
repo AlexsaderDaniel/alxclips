@@ -17,11 +17,15 @@
     "@alx/storage": "workspace:*",
     "@alx/twitch": "workspace:*",
     "@alx/worker": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.5",
     "iron-session": "^9.1.1",
+    "lucide-react": "^1.78.0",
     "next": "^16.4.6",
     "pg": "^8.23.1",
+    "postcss": "^8.5.33",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",

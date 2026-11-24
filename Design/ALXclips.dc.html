@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="app">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0a0b;color:#f5f6f8;font-family:'Hanken Grotesk',system-ui,sans-serif;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;min-width:1024px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+input,select,textarea{font:inherit;color:inherit}
+a{color:#8fa8ff;text-decoration:none}a:hover{color:#b8c8ff}
+:focus-visible{outline:2px solid #8fa8ff;outline-offset:2px}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#38383f;border-radius:10px;border:2px solid #0a0a0b}
+input[type=range]{accent-color:#2f5bff}
+@keyframes alxIn{from{opacity:0;transform:translateY(-14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes alxUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes alxPulse{0%,100%{box-shadow:0 0 0 0 rgba(95,211,141,.55)}60%{box-shadow:0 0 0 6px rgba(95,211,141,0)}}
+@keyframes alxShim{from{background-position:-300px 0}to{background-position:300px 0}}
+</style>
+</helmet>
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="01 Entrar" style="min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);background:radial-gradient(120% 90% at 85% 10%,#101a3d 0%,#0a0a0b 55%)">
+  <div style="padding:56px 72px;display:flex;flex-direction:column;justify-content:space-between;min-width:0">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:30px;height:30px;border-radius:9px;background:#2f5bff;display:flex;align-items:center;justify-content:center;gap:3px"><div style="width:4px;height:14px;background:#ffffff;border-radius:2px"></div><div style="width:4px;height:20px;background:#ffffff;border-radius:2px"></div><div style="width:4px;height:9px;background:#ffffff;border-radius:2px"></div></div>
+      <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:22px;letter-spacing:-.02em">ALX<span style="color:#8fa8ff">clips</span></div>
+    </div>
+    <div style="max-width:560px">
+      <h1 style="font-family:'Bricolage Grotesque';font-weight:800;font-size:68px;line-height:.98;letter-spacing:-.035em;margin:0 0 22px;text-wrap:balance">Cole a live. A gente acha os <span style="color:#8fa8ff">melhores momentos.</span></h1>
+      <p style="font-size:18px;line-height:1.5;color:#b4b6bf;margin:0 0 36px;max-width:460px">A IA acompanha o chat em tempo real e entrega cortes prontos, com nota e motivo. Você só aprova e exporta.</p>
+      <button onClick="{{ doLogin }}" style="display:inline-flex;align-items:center;gap:12px;background:#2f5bff;color:#ffffff;font-weight:700;font-size:17px;padding:16px 26px;border-radius:14px;box-shadow:0 10px 30px rgba(47,91,255,.28)" style-hover="background:#4067ff;transform:translateY(-1px)" style-active="transform:translateY(1px)">
+        <span style="width:20px;height:18px;border-radius:5px;background:#ffffff;position:relative;display:inline-block"><span style="position:absolute;left:4px;bottom:-4px;border:4px solid transparent;border-top-color:#ffffff;border-left-color:#ffffff"></span></span>
+        Entrar com Twitch
+      </button>
+      <div style="margin-top:16px;font-size:13px;color:#8f929d">Usamos o login da Twitch só para identificar sua conta. Sem formulário, sem senha.</div>
+    </div>
+    <div style="font-size:12px;color:#8f929d">Comece grátis no plano Free</div>
+  </div>
+  <div style="position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:18px;padding:32px">
+    <div style="display:flex;flex-direction:column;gap:18px;transform:translateY(-70px) rotate(-3deg)">
+      <div style="width:180px;height:320px;border-radius:16px;background:radial-gradient(circle at 70% 28%,hsla(235,90%,65%,.6) 0 16%,transparent 17%),linear-gradient(160deg,hsl(223,62%,42%),hsl(240,50%,16%));position:relative"><span style="position:absolute;left:10px;bottom:10px;background:rgba(10,10,11,.78);padding:3px 8px;border-radius:99px;font-size:12px;font-weight:700">94 · Pico de chat</span></div>
+      <div style="width:180px;height:320px;border-radius:16px;background:radial-gradient(circle at 30% 60%,hsla(240,70%,60%,.5) 0 20%,transparent 21%),linear-gradient(200deg,hsl(215,50%,30%),hsl(210,45%,14%))"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px;transform:translateY(50px) rotate(-3deg)">
+      <div style="width:180px;height:320px;border-radius:16px;background:radial-gradient(circle at 60% 70%,hsla(210,90%,65%,.55) 0 14%,transparent 15%),linear-gradient(150deg,hsl(245,60%,40%),hsl(220,50%,15%))"><span style="position:absolute"></span></div>
+      <div style="width:180px;height:320px;border-radius:16px;background:radial-gradient(circle at 40% 30%,hsla(220,80%,70%,.5) 0 18%,transparent 19%),linear-gradient(170deg,hsl(225,50%,36%),hsl(205,40%,14%))"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px;transform:translateY(-120px) rotate(-3deg)">
+      <div style="width:180px;height:320px;border-radius:16px;background:radial-gradient(circle at 50% 40%,hsla(215,60%,65%,.45) 0 22%,transparent 23%),linear-gradient(190deg,hsl(210,40%,30%),hsl(225,40%,12%))"></div>
+      <div style="width:180px;height:320px;border-radius:16px;background:radial-gradient(circle at 75% 75%,hsla(225,95%,65%,.55) 0 15%,transparent 16%),linear-gradient(160deg,hsl(213,60%,40%),hsl(235,40%,14%))"></div>
+    </div>
+    <div style="position:absolute;inset:0;background:linear-gradient(90deg,#0a0a0b 0%,transparent 30%)"></div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isShell }}" hint-placeholder-val="{{ false }}">
+<aside style="position:fixed;left:0;top:0;bottom:0;width:216px;background:#141416;border-right:1px solid #2c2c32;display:flex;flex-direction:column;padding:16px 12px;z-index:20">
+  <div style="display:flex;align-items:center;gap:10px;padding:2px 8px 18px">
+    <div style="width:26px;height:26px;border-radius:8px;background:#2f5bff;display:flex;align-items:center;justify-content:center;gap:2px"><div style="width:3px;height:12px;background:#ffffff;border-radius:2px"></div><div style="width:3px;height:17px;background:#ffffff;border-radius:2px"></div><div style="width:3px;height:8px;background:#ffffff;border-radius:2px"></div></div>
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:19px;letter-spacing:-.02em">ALX<span style="color:#8fa8ff">clips</span></div>
+  </div>
+  <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}">
+    <div style="margin:0 8px 10px;display:flex;flex-direction:column;gap:8px">
+      <span style="align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f2c14e;background:rgba(242,193,78,.12);padding:3px 8px;border-radius:99px">Admin · restrito</span>
+      <button onClick="{{ goMonitores }}" style="text-align:left;color:#b4b6bf;font-size:13px" style-hover="color:#f5f6f8">← Voltar ao app</button>
+    </div>
+  </sc-if>
+  <nav style="display:flex;flex-direction:column;gap:2px">
+    <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="5">
+      <button onClick="{{ n.go }}" style="display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;font-weight:600;font-size:14px;text-align:left;background:{{ n.bg }};color:{{ n.color }}" style-hover="background:#232328;color:#f5f6f8">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ n.icon }}"></path></svg>
+        <span style="flex:1">{{ n.label }}</span>
+        <sc-if value="{{ n.hasBadge }}" hint-placeholder-val="{{ false }}"><span style="background:#2f5bff;color:#ffffff;font-size:11px;font-weight:800;border-radius:99px;padding:1px 7px">{{ n.badge }}</span></sc-if>
+      </button>
+    </sc-for>
+  </nav>
+  <div style="flex:1"></div>
+  <sc-if value="{{ notAdmin }}" hint-placeholder-val="{{ true }}">
+  <button onClick="{{ goCreditos }}" style="text-align:left;background:#1c1c20;border:1px solid #2c2c32;border-radius:12px;padding:12px;margin-bottom:10px" style-hover="border-color:#45454d">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:#b4b6bf;margin-bottom:8px"><span style="font-weight:600;color:#f5f6f8">Plano {{ planName }}</span><span>{{ usedH }} de {{ planHrs }} h</span></div>
+    <div style="height:5px;background:#2c2c32;border-radius:9px;overflow:hidden"><div style="width:62%;height:100%;background:#2f5bff;border-radius:9px"></div></div>
+  </button>
+  <button onClick="{{ goAdmin }}" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;color:#8f929d;font-size:13px" style-hover="background:#232328;color:#f5f6f8">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>Admin
+  </button>
+  </sc-if>
+</aside>
+<header style="position:fixed;left:216px;right:0;top:0;height:56px;background:rgba(10,10,11,.88);backdrop-filter:blur(10px);border-bottom:1px solid #2c2c32;display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:19">
+  <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:17px;letter-spacing:-.01em">{{ pageTitle }}</div>
+  <div style="display:flex;align-items:center;gap:14px;position:relative">
+    <button onClick="{{ goCreditos }}" title="Ver créditos" style="display:flex;align-items:center;gap:8px;background:#1c1c20;border:1px solid #2c2c32;border-radius:99px;padding:6px 14px 6px 8px;font-weight:700" style-hover="border-color:#2f5bff">
+      <span style="width:20px;height:20px;border-radius:99px;background:#f5f6f8;color:#0a0a0b;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:800">C</span>{{ credits }} <span style="font-weight:500;color:#b4b6bf">créditos</span>
+    </button>
+    <button onClick="{{ toggleMenu }}" aria-label="Menu da conta" style="width:34px;height:34px;border-radius:99px;background:linear-gradient(140deg,#4067ff,#16246e);font-weight:800;font-size:13px;color:#fff;display:flex;align-items:center;justify-content:center">AL</button>
+    <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;right:0;top:46px;width:220px;background:#1c1c20;border:1px solid #45454d;border-radius:12px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:alxUp .15s">
+        <div style="padding:8px 10px 10px;border-bottom:1px solid #2c2c32;margin-bottom:4px"><div style="font-weight:700">alx_clipador</div><div style="font-size:12px;color:#8f929d">Conta Twitch · plano {{ planName }}</div></div>
+        <button onClick="{{ goAdmin }}" style="display:block;width:100%;text-align:left;padding:8px 10px;border-radius:8px" style-hover="background:#27272c">Painel admin</button>
+        <button onClick="{{ doLogout }}" style="display:block;width:100%;text-align:left;padding:8px 10px;border-radius:8px;color:#ff8f8f" style-hover="background:#27272c">Sair</button>
+      </div>
+    </sc-if>
+  </div>
+</header>
+</sc-if>
+
+<sc-if value="{{ isMonitores }}" hint-placeholder-val="{{ false }}">
+<main data-screen-label="02 Monitores" style="margin-left:216px;padding:56px 0 90px;min-height:100vh">
+<div style="max-width:1040px;margin:0 auto;padding:44px 40px 0">
+  <div style="background:linear-gradient(180deg,#1c1c20,#141416);border:1px solid #2c2c32;border-radius:22px;padding:30px 30px 26px">
+    <label for="linkInput" style="font-family:'Bricolage Grotesque';font-weight:700;font-size:26px;letter-spacing:-.02em;display:block;margin-bottom:16px">Cole o link da live</label>
+    <div style="display:flex;gap:12px">
+      <input id="linkInput" value="{{ link }}" onChange="{{ setLink }}" onKeyDown="{{ linkKey }}" placeholder="twitch.tv/nome_do_canal" autocomplete="off" style="flex:1;min-width:0;background:#0a0a0b;border:1.5px solid {{ linkBorder }};border-radius:14px;padding:16px 18px;font-size:19px;outline:none" style-focus="border-color:#2f5bff;box-shadow:0 0 0 4px rgba(47,91,255,.18)">
+      <button onClick="{{ addMonitor }}" style="background:#2f5bff;color:#ffffff;font-weight:700;font-size:16px;padding:0 28px;border-radius:14px" style-hover="background:#4067ff" style-active="transform:translateY(1px)">Monitorar</button>
+    </div>
+    <sc-if value="{{ errInvalid }}" hint-placeholder-val="{{ false }}">
+      <div role="alert" style="display:flex;align-items:center;gap:10px;margin-top:14px;color:#ff9a9a;font-weight:500"><span style="width:20px;height:20px;border-radius:99px;background:#ff6464;color:#2a0707;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">!</span>Esse link não é de um canal da Twitch. Use algo como twitch.tv/nome_do_canal.</div>
+    </sc-if>
+    <sc-if value="{{ errLimit }}" hint-placeholder-val="{{ false }}">
+      <div role="alert" style="display:flex;align-items:center;gap:12px;margin-top:14px;background:rgba(242,193,78,.1);border:1px solid rgba(242,193,78,.35);border-radius:12px;padding:12px 14px;color:#f6d78a"><span style="font-weight:800">{{ limMsg }}</span><span style="color:#d9c48a;flex:1">Pare um monitor abaixo para acompanhar outra live, ou</span><button onClick="{{ goPlanos }}" style="padding:6px 12px;border-radius:9px;background:#f2c14e;color:#2a1d00;font-weight:800;font-size:13px">Fazer upgrade</button></div>
+    </sc-if>
+    <sc-if value="{{ noErr }}" hint-placeholder-val="{{ true }}"><div style="margin-top:12px;font-size:13px;color:#8f929d">Pode colar o link completo ou só o nome do canal. A IA começa quando a live entrar no ar.</div></sc-if>
+  </div>
+
+  <sc-if value="{{ monEmpty }}" hint-placeholder-val="{{ false }}">
+    <div style="margin-top:28px;border:1.5px dashed #45454d;border-radius:22px;padding:44px 40px;display:flex;align-items:center;gap:44px">
+      <div style="width:150px;height:150px;border-radius:99px;flex:none;background:radial-gradient(circle,#2f5bff 0 7%,transparent 8%),repeating-radial-gradient(circle,transparent 0 14px,#2c2c32 15px 16px)"></div>
+      <div>
+        <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:24px;margin-bottom:8px">Nenhum monitor ainda</div>
+        <div style="color:#b4b6bf;font-size:15px;max-width:480px;margin-bottom:18px">Cole o link de uma live da Twitch acima. Enquanto você faz outra coisa, a IA fica de olho no chat.</div>
+        <div style="display:flex;gap:22px;font-size:13px;color:#b4b6bf">
+          <span><b style="color:#8fa8ff;font-family:'JetBrains Mono'">1</b>&nbsp; Cole a live</span><span><b style="color:#8fa8ff;font-family:'JetBrains Mono'">2</b>&nbsp; Cortes chegam sozinhos</span><span><b style="color:#8fa8ff;font-family:'JetBrains Mono'">3</b>&nbsp; Aprove e exporte</span>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ monHas }}" hint-placeholder-val="{{ true }}">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin:34px 0 14px">
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:19px">Em monitoramento</div>
+    <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#b4b6bf"><span style="display:flex;gap:4px"><sc-for list="{{ slotDots }}" as="d" hint-placeholder-count="2"><span style="width:{{ d.w }}px;height:6px;border-radius:9px;background:{{ d.bg }}"></span></sc-for></span><b style="color:#f5f6f8">{{ activeCount }} de {{ monLim }}</b> monitores em uso</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+    <sc-for list="{{ activeMons }}" as="m" hint-placeholder-count="2">
+      <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:16px;animation:alxUp .25s">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="width:46px;height:46px;border-radius:13px;flex:none;background:{{ m.bg }}"></div>
+          <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">@{{ m.canal }}</div><div style="font-size:13px;color:#8f929d">{{ m.game }}</div></div>
+          <span style="display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:99px;font-size:12.5px;font-weight:700;background:{{ m.chipBg }};color:{{ m.chipFg }}"><span style="{{ m.dotStyle }}">{{ m.glyph }}</span>{{ m.statusLabel }}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="flex:1"><div style="font-size:12px;color:#8f929d">Cortes na sessão</div><div style="font-family:'Bricolage Grotesque';font-size:28px;font-weight:700;line-height:1.1">{{ m.cortes }}</div></div>
+          <button onClick="{{ m.open }}" style="padding:9px 14px;border-radius:10px;background:#27272c;font-weight:600" style-hover="background:#38383f">Ver cortes</button>
+          <button onClick="{{ m.stop }}" style="padding:9px 14px;border-radius:10px;border:1px solid #45454d;font-weight:600;color:#ff9a9a" style-hover="background:rgba(255,100,100,.1);border-color:#ff6464">Parar</button>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ hasIdle }}" hint-placeholder-val="{{ true }}">
+  <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:19px;margin:34px 0 14px">Parados</div>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <sc-for list="{{ idleMons }}" as="m" hint-placeholder-count="2">
+      <div style="background:#141416;border:1px solid #2c2c32;border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:14px">
+        <div style="width:38px;height:38px;border-radius:11px;flex:none;background:{{ m.bg }};opacity:.7"></div>
+        <div style="flex:1;min-width:0"><div style="font-weight:700">@{{ m.canal }}</div><div style="font-size:13px;color:#8f929d">{{ m.detail }}</div></div>
+        <span style="display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:99px;font-size:12.5px;font-weight:700;background:{{ m.chipBg }};color:{{ m.chipFg }}"><span style="{{ m.dotStyle }}">{{ m.glyph }}</span>{{ m.statusLabel }}</span>
+        <button onClick="{{ m.retry }}" style="padding:8px 14px;border-radius:10px;background:#27272c;font-weight:600" style-hover="background:#38383f">{{ m.retryLabel }}</button>
+      </div>
+    </sc-for>
+  </div>
+  </sc-if>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:100;background:#f5f6f8;color:#141416;border-radius:14px;padding:11px 14px 11px 18px;display:flex;align-items:center;gap:16px;font-weight:600;box-shadow:0 14px 40px rgba(0,0,0,.55);animation:alxUp .2s">
+  <span style="width:18px;height:18px;border-radius:99px;background:#1f9d5a;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center">✓</span>{{ toastMsg }}
+  <sc-if value="{{ hasUndo }}" hint-placeholder-val="{{ false }}"><button onClick="{{ toastUndo }}" style="color:#2f5bff;font-weight:800;padding:2px 6px;border-radius:6px" style-hover="background:rgba(0,0,0,.07)">Desfazer</button></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasDock }}" hint-placeholder-val="{{ false }}">
+<div style="position:fixed;right:14px;bottom:12px;z-index:90;display:flex;align-items:center;gap:6px;background:#1c1c20ee;border:1px solid #45454d;border-radius:14px;padding:5px 6px 5px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100vw - 28px);flex-wrap:wrap;justify-content:flex-end">
+  <span style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8f929d;margin-right:4px">Estados</span>
+  <sc-for list="{{ dockItems }}" as="d" hint-placeholder-count="4">
+    <button onClick="{{ d.go }}" style="padding:6px 10px;border-radius:9px;font-size:12.5px;font-weight:600;background:{{ d.bg }};color:{{ d.fg }}" style-hover="background:#38383f;color:#f5f6f8">{{ d.label }}</button>
+  </sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isCortes }}" hint-placeholder-val="{{ false }}">
+<main data-screen-label="03 Cortes" style="margin-left:216px;padding-top:56px;height:100vh;display:grid;grid-template-columns:372px minmax(0,1fr)">
+  <section style="border-right:1px solid #2c2c32;display:flex;flex-direction:column;min-height:0;background:#0e0e10">
+    <div style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;gap:4px;background:#1c1c20;border-radius:12px;padding:4px">
+        <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+          <button onClick="{{ t.go }}" style="flex:1;padding:8px 6px;border-radius:9px;font-weight:700;font-size:13px;background:{{ t.bg }};color:{{ t.fg }}" style-hover="color:#f5f6f8">{{ t.label }} <span style="font-family:'JetBrains Mono';font-size:12px;opacity:.85">({{ t.count }})</span></button>
+        </sc-for>
+      </div>
+      <sc-if value="{{ hasNew }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ seeNew }}" style="align-self:center;background:rgba(47,91,255,.16);color:#8fa8ff;border:1px solid rgba(47,91,255,.4);border-radius:99px;padding:5px 14px;font-weight:700;font-size:12.5px;animation:alxUp .25s" style-hover="background:rgba(47,91,255,.26)">↑ {{ newLabel }}</button>
+      </sc-if>
+    </div>
+    <div style="flex:1;overflow:auto;padding:12px 16px 90px;display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{ cards }}" as="c" hint-placeholder-count="4">
+        <button onClick="{{ c.pick }}" style="display:flex;gap:12px;text-align:left;padding:10px;border-radius:14px;background:{{ c.bgc }};border:1.5px solid {{ c.border }};animation:{{ c.anim }};opacity:{{ c.op }}" style-hover="background:#232328">
+          <div style="width:58px;height:103px;border-radius:9px;flex:none;position:relative;background:{{ c.thumb }}"><span style="position:absolute;right:4px;bottom:4px;background:rgba(10,10,11,.82);font-family:'JetBrains Mono';font-size:11px;padding:1px 5px;border-radius:5px">{{ c.durL }}</span></div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;justify-content:center">
+            <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:26px;line-height:1;color:{{ c.scoreColor }}">{{ c.score }}</span><span style="font-size:11px;color:#8f929d">pontuação</span><span style="flex:1"></span><span style="font-size:12px;color:#8f929d">{{ c.ago }}</span></div>
+            <div style="height:5px;background:#2c2c32;border-radius:9px;overflow:hidden"><div style="width:{{ c.score }}%;height:100%;background:{{ c.scoreColor }};border-radius:9px"></div></div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:{{ c.chipBg }};color:{{ c.chipFg }}">{{ c.motivo }}</span><sc-if value="{{ c.expired }}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px;color:#ff9a9a;font-weight:600">Expirado</span></sc-if></div>
+            <div style="font-size:12.5px;color:#b4b6bf">@{{ c.canal }}</div>
+          </div>
+        </button>
+      </sc-for>
+      <sc-if value="{{ listEmpty }}" hint-placeholder-val="{{ false }}">
+        <div style="margin:60px 10px 0;text-align:center;color:#b4b6bf">
+          <div style="width:84px;height:84px;margin:0 auto 18px;border-radius:99px;background:radial-gradient(circle,#2f5bff 0 6%,transparent 7%),repeating-radial-gradient(circle,transparent 0 11px,#2c2c32 12px 13px)"></div>
+          <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:19px;color:#f5f6f8;margin-bottom:6px">Nada por aqui ainda.</div>
+          <div>Estamos de olho no chat.</div>
+        </div>
+      </sc-if>
+    </div>
+  </section>
+
+  <section style="overflow:auto;min-width:0;padding:20px 28px 90px">
+    <sc-if value="{{ noSel }}" hint-placeholder-val="{{ false }}">
+      <div style="height:100%;display:flex;align-items:center;justify-content:center;color:#8f929d;font-size:15px">Os cortes aparecem aqui assim que a IA encontrar um pico.</div>
+    </sc-if>
+    <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap">
+      <div style="flex:1;min-width:240px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px">@{{ sel.canal }}</span><span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:{{ sel.chipBg }};color:{{ sel.chipFg }}">{{ sel.motivo }}</span><sc-if value="{{ sel.adj }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(47,91,255,.15);color:#8fa8ff">Ajustado por você</span></sc-if></div>
+        <div style="font-size:13px;color:#8f929d;margin-top:2px">{{ sel.ago }} · pontuação {{ sel.score }} · {{ sel.durExact }}</div>
+      </div>
+      <button onClick="{{ discard }}" style="display:flex;align-items:center;gap:9px;padding:10px 16px;border-radius:12px;border:1px solid #45454d;font-weight:700" style-hover="background:rgba(255,100,100,.1);border-color:#ff6464;color:#ffb0b0">Descartar <kbd style="font-family:'JetBrains Mono';font-size:11px;background:#27272c;padding:1px 6px;border-radius:5px;color:#b4b6bf">D</kbd></button>
+      <sc-if value="{{ sel.canApprove }}" hint-placeholder-val="{{ true }}">
+      <button onClick="{{ approve }}" style="display:flex;align-items:center;gap:9px;padding:10px 18px;border-radius:12px;background:#5fd38d;color:#06210f;font-weight:800" style-hover="background:#7ee3a6" style-active="transform:translateY(1px)">✓ Aprovar <kbd style="font-family:'JetBrains Mono';font-size:11px;background:rgba(6,33,15,.18);padding:1px 6px;border-radius:5px">A</kbd></button>
+      <button onClick="{{ openEditor }}" style="padding:10px 18px;border-radius:12px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff" style-active="transform:translateY(1px)">Abrir no editor</button>
+      </sc-if>
+    </div>
+
+    <div style="display:grid;grid-template-columns:268px minmax(0,1fr);gap:24px;align-items:start">
+      <div style="position:relative;width:268px;height:476px;border-radius:18px;overflow:hidden;background:{{ sel.scene }};box-shadow:0 18px 50px rgba(0,0,0,.5);border:1px solid #2c2c32">
+        <sc-if value="{{ pLoading }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;inset:0;background:linear-gradient(90deg,#1c1c20 0,#2c2c32 150px,#1c1c20 300px);background-size:600px 100%;animation:alxShim 1.3s linear infinite;display:flex;align-items:center;justify-content:center"><span style="background:rgba(10,10,11,.8);padding:8px 14px;border-radius:99px;font-weight:600;font-size:13px">Carregando prévia…</span></div>
+        </sc-if>
+        <sc-if value="{{ pExpired }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;inset:0;background:#141416;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;gap:10px">
+            <div style="width:44px;height:44px;border-radius:99px;background:rgba(255,100,100,.14);color:#ff9a9a;font-weight:900;font-size:22px;display:flex;align-items:center;justify-content:center">!</div>
+            <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:19px">Esse trecho já saiu do buffer</div>
+            <div style="font-size:13px;color:#b4b6bf">Guardamos só os últimos 30 min da live. Dá para descartar este corte.</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ pOk }}" hint-placeholder-val="{{ true }}">
+          <div style="position:absolute;left:12px;top:12px;background:rgba(10,10,11,.7);padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:99px;background:#d6d8de"></span>Prévia da IA</div>
+          <div style="position:absolute;left:18px;right:18px;bottom:78px;text-align:center;font-weight:800;font-size:20px;line-height:1.15;text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.7)"><span style="background:rgba(0,0,0,.0)">{{ sel.cap }}</span></div>
+          <button onClick="{{ togglePlay }}" aria-label="Reproduzir ou pausar" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+            <sc-if value="{{ notPlaying }}" hint-placeholder-val="{{ true }}"><span style="width:62px;height:62px;border-radius:99px;background:rgba(10,10,11,.7);border:1.5px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center"><span style="margin-left:5px;border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent"></span></span></sc-if>
+          </button>
+          <div style="position:absolute;left:14px;right:14px;bottom:16px;display:flex;flex-direction:column;gap:8px">
+            <div style="height:4px;border-radius:9px;background:rgba(255,255,255,.28);overflow:hidden"><div style="width:{{ progress }}%;height:100%;background:#2f5bff"></div></div>
+            <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono';font-size:11.5px;text-shadow:0 1px 2px #000"><span>{{ tcNow }}</span><span>{{ tcLen }}</span></div>
+          </div>
+        </sc-if>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+        <div style="background:#141416;border:1px solid #2c2c32;border-radius:16px;padding:16px 18px">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px"><div style="font-weight:700">Mensagens por segundo no chat</div><div style="font-size:12px;color:#8f929d">por que a IA escolheu isso</div></div>
+          <svg viewBox="0 0 440 130" width="100%" style="display:block" preserveAspectRatio="none">
+            <rect x="{{ chart.coreX }}" y="0" width="{{ chart.coreW }}" height="130" fill="rgba(47,91,255,.1)"></rect>
+            <line x1="0" x2="440" y1="{{ chart.baseY }}" y2="{{ chart.baseY }}" stroke="#8f929d" stroke-width="1" stroke-dasharray="4 4"></line>
+            <path d="{{ chart.area }}" fill="rgba(91,130,255,.18)"></path>
+            <path d="{{ chart.line }}" fill="none" stroke="#8fa8ff" stroke-width="2" stroke-linejoin="round"></path>
+            <line x1="{{ chart.px }}" x2="{{ chart.px }}" y1="0" y2="130" stroke="#f5f6f8" stroke-width="1" opacity=".6"></line>
+            <circle cx="{{ chart.pkX }}" cy="{{ chart.pkY }}" r="5" fill="#0a0a0b" stroke="#8fa8ff" stroke-width="2.5"></circle>
+          </svg>
+          <div style="display:flex;gap:18px;margin-top:10px;font-size:12.5px;color:#b4b6bf;flex-wrap:wrap">
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:14px;border-top:2px dashed #8f929d"></span>Linha de base <b style="color:#f5f6f8">{{ chart.base }}/s</b></span>
+            <span style="display:flex;align-items:center;gap:7px"><span style="width:9px;height:9px;border-radius:99px;border:2.5px solid #8fa8ff"></span>Pico <b style="color:#f5f6f8">{{ chart.peak }}/s</b></span>
+            <span><b style="color:#8fa8ff">{{ chart.ratio }}×</b> a linha de base</span>
+          </div>
+        </div>
+        <div style="background:#141416;border:1px solid #2c2c32;border-radius:16px;padding:14px 18px;color:#b4b6bf;font-size:13.5px;line-height:1.5">
+          <b style="color:#f5f6f8">{{ sel.why }}</b> O chat subiu de {{ chart.base }} para {{ chart.peak }} mensagens por segundo, com muito “kkkkk” e emotes.
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:#b4b6bf;padding:2px 4px">
+          <sc-for list="{{ keys }}" as="k" hint-placeholder-count="4"><span style="display:flex;align-items:center;gap:7px"><kbd style="font-family:'JetBrains Mono';font-size:11.5px;background:#27272c;border:1px solid #45454d;border-bottom-width:2px;padding:1px 7px;border-radius:6px;color:#f5f6f8">{{ k.k }}</kbd>{{ k.l }}</span></sc-for>
+        </div>
+      </div>
+    </div>
+
+    <sc-if value="{{ pOk }}" hint-placeholder-val="{{ true }}">
+    <div style="margin-top:22px;background:#141416;border:1px solid #2c2c32;border-radius:16px;padding:16px 18px 14px">
+      <div style="display:flex;align-items:baseline;gap:18px;margin-bottom:12px;flex-wrap:wrap">
+        <div style="font-weight:700">Ajustar início e fim</div>
+        <div style="font-size:12.5px;color:#8f929d">Arraste as alças até 5 s para fora do corte.</div>
+        <div style="flex:1"></div>
+        <div style="font-family:'JetBrains Mono';font-size:12.5px;color:#b4b6bf">início <b style="color:#f5f6f8">{{ strip.sL }}</b> · fim <b style="color:#f5f6f8">{{ strip.eL }}</b> · duração <b style="color:#8fa8ff">{{ strip.dL }}</b></div>
+        <button onClick="{{ resetAdj }}" style="font-size:12.5px;color:#b4b6bf;padding:3px 8px;border-radius:7px" style-hover="background:#27272c;color:#f5f6f8">Restaurar</button>
+      </div>
+      <div ref="{{ stripRef }}" style="position:relative;height:66px;margin:0 8px;touch-action:none">
+        <div style="position:absolute;inset:0;display:flex;align-items:flex-end;gap:1.5px">
+          <sc-for list="{{ strip.bars }}" as="b" hint-placeholder-count="30"><div style="flex:1;height:{{ b.h }}%;background:{{ b.bg }};border-radius:2px 2px 0 0"></div></sc-for>
+        </div>
+        <div style="position:absolute;left:0;top:0;bottom:0;width:{{ strip.sP }}%;background:rgba(10,10,11,.55)"></div>
+        <div style="position:absolute;right:0;top:0;bottom:0;width:{{ strip.eRP }}%;background:rgba(10,10,11,.55)"></div>
+        <div style="position:absolute;left:{{ strip.sP }}%;right:{{ strip.eRP }}%;top:0;bottom:0;border-top:2px solid #2f5bff;border-bottom:2px solid #2f5bff"></div>
+        <div style="position:absolute;left:{{ strip.pP }}%;top:-4px;bottom:-4px;width:2px;background:#f5f6f8;opacity:.8"></div>
+        <div role="slider" tabindex="0" aria-label="Início do corte" aria-valuenow="{{ strip.s }}" onPointerDown="{{ dragStart }}" onKeyDown="{{ keyStart }}" style="position:absolute;left:{{ strip.sP }}%;top:-8px;bottom:-8px;width:16px;margin-left:-14px;background:#2f5bff;border-radius:7px 0 0 7px;cursor:ew-resize;display:flex;align-items:center;justify-content:center"><span style="width:2px;height:20px;background:#ffffff;border-radius:2px"></span></div>
+        <div role="slider" tabindex="0" aria-label="Fim do corte" aria-valuenow="{{ strip.e }}" onPointerDown="{{ dragEnd }}" onKeyDown="{{ keyEnd }}" style="position:absolute;left:{{ strip.eP }}%;top:-8px;bottom:-8px;width:16px;background:#2f5bff;border-radius:0 7px 7px 0;cursor:ew-resize;display:flex;align-items:center;justify-content:center"><span style="width:2px;height:20px;background:#ffffff;border-radius:2px"></span></div>
+      </div>
+      <div style="position:relative;height:18px;margin:10px 8px 0;font-family:'JetBrains Mono';font-size:11px;color:#8f929d">
+        <span style="position:absolute;left:0">−5 s</span><span style="position:absolute;left:{{ strip.zeroP }}%;transform:translateX(-50%)">início original</span><span style="position:absolute;left:{{ strip.durP }}%;transform:translateX(-50%)">fim original</span><span style="position:absolute;right:0">+5 s</span>
+      </div>
+    </div>
+    </sc-if>
+    </sc-if>
+  </section>
+</main>
+</sc-if>
+<sc-if value="{{ isPerfil }}" hint-placeholder-val="{{ false }}">
+<main data-screen-label="04 Perfil de corte" style="margin-left:216px;padding:56px 0 90px;min-height:100vh">
+<div style="max-width:1040px;margin:0 auto;padding:40px 40px 0;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:28px;align-items:start">
+  <div style="display:flex;flex-direction:column;gap:18px">
+    <div>
+      <h1 style="font-family:'Bricolage Grotesque';font-weight:800;font-size:32px;letter-spacing:-.025em;margin:0 0 6px">Perfil de corte</h1>
+      <div style="color:#b4b6bf">Define o que a IA considera um bom momento. Vale para todos os monitores novos.</div>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px">
+      <div style="font-weight:700;font-size:16px;margin-bottom:14px">Tipos de momento</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:#1c1c20;opacity:{{ k.op }}">
+            <div style="flex:1"><div style="font-weight:600">{{ k.label }}</div><div style="font-size:13px;color:#8f929d">{{ k.desc }}</div></div>
+            <sc-if value="{{ k.soon }}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px;background:#27272c;color:#b4b6bf;border:1px dashed #5c5c66">em breve</span></sc-if>
+            <button role="switch" aria-checked="{{ k.on }}" aria-label="{{ k.label }}" onClick="{{ k.toggle }}" style="width:44px;height:26px;border-radius:99px;position:relative;background:{{ k.track }};flex:none"><span style="position:absolute;top:3px;left:{{ k.knob }}px;width:20px;height:20px;border-radius:99px;background:{{ k.knobBg }};transition:left .15s"></span></button>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px">
+      <div style="font-weight:700;font-size:16px;margin-bottom:4px">Sensibilidade</div>
+      <div style="font-size:13px;color:#8f929d;margin-bottom:14px">Quão forte precisa ser o pico para virar corte.</div>
+      <input type="range" min="0" max="100" value="{{ sens }}" onChange="{{ setSens }}" aria-label="Sensibilidade" style="width:100%;height:28px">
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#b4b6bf;margin-top:2px"><span>Menos cortes, mais certeiros</span><span>Mais cortes</span></div>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px">
+      <div style="font-weight:700;font-size:16px;margin-bottom:14px">Tempo e ritmo</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <sc-for list="{{ steppers }}" as="f" hint-placeholder-count="5">
+          <div style="background:#1c1c20;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:10px">
+            <div style="flex:1"><div style="font-weight:600;font-size:13.5px">{{ f.label }}</div><div style="font-size:12px;color:#8f929d">{{ f.hint }}</div></div>
+            <button onClick="{{ f.minus }}" aria-label="Diminuir {{ f.label }}" style="width:30px;height:30px;border-radius:9px;background:#27272c;font-size:18px;font-weight:700" style-hover="background:#38383f">−</button>
+            <div style="min-width:54px;text-align:center;font-family:'JetBrains Mono';font-weight:500;font-size:15px">{{ f.val }}</div>
+            <button onClick="{{ f.plus }}" aria-label="Aumentar {{ f.label }}" style="width:30px;height:30px;border-radius:9px;background:#27272c;font-size:18px;font-weight:700" style-hover="background:#38383f">+</button>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px;display:flex;align-items:center;gap:20px">
+      <div style="flex:1"><div style="font-weight:700;font-size:16px">Formato</div><div style="font-size:13px;color:#8f929d">Dá para trocar de novo na hora de exportar.</div></div>
+      <div style="display:flex;gap:4px;background:#1c1c20;border-radius:12px;padding:4px">
+        <sc-for list="{{ fmts }}" as="f" hint-placeholder-count="2"><button onClick="{{ f.go }}" style="padding:8px 18px;border-radius:9px;font-weight:700;font-family:'JetBrains Mono';background:{{ f.bg }};color:{{ f.fg }}">{{ f.label }}</button></sc-for>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button onClick="{{ resetProfile }}" style="padding:11px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Restaurar padrão</button>
+      <button onClick="{{ saveProfile }}" style="padding:11px 22px;border-radius:12px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff">Salvar perfil</button>
+    </div>
+  </div>
+  <aside style="position:sticky;top:80px;background:linear-gradient(180deg,#141a30,#141416);border:1px solid #2a3050;border-radius:18px;padding:22px">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8fa8ff;margin-bottom:12px">Prévia do efeito</div>
+    <div style="font-size:14px;color:#b4b6bf">Com essa configuração, cerca de</div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin:4px 0 12px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:64px;line-height:1">{{ rate }}</span><span style="font-size:16px;color:#b4b6bf">cortes por hora</span></div>
+    <div style="display:flex;gap:4px;margin-bottom:16px"><sc-for list="{{ rateBars }}" as="b" hint-placeholder-count="12"><span style="flex:1;height:22px;border-radius:4px;background:{{ b.bg }}"></span></sc-for></div>
+    <div style="font-size:13px;color:#b4b6bf;line-height:1.55;border-top:1px solid #2c2c32;padding-top:14px">Numa live de 4 h: <b style="color:#f5f6f8">≈ {{ rate4 }} cortes</b>.<br>Revisão a ~10 s por corte: <b style="color:#f5f6f8">≈ {{ reviewMin }} min</b>.<br>Cada corte dura de <b style="color:#f5f6f8">{{ dminL }}</b> a <b style="color:#f5f6f8">{{ dmaxL }}</b>.</div>
+  </aside>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ isProjetos }}" hint-placeholder-val="{{ false }}">
+<main data-screen-label="07 Projetos" style="margin-left:216px;padding:56px 0 90px;min-height:100vh">
+<div style="max-width:1160px;margin:0 auto;padding:40px 40px 0">
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;flex-wrap:wrap">
+    <h1 style="font-family:'Bricolage Grotesque';font-weight:800;font-size:32px;letter-spacing:-.025em;margin:0;flex:1;min-width:180px">Projetos</h1>
+    <input value="{{ pq }}" onChange="{{ setPq }}" placeholder="Buscar por nome ou canal" aria-label="Buscar projetos" style="width:280px;background:#141416;border:1px solid #38383f;border-radius:12px;padding:10px 14px;outline:none" style-focus="border-color:#2f5bff">
+    <select value="{{ psort }}" onChange="{{ setSort }}" aria-label="Ordenar" style="background:#141416;border:1px solid #38383f;border-radius:12px;padding:10px 12px;outline:none">
+      <option value="recentes">Mais recentes</option><option value="nome">Nome (A–Z)</option><option value="situacao">Situação</option>
+    </select>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px">
+    <sc-for list="{{ projects }}" as="p" hint-placeholder-count="8">
+      <button onClick="{{ p.open }}" style="text-align:left;background:#141416;border:1px solid #2c2c32;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;animation:alxUp .25s" style-hover="border-color:#2f5bff;transform:translateY(-2px)">
+        <div style="height:210px;position:relative;background:{{ p.thumb }}">
+          <span style="position:absolute;left:10px;top:10px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:{{ p.chipBg }};color:{{ p.chipFg }}">{{ p.st }}</span>
+          <span style="position:absolute;right:10px;bottom:10px;background:rgba(10,10,11,.82);font-family:'JetBrains Mono';font-size:11px;padding:1px 6px;border-radius:5px">{{ p.durL }}</span>
+        </div>
+        <div style="padding:12px 14px 14px"><div style="font-weight:700;margin-bottom:3px">{{ p.name }}</div><div style="font-size:12.5px;color:#8f929d">@{{ p.canal }} · {{ p.date }}</div></div>
+      </button>
+    </sc-for>
+  </div>
+  <sc-if value="{{ projEmpty }}" hint-placeholder-val="{{ false }}"><div style="text-align:center;padding:70px 0;color:#b4b6bf">Nenhum projeto com esse nome ou canal.</div></sc-if>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ isCreditos }}" hint-placeholder-val="{{ false }}">
+<main data-screen-label="08 Créditos" style="margin-left:216px;padding:56px 0 90px;min-height:100vh">
+<div style="max-width:1040px;margin:0 auto;padding:40px 40px 0;display:flex;flex-direction:column;gap:22px">
+  <div style="display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px">
+    <div style="background:linear-gradient(135deg,#14204a,#141416 70%);border:1px solid #2a3050;border-radius:22px;padding:28px 30px">
+      <div style="font-size:13px;color:#b4b6bf;font-weight:600">Saldo atual</div>
+      <div style="display:flex;align-items:baseline;gap:12px;margin:6px 0 18px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:92px;line-height:1;letter-spacing:-.04em">{{ credits }}</span><span style="font-size:20px;color:#b4b6bf">créditos</span></div>
+      <div style="display:flex;align-items:center;gap:14px;background:rgba(47,91,255,.1);border:1px solid rgba(47,91,255,.35);border-radius:12px;padding:12px 14px;color:#b8c8ff;font-size:13.5px">
+        <span style="flex:1">Seu plano {{ planName }} renova {{ planCred }} créditos por mês. Precisa de mais?</span>
+        <button onClick="{{ goPlanos }}" style="padding:7px 12px;border-radius:9px;background:#2f5bff;color:#ffffff;font-weight:800;font-size:13px" style-hover="background:#4067ff">Mudar de plano</button>
+      </div>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:22px;padding:24px 26px;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:700;font-size:16px">Uso do plano {{ planName }}</div><div style="font-size:12.5px;color:#8f929d">ciclo renova em 7 dias</div></div>
+      <div><div style="display:flex;justify-content:space-between;margin-bottom:8px"><span>Horas monitoradas</span><span><b>{{ usedH }}</b> de {{ planHrs }} h</span></div><div style="height:8px;background:#2c2c32;border-radius:9px;overflow:hidden"><div style="width:62%;height:100%;background:#2f5bff"></div></div></div>
+      <div><div style="display:flex;justify-content:space-between;margin-bottom:8px"><span>Armazenamento</span><span><b>{{ usedGB }}</b> de {{ planGB }} GB</span></div><div style="height:8px;background:#2c2c32;border-radius:9px;overflow:hidden"><div style="width:16%;height:100%;background:#d6d8de"></div></div></div>
+      <div style="font-size:12.5px;color:#8f929d">Acima das {{ planHrs }} h, cada hora monitorada custa 1 crédito.</div>
+    </div>
+  </div>
+  <div style="background:#141416;border:1px solid #2c2c32;border-radius:22px;overflow:hidden">
+    <div style="padding:18px 24px;font-weight:700;font-size:16px;border-bottom:1px solid #2c2c32">Extrato</div>
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr) 90px 90px;padding:10px 24px;font-size:12px;color:#8f929d;font-weight:600;letter-spacing:.04em;text-transform:uppercase"><span>Data</span><span>Lançamento</span><span style="text-align:right">Valor</span><span style="text-align:right">Saldo</span></div>
+    <sc-for list="{{ ledgerRows }}" as="r" hint-placeholder-count="6">
+      <div style="display:grid;grid-template-columns:150px minmax(0,1fr) 90px 90px;padding:13px 24px;border-top:1px solid #212126;align-items:center;animation:{{ r.anim }}">
+        <span style="color:#b4b6bf;font-size:13px">{{ r.d }}</span>
+        <span><div style="font-weight:600">{{ r.t }}</div><div style="font-size:12.5px;color:#8f929d">{{ r.ref }}</div></span>
+        <span style="text-align:right;font-weight:700;color:{{ r.color }}">{{ r.vL }}</span>
+        <span style="text-align:right;color:#b4b6bf">{{ r.bal }}</span>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</main>
+</sc-if>
+<sc-if value="{{ isEditor }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="05 Editor" style="height:100vh;display:grid;grid-template-rows:56px minmax(0,1fr) 284px;overflow:hidden;background:#0a0a0b">
+  <header style="display:flex;align-items:center;gap:14px;padding:0 16px;background:#141416;border-bottom:1px solid #2c2c32;position:relative;z-index:30">
+    <button onClick="{{ backToCortes }}" style="display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:9px;color:#b4b6bf;font-weight:600" style-hover="background:#27272c;color:#f5f6f8">← Cortes</button>
+    <input value="{{ ed.name }}" onChange="{{ setName }}" aria-label="Nome do projeto" style="width:250px;background:transparent;border:1px solid transparent;border-radius:9px;padding:7px 10px;font-family:'Bricolage Grotesque';font-weight:700;font-size:16px;outline:none" style-hover="border-color:#38383f" style-focus="border-color:#2f5bff;background:#0a0a0b">
+    <div style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:#8f929d"><span style="width:7px;height:7px;border-radius:99px;background:{{ savedDot }}"></span>{{ saved }}</div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:8px;background:#1c1c20;border:1px solid #2c2c32;border-radius:99px;padding:5px 14px 5px 6px;font-size:12.5px;color:#b4b6bf"><span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.18);color:#d6d8de">IA</span>{{ ed.origin.motivo }} · pontuação <b style="color:#f5f6f8">{{ ed.origin.score }}</b> · @{{ ed.origin.canal }}</div>
+    <div style="display:flex;gap:2px">
+      <button onClick="{{ undo }}" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" style="width:34px;height:34px;border-radius:9px;font-size:17px;opacity:{{ undoOp }}" style-hover="background:#27272c">↶</button>
+      <button onClick="{{ redo }}" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" style="width:34px;height:34px;border-radius:9px;font-size:17px;opacity:{{ redoOp }}" style-hover="background:#27272c">↷</button>
+    </div>
+    <div style="position:relative">
+      <button onClick="{{ toggleVersions }}" style="padding:8px 13px;border-radius:10px;border:1px solid #45454d;font-weight:600;font-size:13.5px" style-hover="background:#27272c">Histórico de versões</button>
+      <sc-if value="{{ versionsOpen }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;right:0;top:44px;width:340px;background:#1c1c20;border:1px solid #45454d;border-radius:14px;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:alxUp .15s">
+          <sc-for list="{{ versions }}" as="v" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:{{ v.bg }}">
+              <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:{{ v.oBg }};color:{{ v.oFg }}">{{ v.o }}</span>
+              <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">{{ v.label }}</div><div style="font-size:12px;color:#8f929d">{{ v.when }}</div></div>
+              <sc-if value="{{ v.canRestore }}" hint-placeholder-val="{{ false }}"><button onClick="{{ restoreAI }}" style="font-size:12.5px;font-weight:700;color:#8fa8ff;padding:4px 8px;border-radius:7px" style-hover="background:#27272c">Restaurar</button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+    <button onClick="{{ openExport }}" style="padding:9px 20px;border-radius:11px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff" style-active="transform:translateY(1px)">Exportar</button>
+  </header>
+
+  <div style="display:grid;grid-template-columns:248px minmax(0,1fr) 300px;min-height:0">
+    <aside style="background:#0e0e10;border-right:1px solid #2c2c32;display:flex;flex-direction:column;min-height:0">
+      <div style="display:flex;gap:2px;padding:10px 10px 0;border-bottom:1px solid #2c2c32">
+        <sc-for list="{{ mediaTabs }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.go }}" style="padding:8px 10px;font-weight:600;font-size:13px;border-bottom:2px solid {{ t.bd }};color:{{ t.fg }}" style-hover="color:#f5f6f8">{{ t.label }}</button></sc-for>
+      </div>
+      <div style="flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px">
+        <sc-if value="{{ tabMidia }}" hint-placeholder-val="{{ true }}">
+          <div style="font-size:12px;color:#8f929d;font-weight:600">Corte de origem</div>
+          <button onClick="{{ pickVideo }}" style="text-align:left;background:#1c1c20;border:1px solid #2c2c32;border-radius:12px;overflow:hidden" style-hover="border-color:#4d86b3">
+            <div style="aspect-ratio:16/9;background:{{ sceneBg }}"></div>
+            <div style="padding:9px 11px"><div style="font-weight:600;font-size:13px">Corte original</div><div style="font-size:12px;color:#8f929d">@{{ ed.origin.canal }} · {{ totalL }} · 16:9</div></div>
+          </button>
+          <button onClick="{{ pickAudio }}" style="text-align:left;background:#1c1c20;border:1px solid #2c2c32;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px" style-hover="border-color:#4fa07a"><span style="width:30px;height:30px;border-radius:8px;background:#223d31;border:1px solid #4fa07a"></span><span><div style="font-weight:600;font-size:13px">Áudio do corte</div><div style="font-size:12px;color:#8f929d">{{ totalL }}</div></span></button>
+        </sc-if>
+        <sc-if value="{{ tabTexto }}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{ addText }}" style="padding:10px;border-radius:11px;border:1.5px dashed #5c5c66;font-weight:700;color:#8fa8ff" style-hover="background:#1c1c20">+ Adicionar texto no playhead</button>
+          <sc-for list="{{ textItems }}" as="t" hint-placeholder-count="1">
+            <button onClick="{{ t.pick }}" style="text-align:left;background:{{ t.bg }};border:1px solid {{ t.bd }};border-radius:11px;padding:10px 12px"><div style="font-weight:700;font-size:13.5px">{{ t.txt }}</div><div style="font-size:12px;color:#8f929d;margin-top:2px">{{ t.when }}</div></button>
+          </sc-for>
+        </sc-if>
+        <sc-if value="{{ tabLegendas }}" hint-placeholder-val="{{ false }}">
+          <div style="font-size:12px;color:#8f929d;line-height:1.45">Legendas geradas pela IA em pt-BR. Clique para editar o texto no inspetor.</div>
+          <sc-for list="{{ capItems }}" as="t" hint-placeholder-count="5">
+            <button onClick="{{ t.pick }}" style="text-align:left;background:{{ t.bg }};border:1px solid {{ t.bd }};border-radius:11px;padding:9px 11px;display:flex;flex-direction:column;gap:3px">
+              <span style="display:flex;justify-content:space-between;font-family:'JetBrains Mono';font-size:11px;color:#8f929d"><span>{{ t.when }}</span><span style="font-family:'Hanken Grotesk';font-weight:800;color:{{ t.oFg }}">{{ t.o }}</span></span>
+              <span style="font-size:13px">{{ t.txt }}</span>
+            </button>
+          </sc-for>
+        </sc-if>
+      </div>
+    </aside>
+
+    <section style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:14px 20px;min-width:0;min-height:0;overflow:auto;background:radial-gradient(80% 70% at 50% 40%,#1b1714,#0a0a0b)">
+      <div style="display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;justify-content:center;width:100%">
+        <div style="flex:1 1 300px;max-width:500px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:12px;color:#8f929d;display:flex;justify-content:space-between"><span style="font-weight:600">Original 16:9 · arraste o enquadramento</span><span style="font-family:'JetBrains Mono'">{{ crop.zoomL }}</span></div>
+          <div ref="{{ cropRef }}" style="position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:{{ sceneBg }};border:1px solid #2c2c32">
+            <div onPointerDown="{{ dragCrop }}" style="position:absolute;left:{{ crop.l }}%;top:{{ crop.t }}%;width:{{ crop.w }}%;height:{{ crop.h }}%;border:2px solid #2f5bff;border-radius:4px;box-shadow:0 0 0 999px rgba(4,4,5,.62);cursor:grab;touch-action:none;display:flex;align-items:flex-end;justify-content:center">
+              <span style="font-family:'JetBrains Mono';font-size:10.5px;background:#2f5bff;color:#ffffff;padding:0 6px;border-radius:4px 4px 0 0;font-weight:700">9:16</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
+          <div style="font-size:12px;color:#8f929d;font-weight:600">Prévia 9:16</div>
+          <div style="position:relative;height:min(46vh,420px);aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#000;border:1px solid #38383f;box-shadow:0 18px 50px rgba(0,0,0,.55)">
+            <div style="{{ prevScene }}"></div>
+            <sc-for list="{{ prevTexts }}" as="t" hint-placeholder-count="1"><div style="{{ t.style }}">{{ t.txt }}</div></sc-for>
+            <sc-if value="{{ hasCap }}" hint-placeholder-val="{{ true }}"><div style="{{ capStyleStr }}">{{ capText }}</div></sc-if>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button onClick="{{ seekStart }}" aria-label="Voltar ao início" style="width:34px;height:34px;border-radius:99px;background:#1c1c20" style-hover="background:#27272c">⏮</button>
+        <button onClick="{{ edPlay }}" aria-label="Reproduzir ou pausar" style="width:42px;height:42px;border-radius:99px;background:#f5f6f8;color:#141416;font-size:15px;font-weight:800" style-hover="background:#fff">{{ playGlyph }}</button>
+        <div style="font-family:'JetBrains Mono';font-size:13px;color:#b4b6bf;min-width:92px"><b style="color:#f5f6f8">{{ tcNow }}</b> / {{ totalL }}</div>
+      </div>
+    </section>
+
+    <aside style="background:#0e0e10;border-left:1px solid #2c2c32;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:16px">
+      <sc-if value="{{ noClip }}" hint-placeholder-val="{{ false }}"><div style="color:#8f929d;font-size:13.5px;line-height:1.5">Selecione um clipe na linha do tempo para ajustar.</div></sc-if>
+      <sc-if value="{{ hasClip }}" hint-placeholder-val="{{ true }}">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8f929d">{{ clip.trLabel }}</span><span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:{{ clip.oBg }};color:{{ clip.oFg }}">{{ clip.o }}</span></div>
+          <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:18px">{{ clip.name }}</div>
+          <div style="font-size:12.5px;color:#8f929d;margin-top:3px">{{ clip.originNote }}</div>
+        </div>
+        <sc-if value="{{ showTextCtl }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:7px"><label for="clipTxt" style="font-size:12.5px;font-weight:600;color:#b4b6bf">Texto</label>
+            <input id="clipTxt" value="{{ clip.txt }}" onChange="{{ setClipText }}" style="background:#0a0a0b;border:1px solid #38383f;border-radius:10px;padding:9px 12px;outline:none" style-focus="border-color:#2f5bff"></div>
+          <div style="display:flex;flex-direction:column;gap:7px"><div style="font-size:12.5px;font-weight:600;color:#b4b6bf">Cor</div>
+            <div style="display:flex;gap:8px"><sc-for list="{{ swatches }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.go }}" aria-label="Cor {{ c.c }}" style="width:30px;height:30px;border-radius:99px;background:{{ c.c }};border:2.5px solid {{ c.bd }};box-shadow:0 0 0 1px #45454d"></button></sc-for></div></div>
+          <div style="display:flex;flex-direction:column;gap:7px"><div style="font-size:12.5px;font-weight:600;color:#b4b6bf">Posição</div>
+            <div style="display:flex;gap:4px;background:#1c1c20;border-radius:10px;padding:3px"><sc-for list="{{ posOpts }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.go }}" style="flex:1;padding:6px;border-radius:8px;font-weight:600;font-size:12.5px;background:{{ p.bg }};color:{{ p.fg }}">{{ p.label }}</button></sc-for></div></div>
+        </sc-if>
+        <sc-if value="{{ isCapSel }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:7px"><div style="font-size:12.5px;font-weight:600;color:#b4b6bf">Fonte <span style="color:#8f929d;font-weight:400">(todas as legendas)</span></div>
+            <div style="display:flex;gap:4px;background:#1c1c20;border-radius:10px;padding:3px"><sc-for list="{{ fontOpts }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.go }}" style="flex:1;padding:6px;border-radius:8px;font-size:12.5px;font-weight:700;font-family:{{ p.ff }};background:{{ p.bg }};color:{{ p.fg }}">{{ p.label }}</button></sc-for></div></div>
+          <button role="switch" aria-checked="{{ outlineOn }}" onClick="{{ toggleOutline }}" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#1c1c20;font-weight:600;font-size:13px">Contorno <span style="width:40px;height:23px;border-radius:99px;position:relative;background:{{ outlineTrack }}"><span style="position:absolute;top:3px;left:{{ outlineKnob }}px;width:17px;height:17px;border-radius:99px;background:#f5f6f8;transition:left .15s"></span></span></button>
+        </sc-if>
+        <sc-for list="{{ fields }}" as="f" hint-placeholder-count="4">
+          <div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;justify-content:space-between;font-size:12.5px"><label style="font-weight:600;color:#b4b6bf">{{ f.label }}</label><span style="font-family:'JetBrains Mono';color:#f5f6f8">{{ f.disp }}</span></div>
+            <input type="range" min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}" value="{{ f.value }}" onChange="{{ f.set }}" aria-label="{{ f.label }}" style="width:100%"></div>
+        </sc-for>
+        <button onClick="{{ delClip }}" style="margin-top:4px;padding:9px;border-radius:10px;border:1px solid #45454d;color:#ff9a9a;font-weight:600;font-size:13px" style-hover="background:rgba(255,100,100,.1);border-color:#ff6464">Excluir clipe <span style="font-family:'JetBrains Mono';font-size:11px;opacity:.7">Del</span></button>
+      </sc-if>
+    </aside>
+  </div>
+
+  <section style="background:#0e0e10;border-top:1px solid #2c2c32;display:flex;flex-direction:column;min-height:0">
+    <div style="height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #212126;flex:none">
+      <button onClick="{{ splitClip }}" style="display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:8px;font-weight:600;font-size:13px;background:#1c1c20" style-hover="background:#27272c">Dividir <kbd style="font-family:'JetBrains Mono';font-size:11px;background:#27272c;border:1px solid #45454d;padding:0 5px;border-radius:5px;color:#b4b6bf">S</kbd></button>
+      <span style="font-size:12px;color:#8f929d">Arraste as bordas de um clipe para aparar</span>
+      <div style="flex:1"></div>
+      <span style="font-size:12px;color:#8f929d">Zoom</span>
+      <input type="range" min="16" max="56" step="1" value="{{ pps }}" onChange="{{ setPps }}" aria-label="Zoom da linha do tempo" style="width:130px">
+    </div>
+    <div style="display:grid;grid-template-columns:92px minmax(0,1fr);flex:none;height:198px">
+      <div style="border-right:1px solid #2c2c32;background:#141416">
+        <div style="height:26px;border-bottom:1px solid #2c2c32"></div>
+        <sc-for list="{{ tracks }}" as="t" hint-placeholder-count="4"><div style="height:{{ t.h }}px;border-bottom:1px solid #212126;display:flex;align-items:center;padding:0 12px;font-size:12.5px;font-weight:700;color:#b4b6bf;box-sizing:border-box">{{ t.name }}</div></sc-for>
+      </div>
+      <div style="overflow-x:auto;overflow-y:hidden;position:relative">
+        <div ref="{{ tlRef }}" style="position:relative;width:{{ tlWidth }}px;height:198px">
+          <div onPointerDown="{{ scrub }}" style="position:absolute;left:0;right:0;top:0;height:26px;border-bottom:1px solid #2c2c32;cursor:pointer;background:#141416">
+            <sc-for list="{{ ticks }}" as="k" hint-placeholder-count="20"><div style="position:absolute;left:{{ k.left }}px;bottom:0;height:{{ k.h }}px;border-left:1px solid #45454d"></div></sc-for>
+            <sc-for list="{{ tickLabels }}" as="k" hint-placeholder-count="10"><div style="position:absolute;left:{{ k.left }}px;top:4px;margin-left:4px;font-family:'JetBrains Mono';font-size:10.5px;color:#8f929d">{{ k.label }}</div></sc-for>
+          </div>
+          <div style="position:absolute;left:0;right:0;top:26px">
+            <sc-for list="{{ tracks }}" as="t" hint-placeholder-count="4">
+              <div style="position:relative;height:{{ t.h }}px;border-bottom:1px solid #212126;box-sizing:border-box">
+                <sc-for list="{{ t.clips }}" as="c" hint-placeholder-count="2">
+                  <div onPointerDown="{{ c.down }}" title="{{ c.name }}" style="position:absolute;top:4px;bottom:4px;left:{{ c.left }}px;width:{{ c.width }}px;background:{{ c.bg }};border:1.5px solid {{ c.border }};border-radius:8px;overflow:hidden;cursor:grab;touch-action:none;outline:{{ c.outline }};outline-offset:1px;display:flex;align-items:center;gap:6px;padding:0 12px;box-sizing:border-box">
+                    <div onPointerDown="{{ c.trimL }}" style="position:absolute;left:0;top:0;bottom:0;width:9px;cursor:ew-resize;background:{{ c.edge }}"></div>
+                    <span style="flex:1;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.label }}</span>
+                    <span style="flex:none;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:{{ c.oBg }};color:{{ c.oFg }}">{{ c.o }}</span>
+                    <div onPointerDown="{{ c.trimR }}" style="position:absolute;right:0;top:0;bottom:0;width:9px;cursor:ew-resize;background:{{ c.edge }}"></div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+          <div style="position:absolute;left:{{ phX }}px;top:0;bottom:0;width:2px;margin-left:-1px;background:#2f5bff;pointer-events:none"><div style="position:absolute;left:-6px;top:0;width:14px;height:12px;background:#2f5bff;border-radius:3px 3px 7px 7px"></div></div>
+        </div>
+      </div>
+    </div>
+    <div style="flex:1;display:flex;align-items:center;gap:18px;padding:0 14px;font-size:12px;color:#8f929d;min-height:0">
+      <span style="display:flex;align-items:center;gap:6px"><span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,.18);color:#d6d8de">IA</span>criado pela IA</span>
+      <span style="display:flex;align-items:center;gap:6px"><span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(47,91,255,.2);color:#8fa8ff">Você</span>editado por você</span>
+      <span>Espaço reproduzir · S dividir · Del excluir · Ctrl+Z desfazer</span>
+    </div>
+  </section>
+</div>
+</sc-if>
+
+<sc-if value="{{ xOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:fixed;inset:0;z-index:80;background:rgba(4,4,5,.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;animation:alxUp .15s">
+<div role="dialog" aria-label="Exportar" data-screen-label="06 Exportar" style="width:460px;background:#18181b;border:1px solid #45454d;border-radius:22px;padding:26px;box-shadow:0 30px 90px rgba(0,0,0,.7)">
+  <sc-if value="{{ xConfirm }}" hint-placeholder-val="{{ true }}">
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:23px;margin-bottom:18px">Exportar corte</div>
+    <div style="font-size:12.5px;font-weight:600;color:#b4b6bf;margin-bottom:8px">Formato</div>
+    <div style="display:flex;gap:6px;margin-bottom:18px"><sc-for list="{{ xFmts }}" as="f" hint-placeholder-count="2"><button onClick="{{ f.go }}" style="flex:1;padding:12px;border-radius:12px;border:1.5px solid {{ f.bd }};background:{{ f.bg }};text-align:left"><div style="font-family:'JetBrains Mono';font-weight:700">{{ f.label }}</div><div style="font-size:12px;color:#8f929d">{{ f.sub }}</div></button></sc-for></div>
+    <div style="background:#0a0a0b;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;font-size:13px;color:#b4b6bf;margin-bottom:14px"><span>{{ ed.name }}</span><span style="font-family:'JetBrains Mono'">{{ totalL }} · 1080p · MP4</span></div>
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(47,91,255,.1);border:1px solid rgba(47,91,255,.3);border-radius:12px;padding:12px 14px;margin-bottom:22px"><span style="flex:1">Esta exportação consome <b style="color:#8fa8ff">≈ 4 créditos</b>.</span><span style="color:#b4b6bf;font-size:13px">Seu saldo: <b style="color:#f5f6f8">{{ xBalance }}</b></span></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button onClick="{{ closeX }}" style="padding:11px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Cancelar</button><button onClick="{{ doExport }}" style="padding:11px 24px;border-radius:12px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff">Exportar</button></div>
+  </sc-if>
+  <sc-if value="{{ xProgress }}" hint-placeholder-val="{{ false }}">
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:23px;margin-bottom:6px">Exportando…</div>
+    <div style="color:#b4b6bf;margin-bottom:20px">{{ xStep }}</div>
+    <div style="height:10px;background:#2c2c32;border-radius:99px;overflow:hidden"><div style="width:{{ xPct }}%;height:100%;background:#2f5bff;border-radius:99px;transition:width .1s linear"></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px;color:#8f929d;margin-bottom:22px"><span>{{ xPctL }}</span><span>Pode fechar: a gente avisa quando terminar.</span></div>
+    <div style="display:flex;justify-content:flex-end"><button onClick="{{ closeX }}" style="padding:11px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Cancelar</button></div>
+  </sc-if>
+  <sc-if value="{{ xDone }}" hint-placeholder-val="{{ false }}">
+    <div style="width:52px;height:52px;border-radius:99px;background:rgba(95,211,141,.16);color:#7ee3a6;font-size:26px;display:flex;align-items:center;justify-content:center;margin-bottom:14px">✓</div>
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:23px;margin-bottom:6px">Pronto</div>
+    <div style="color:#b4b6bf;margin-bottom:6px">{{ xFile }} · 18 MB</div>
+    <div style="font-size:13px;color:#8f929d;margin-bottom:22px">4 créditos usados. Seu saldo: <b style="color:#f5f6f8">{{ xBalance }}</b></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button onClick="{{ closeX }}" style="padding:11px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Fechar</button><button onClick="{{ download }}" style="padding:11px 24px;border-radius:12px;background:#5fd38d;color:#06210f;font-weight:800" style-hover="background:#7ee3a6">Baixar MP4</button></div>
+  </sc-if>
+  <sc-if value="{{ xNoCredit }}" hint-placeholder-val="{{ false }}">
+    <div style="width:52px;height:52px;border-radius:99px;background:rgba(242,193,78,.16);color:#f2c14e;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;margin-bottom:14px">!</div>
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:23px;margin-bottom:6px">Créditos insuficientes</div>
+    <div style="color:#b4b6bf;margin-bottom:6px">Esta exportação consome ≈ 4 créditos. Seu saldo: <b style="color:#f2c14e">2</b>.</div>
+    <div style="font-size:13px;color:#8f929d;margin-bottom:22px">Seu projeto fica salvo. Peça créditos ao administrador e exporte quando quiser.</div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button onClick="{{ closeX }}" style="padding:11px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Fechar</button><button onClick="{{ askAdmin }}" style="padding:11px 20px;border-radius:12px;background:#f2c14e;color:#2a1d00;font-weight:800" style-hover="background:#f7d27a">Falar com o administrador</button></div>
+  </sc-if>
+  <sc-if value="{{ xFail }}" hint-placeholder-val="{{ false }}">
+    <div style="width:52px;height:52px;border-radius:99px;background:rgba(255,100,100,.16);color:#ff8f8f;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;margin-bottom:14px">×</div>
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:23px;margin-bottom:6px">A exportação falhou</div>
+    <div style="color:#b4b6bf;margin-bottom:6px">Algo deu errado no render. <b style="color:#f5f6f8">Devolvemos seus créditos.</b></div>
+    <div style="font-size:13px;color:#8f929d;margin-bottom:22px">Seu saldo continua em {{ xBalance }}. O projeto não foi alterado.</div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button onClick="{{ closeX }}" style="padding:11px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Fechar</button><button onClick="{{ retryX }}" style="padding:11px 24px;border-radius:12px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff">Tentar de novo</button></div>
+  </sc-if>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ isAdminScreen }}" hint-placeholder-val="{{ false }}">
+<main data-screen-label="09 Admin" style="margin-left:216px;padding:56px 0 90px;min-height:100vh">
+<div style="max-width:1120px;margin:0 auto;padding:36px 40px 0;display:flex;flex-direction:column;gap:20px">
+  <div>
+    <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f2c14e;margin-bottom:6px">{{ aTitle }}</div>
+    <h1 style="font-family:'Bricolage Grotesque';font-weight:800;font-size:32px;letter-spacing:-.025em;margin:0">{{ aQuestion }}</h1>
+    <div style="font-size:13px;color:#8f929d;margin-top:6px">Custos em US$ · receita em R$ · câmbio estimado de R$ 5,40 · “est.” marca valores estimados · {{ aPeriod }}</div>
+  </div>
+
+  <sc-if value="{{ aVisao }}" hint-placeholder-val="{{ true }}">
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <sc-for list="{{ kpis }}" as="k" hint-placeholder-count="3">
+        <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:#b4b6bf;font-weight:600"><span>{{ k.label }}</span><span style="color:#8f929d">{{ k.tag }}</span></div>
+          <div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:38px;letter-spacing:-.03em;margin:8px 0 4px">{{ k.value }}</div>
+          <div style="font-size:12.5px;color:#8f929d;margin-bottom:10px">{{ k.sub }}</div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="font-weight:800;padding:2px 9px;border-radius:99px;white-space:nowrap;background:{{ k.dBg }};color:{{ k.dFg }}">{{ k.delta }}</span><span style="color:#8f929d">vs. mês anterior ({{ k.prev }})</span></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px">
+      <div style="display:flex;align-items:center;gap:18px;margin-bottom:16px"><div style="font-weight:700;font-size:16px;flex:1">Receita e custo por dia</div>
+        <span style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:#b4b6bf"><span style="width:10px;height:10px;border-radius:3px;background:#5fd38d"></span>Receita</span><span style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:#b4b6bf"><span style="width:10px;height:10px;border-radius:3px;background:#4067ff"></span>Custo (est.)</span></div>
+      <div style="display:flex;align-items:flex-end;gap:5px;height:170px"><sc-for list="{{ days }}" as="d" hint-placeholder-count="23"><div style="flex:1;display:flex;align-items:flex-end;gap:1.5px;height:100%"><div title="{{ d.title }}" style="flex:1;height:{{ d.rev }}%;background:#5fd38d;border-radius:3px 3px 0 0"></div><div style="flex:1;height:{{ d.cost }}%;background:#4067ff;border-radius:3px 3px 0 0"></div></div></sc-for></div>
+      <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono';font-size:11px;color:#8f929d;margin-top:8px"><span>1 nov</span><span>hoje · 23 nov</span></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ aPagar }}" hint-placeholder-val="{{ false }}">
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:21px;margin-top:10px">A pagar este mês</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px"><div style="font-size:13px;color:#b4b6bf;font-weight:600">Gasto acumulado</div><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:34px;margin-top:6px">{{ payAcc }}</div></div>
+      <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px"><div style="font-size:13px;color:#b4b6bf;font-weight:600">Previsão até 30 nov <span style="color:#8f929d">· est.</span></div><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:34px;margin-top:6px">{{ payFc }}</div></div>
+      <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 22px"><div style="font-size:13px;color:#b4b6bf;font-weight:600">Provedores acima do limite</div><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:34px;margin-top:6px;color:{{ payOverColor }}">{{ payOver }}</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px">
+      <sc-for list="{{ providers }}" as="p" hint-placeholder-count="4">
+        <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:20px 20px 18px;display:flex;flex-direction:column;align-items:center;gap:14px;animation:alxUp .25s">
+          <div style="align-self:stretch;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:84px"><div><div style="font-weight:700;font-size:15px">{{ p.name }}</div><div style="font-size:12.5px;color:#8f929d">{{ p.note }}</div></div><span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;white-space:nowrap;background:{{ p.chipBg }};color:{{ p.chipFg }}">{{ p.chip }}</span></div>
+          <div style="position:relative;width:160px;height:160px">
+            <svg viewBox="0 0 120 120" width="160" height="160" style="transform:rotate(-90deg);display:block">
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#2c2c32" stroke-width="12"></circle>
+              <circle cx="60" cy="60" r="48" fill="none" stroke="{{ p.fcBg }}" stroke-opacity=".35" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{ p.fcDash }}"></circle>
+              <circle cx="60" cy="60" r="48" fill="none" stroke="{{ p.fcBg }}" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{ p.accDash }}"></circle>
+            </svg>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:30px;line-height:1">{{ p.accPct }}</div><div style="font-size:11.5px;color:#8f929d;margin-top:3px">do limite</div></div>
+          </div>
+          <div style="align-self:stretch;margin-top:auto;display:flex;flex-direction:column;gap:6px;font-size:12.5px;border-top:1px solid #212126;padding-top:12px">
+            <div style="display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:7px;color:#b4b6bf"><span style="width:9px;height:9px;border-radius:99px;background:{{ p.fcBg }}"></span>Acumulado</span><b>{{ p.acc }}</b></div>
+            <div style="display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:7px;color:#b4b6bf"><span style="width:9px;height:9px;border-radius:99px;background:{{ p.fcBg }};opacity:.35"></span>Previsão (est.)</span><b>{{ p.fc }}</b></div>
+            <div style="display:flex;justify-content:space-between;color:#8f929d"><span>Limite</span><span>{{ p.limit }}</span></div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ aClientes }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;overflow:hidden">
+      <div style="display:grid;grid-template-columns:minmax(0,1.4fr) 70px 90px 80px 110px 110px 110px;gap:8px;padding:12px 22px;font-size:11.5px;color:#8f929d;font-weight:700;letter-spacing:.05em;text-transform:uppercase"><span>Cliente</span><span style="text-align:right">Horas</span><span style="text-align:right">Cortes</span><span style="text-align:right">Exports</span><span style="text-align:right">Custo (est.)</span><span style="text-align:right">Receita</span><span style="text-align:right">Margem</span></div>
+      <sc-for list="{{ clients }}" as="c" hint-placeholder-count="8">
+        <div style="display:grid;grid-template-columns:minmax(0,1.4fr) 70px 90px 80px 110px 110px 110px;gap:8px;padding:14px 22px;border-top:1px solid #212126;align-items:center;background:{{ c.bg }};box-shadow:inset 3px 0 0 {{ c.bar }}">
+          <span><b>@{{ c.name }}</b> <span style="font-size:12px;color:#8f929d">· {{ c.plano }}</span></span><span style="text-align:right;color:#b4b6bf">{{ c.h }}</span><span style="text-align:right;color:#b4b6bf">{{ c.cortes }}</span><span style="text-align:right;color:#b4b6bf">{{ c.exp }}</span><span style="text-align:right">{{ c.custo }}</span><span style="text-align:right">{{ c.rec }}</span>
+          <span style="text-align:right"><span style="font-weight:800;padding:3px 10px;border-radius:99px;background:{{ c.mBg }};color:{{ c.mFg }}">{{ c.margem }}</span></span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="font-size:12.5px;color:#8f929d">Os 8 clientes com maior custo no mês. Linhas em vermelho têm margem negativa: o custo estimado passa da receita.</div>
+  </sc-if>
+
+  <sc-if value="{{ aAoVivo }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
+      <sc-for list="{{ liveKpis }}" as="k" hint-placeholder-count="4"><div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:18px 20px"><div style="font-size:13px;color:#b4b6bf;font-weight:600">{{ k.label }}</div><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:34px;margin-top:4px;color:{{ k.color }}">{{ k.value }}</div></div></sc-for>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;overflow:hidden">
+      <div style="display:grid;grid-template-columns:90px minmax(0,1.3fr) 150px 110px 100px 90px 130px;gap:8px;padding:12px 22px;font-size:11.5px;color:#8f929d;font-weight:700;letter-spacing:.05em;text-transform:uppercase"><span>Worker</span><span>Canal</span><span>Saúde</span><span style="text-align:right">Último sinal</span><span style="text-align:right">Cortes/h</span><span style="text-align:right">Falhas 24h</span><span>Carga</span></div>
+      <sc-for list="{{ workers }}" as="w" hint-placeholder-count="8">
+        <div style="display:grid;grid-template-columns:90px minmax(0,1.3fr) 150px 110px 100px 90px 130px;gap:8px;padding:13px 22px;border-top:1px solid #212126;align-items:center">
+          <span style="font-family:'JetBrains Mono';color:#b4b6bf;font-size:13px">{{ w.id }}</span><b>@{{ w.canal }}</b>
+          <span style="display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:13px;color:{{ w.fg }}"><span style="width:8px;height:8px;border-radius:99px;background:{{ w.fg }}"></span>{{ w.health }}</span>
+          <span style="text-align:right;color:{{ w.sigColor }}">{{ w.signal }}</span><span style="text-align:right">{{ w.cph }}</span><span style="text-align:right;color:{{ w.failColor }}">{{ w.fails }}</span>
+          <span style="height:6px;background:#2c2c32;border-radius:99px;overflow:hidden"><span style="display:block;width:{{ w.load }}%;height:100%;background:{{ w.fg }}"></span></span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ aJobs }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <sc-for list="{{ queues }}" as="q" hint-placeholder-count="3">
+        <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:18px 20px"><div style="font-weight:700;margin-bottom:12px">{{ q.name }}</div>
+          <div style="display:flex;gap:18px"><span><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:28px">{{ q.pend }}</div><div style="font-size:12px;color:#8f929d">pendentes</div></span><span><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:28px;color:#7ee3a6">{{ q.run }}</div><div style="font-size:12px;color:#8f929d">rodando</div></span><span><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:28px;color:{{ q.failColor }}">{{ q.fail }}</div><div style="font-size:12px;color:#8f929d">falhos</div></span></div></div>
+      </sc-for>
+    </div>
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;overflow:hidden">
+      <div style="display:grid;grid-template-columns:110px 110px minmax(0,1fr) 110px 90px 80px 140px;gap:8px;padding:12px 22px;font-size:11.5px;color:#8f929d;font-weight:700;letter-spacing:.05em;text-transform:uppercase"><span>Job</span><span>Tipo</span><span>Cliente · erro</span><span>Estado</span><span style="text-align:right">Tentativas</span><span style="text-align:right">Idade</span><span></span></div>
+      <sc-for list="{{ jobs }}" as="j" hint-placeholder-count="8">
+        <div style="display:grid;grid-template-columns:110px 110px minmax(0,1fr) 110px 90px 80px 140px;gap:8px;padding:12px 22px;border-top:1px solid #212126;align-items:center">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#b4b6bf">{{ j.id }}</span><span>{{ j.tipo }}</span><span><b>@{{ j.cliente }}</b> <span style="font-size:12.5px;color:#8f929d">{{ j.erro }}</span></span>
+          <span><span style="font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;background:{{ j.bg }};color:{{ j.fg }}">{{ j.st }}</span></span><span style="text-align:right;color:#b4b6bf">{{ j.tent }}</span><span style="text-align:right;color:#b4b6bf">{{ j.idade }}</span>
+          <span style="text-align:right"><sc-if value="{{ j.canRetry }}" hint-placeholder-val="{{ false }}"><button onClick="{{ j.retry }}" style="padding:6px 12px;border-radius:9px;background:#27272c;font-weight:700;font-size:12.5px" style-hover="background:#38383f">Tentar de novo</button></sc-if></span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ aUsuarios }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start">
+      <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;overflow:hidden">
+        <sc-for list="{{ users }}" as="u" hint-placeholder-count="6">
+          <div onClick="{{ u.pick }}" style="display:grid;grid-template-columns:minmax(0,1fr) 90px 100px auto;gap:12px;padding:14px 20px;border-bottom:1px solid #212126;align-items:center;cursor:pointer;background:{{ u.bg }}" style-hover="background:#1c1c20">
+            <span><b>@{{ u.name }}</b><div style="font-size:12px;color:#8f929d">{{ u.plano }}</div></span>
+            <span style="text-align:right"><b>{{ u.saldo }}</b> <span style="font-size:12px;color:#8f929d">cr.</span></span>
+            <span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:99px;text-align:center;background:{{ u.chipBg }};color:{{ u.chipFg }}">{{ u.status }}</span>
+            <span style="display:flex;gap:6px"><button onClick="{{ u.adjust }}" style="padding:6px 11px;border-radius:9px;background:#27272c;font-weight:700;font-size:12.5px" style-hover="background:#38383f">Ajustar créditos</button><button onClick="{{ u.toggle }}" style="padding:6px 11px;border-radius:9px;border:1px solid #45454d;font-weight:700;font-size:12.5px;color:{{ u.tColor }}" style-hover="background:#27272c">{{ u.tLabel }}</button></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:18px 20px;position:sticky;top:76px">
+        <div style="font-size:12px;color:#8f929d;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px">Histórico</div>
+        <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:18px;margin-bottom:12px">@{{ hist.name }}</div>
+        <sc-for list="{{ hist.rows }}" as="r" hint-placeholder-count="4"><div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #212126;font-size:13px"><span><div style="font-weight:600">{{ r.t }}</div><div style="font-size:12px;color:#8f929d">{{ r.d }}</div></span><b style="color:{{ r.color }}">{{ r.vL }}</b></div></sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ aAlertas }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#141416;border:1px solid #2c2c32;border-radius:18px;padding:6px 22px">
+      <div style="padding:16px 0 6px;font-weight:700;font-size:16px">Limite mensal por provedor</div>
+      <sc-for list="{{ limitRows }}" as="l" hint-placeholder-count="5">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 210px 300px;gap:18px;align-items:center;padding:14px 0;border-top:1px solid #212126">
+          <div><div style="font-weight:700">{{ l.name }}</div><div style="font-size:12.5px;color:#8f929d">{{ l.note }}</div></div>
+          <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><button onClick="{{ l.minus }}" aria-label="Diminuir limite de {{ l.name }}" style="width:30px;height:30px;border-radius:9px;background:#27272c;font-weight:700;font-size:17px" style-hover="background:#38383f">−</button><span style="min-width:90px;text-align:center;font-family:'JetBrains Mono';font-size:15px">{{ l.val }}</span><button onClick="{{ l.plus }}" aria-label="Aumentar limite de {{ l.name }}" style="width:30px;height:30px;border-radius:9px;background:#27272c;font-weight:700;font-size:17px" style-hover="background:#38383f">+</button></div>
+          <div style="display:flex;gap:4px;background:#1c1c20;border-radius:11px;padding:3px"><sc-for list="{{ l.acts }}" as="a" hint-placeholder-count="2"><button onClick="{{ a.go }}" style="flex:1;padding:7px 8px;border-radius:9px;font-weight:700;font-size:12.5px;background:{{ a.bg }};color:{{ a.fg }}">{{ a.label }}</button></sc-for></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;background:rgba(242,193,78,.08);border:1px solid rgba(242,193,78,.25);border-radius:14px;padding:14px 18px;color:#e6cf8d;font-size:13.5px"><span style="flex:1">“Pausar automaticamente” bloqueia novos monitores e exportações do item até o início do próximo mês ou até você liberar.</span><button onClick="{{ saveLimits }}" style="padding:9px 18px;border-radius:11px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff">Salvar limites</button></div>
+  </sc-if>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ adjOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:fixed;inset:0;z-index:80;background:rgba(4,4,5,.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center">
+  <div role="dialog" aria-label="Ajustar créditos" style="width:420px;background:#18181b;border:1px solid #45454d;border-radius:20px;padding:24px;box-shadow:0 30px 90px rgba(0,0,0,.7)">
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:22px;margin-bottom:4px">Ajustar créditos</div>
+    <div style="color:#b4b6bf;margin-bottom:16px">@{{ adjName }} · saldo atual <b style="color:#f5f6f8">{{ adjSaldo }}</b></div>
+    <div style="display:flex;gap:8px;margin-bottom:12px"><sc-for list="{{ adjPresets }}" as="p" hint-placeholder-count="4"><button onClick="{{ p.go }}" style="flex:1;padding:8px;border-radius:10px;background:#27272c;font-weight:700;font-family:'JetBrains Mono'" style-hover="background:#38383f">{{ p.label }}</button></sc-for></div>
+    <input type="number" value="{{ adjAmt }}" onChange="{{ setAdjAmt }}" aria-label="Quantidade de créditos" style="width:100%;background:#0a0a0b;border:1.5px solid #38383f;border-radius:12px;padding:12px 14px;font-size:20px;font-family:'JetBrains Mono';outline:none;margin-bottom:8px" style-focus="border-color:#2f5bff">
+    <div style="font-size:13px;color:#8f929d;margin-bottom:20px">Novo saldo: <b style="color:#f5f6f8">{{ adjNew }}</b> · aparece no extrato do cliente como “Ajuste do administrador”.</div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button onClick="{{ adjCancel }}" style="padding:10px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Cancelar</button><button onClick="{{ adjApply }}" style="padding:10px 22px;border-radius:12px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff">Aplicar</button></div>
+  </div>
+</div>
+</sc-if>
+<sc-if value="{{ isPlanos }}" hint-placeholder-val="{{ false }}">
+<main data-screen-label="10 Planos" style="margin-left:216px;padding:56px 0 90px;min-height:100vh">
+<div style="max-width:1160px;margin:0 auto;padding:40px 40px 0;display:flex;flex-direction:column;gap:24px">
+  <div style="display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap">
+    <div style="flex:1;min-width:280px">
+      <h1 style="font-family:'Bricolage Grotesque';font-weight:800;font-size:36px;letter-spacing:-.025em;margin:0 0 6px">Planos</h1>
+      <div style="color:#b4b6bf">Mais créditos, mais monitores, mais horas. Troque quando quiser.</div>
+    </div>
+    <div style="display:flex;gap:4px;background:#1c1c20;border-radius:12px;padding:4px"><sc-for list="{{ billBtns }}" as="b" hint-placeholder-count="2"><button onClick="{{ b.go }}" style="padding:8px 16px;border-radius:9px;font-weight:700;font-size:13.5px;background:{{ b.bg }};color:{{ b.fg }}">{{ b.label }}</button></sc-for></div>
+  </div>
+  <sc-if value="{{ hasNext }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;align-items:center;gap:14px;background:rgba(47,91,255,.1);border:1px solid rgba(47,91,255,.35);border-radius:12px;padding:12px 16px;color:#b8c8ff"><span style="flex:1">{{ nextNote }}</span><button onClick="{{ cancelNext }}" style="font-weight:700;padding:5px 11px;border-radius:8px" style-hover="background:rgba(47,91,255,.2)">Cancelar mudança</button></div>
+  </sc-if>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px;margin-top:6px">
+    <sc-for list="{{ planCards }}" as="p" hint-placeholder-count="6">
+      <div style="position:relative;background:{{ p.bg }};border:1.5px solid {{ p.bd }};border-radius:20px;padding:24px 22px 22px;display:flex;flex-direction:column;gap:18px;animation:alxUp .25s">
+        <sc-if value="{{ p.hasBadge }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:-11px;left:22px;font-size:11.5px;font-weight:800;padding:3px 11px;border-radius:99px;background:{{ p.bdgBg }};color:{{ p.bdgFg }}">{{ p.badge }}</span></sc-if>
+        <div><div style="font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;letter-spacing:-.02em">{{ p.name }}</div><div style="font-size:13.5px;color:#8f929d;margin-top:2px">{{ p.tag }}</div></div>
+        <div>
+          <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:44px;line-height:1;letter-spacing:-.03em">{{ p.price }}</span><span style="color:#b4b6bf">/mês</span><sc-if value="{{ p.hasStrike }}" hint-placeholder-val="{{ false }}"><span style="color:#8f929d;text-decoration:line-through;font-size:14px">{{ p.strike }}</span></sc-if></div>
+          <div style="font-size:12.5px;color:#8f929d;margin-top:6px">{{ p.billNote }}</div>
+        </div>
+        <button onClick="{{ p.go }}" style="padding:12px;border-radius:12px;font-weight:800;background:{{ p.btnBg }};color:{{ p.btnFg }};border:1.5px solid {{ p.btnBd }};cursor:{{ p.btnCur }}" style-hover="filter:brightness(1.12)">{{ p.btn }}</button>
+        <div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid #2c2c32;padding-top:16px">
+          <sc-for list="{{ p.feats }}" as="f" hint-placeholder-count="7"><div style="display:flex;gap:10px;font-size:13.5px;color:#d6d8de"><span style="color:#8fa8ff;font-weight:800">✓</span><span>{{ f.t }}</span></div></sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+  <div style="background:#141416;border:1px solid #2c2c32;border-radius:20px;overflow:hidden;margin-top:10px">
+    <div style="padding:18px 22px;font-weight:700;font-size:16px;border-bottom:1px solid #2c2c32">Compare os planos</div>
+    <div style="display:grid;grid-template-columns:190px repeat(6,minmax(0,1fr));padding:0 22px;font-weight:800;font-size:13.5px"><span></span><sc-for list="{{ planHeads }}" as="h" hint-placeholder-count="6"><span style="padding:12px 8px;text-align:center;background:{{ h.bg }};color:{{ h.fg }}">{{ h.name }}</span></sc-for></div>
+    <sc-for list="{{ planRows }}" as="r" hint-placeholder-count="11">
+      <div style="display:grid;grid-template-columns:190px repeat(6,minmax(0,1fr));padding:0 22px;border-top:1px solid #212126;align-items:stretch;font-size:13px"><span style="padding:12px 0;color:#b4b6bf">{{ r.label }}</span><sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="6"><span style="padding:12px 8px;text-align:center;background:{{ c.bg }}">{{ c.v }}</span></sc-for></div>
+    </sc-for>
+  </div>
+  <div style="font-size:12.5px;color:#8f929d;line-height:1.6">Valores fictícios para o protótipo, em R$. Créditos do plano renovam todo mês e não acumulam. Acima das horas do plano, cada hora monitorada custa 1 crédito. Plano anual tem 20% de desconto.</div>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{ pOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:fixed;inset:0;z-index:80;background:rgba(4,4,5,.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;animation:alxUp .15s">
+  <div role="dialog" aria-label="Trocar de plano" style="width:460px;background:#18181b;border:1px solid #45454d;border-radius:22px;padding:26px;box-shadow:0 30px 90px rgba(0,0,0,.7)">
+    <div style="font-family:'Bricolage Grotesque';font-weight:700;font-size:23px;margin-bottom:4px">{{ pmTitle }}</div>
+    <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:18px"><span style="font-family:'Bricolage Grotesque';font-weight:800;font-size:30px">{{ pmPrice }}</span><span style="color:#8f929d;font-size:13px">{{ pmBill }} · pagamento simulado</span></div>
+    <div style="display:flex;flex-direction:column;gap:10px;background:#0a0a0b;border-radius:14px;padding:16px;margin-bottom:22px">
+      <sc-for list="{{ pmLines }}" as="l" hint-placeholder-count="3"><div style="display:flex;gap:10px;font-size:13.5px;color:#d6d8de"><span style="color:#8fa8ff;font-weight:800">✓</span><span>{{ l.t }}</span></div></sc-for>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button onClick="{{ pmCancel }}" style="padding:11px 18px;border-radius:12px;border:1px solid #45454d;font-weight:600" style-hover="background:#27272c">Cancelar</button><button onClick="{{ pmConfirm }}" style="padding:11px 24px;border-radius:12px;background:#2f5bff;color:#ffffff;font-weight:800" style-hover="background:#4067ff">{{ pmLabel }}</button></div>
+  </div>
+</div>
+</sc-if>
+<!--M_SCREENS-->
+
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = this.mkState();
+
+  mkState() {
+    const rng = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const G = 'gaulesa_fake', M = 'mestre_do_pix', N = 'nina_plays_br';
+    const caps = ['Não, não, não… espera!', 'Isso não pode ser real', 'Olha o que ele fez agora', 'Chat, vocês viram isso?', 'Eu vou passar mal kkkkk', 'Tem que gravar isso!'];
+    const rows = [
+      [G,82,'Pico de chat',32,'há 1 min','p'],[M,91,'Risada',24,'há 3 min','p'],[N,77,'Pico de chat',28,'há 5 min','p'],[G,73,'Pico de chat',36,'há 8 min','p'],
+      [M,69,'Risada',22,'há 11 min','p'],[G,66,'Pico de chat',30,'há 14 min','p'],[N,64,'Pico de chat',27,'há 17 min','p'],[G,61,'Risada',19,'há 21 min','p'],
+      [M,58,'Pico de chat',34,'há 24 min','p'],[N,55,'Pico de chat',25,'há 27 min','p'],[G,52,'Risada',41,'há 29 min','p'],[M,48,'Pico de chat',29,'há 31 min','p'],
+      [G,88,'Pico de chat',31,'há 35 min','a'],[N,84,'Risada',26,'há 42 min','a'],[M,79,'Pico de chat',33,'há 51 min','a'],[G,72,'Pico de chat',28,'há 1 h','a'],
+      [N,41,'Risada',20,'há 38 min','d'],[M,39,'Pico de chat',23,'há 47 min','d'],[G,36,'Pico de chat',35,'há 55 min','d'],
+    ];
+    const mk = (r, i) => {
+      const R = rng(i * 97 + 13), dur = r[3], n = dur + 10, pk = 5 + Math.round(dur * (0.45 + R() * 0.2)), top = Math.round(14 + r[1] * 0.42);
+      const series = []; for (let k = 0; k < n; k++) { const d = Math.abs(k - pk); series.push(Math.max(2, Math.round(5 + R() * 3 + (top - 5) * Math.exp(-(d * d) / 14)))); }
+      const hue = (i * 47 + 12) % 360;
+      return { id: 'c' + (i + 1), canal: r[0], score: r[1], motivo: r[2], dur, ago: r[4], st: r[5], hue, series, pk, top, s: 0, e: dur, cap: caps[i % caps.length], exp: i === 11 };
+    };
+    const clips = rows.map(mk);
+    const reserve = [[N,86,'Pico de chat',29,'agora'],[G,74,'Risada',23,'agora'],[M,93,'Pico de chat',26,'agora'],[N,70,'Pico de chat',31,'agora']].map((r, i) => mk([...r, 'p'], 30 + i));
+    const mons = [
+      { id: 'm1', canal: G, st: 'live', game: 'Just Chatting', cortes: 7, hue: 18 },
+      { id: 'm2', canal: M, st: 'wait', game: 'Aguardando início', cortes: 0, hue: 200 },
+      { id: 'm3', canal: N, st: 'pause', game: 'Pausado há 2 h', cortes: 4, hue: 320 },
+      { id: 'm4', canal: 'canal_fake_br', st: 'err', game: 'Sem sinal desde 14:02', cortes: 1, hue: 90 },
+    ];
+    return {
+      screen: 'login', ...this.extra(), adminTab: 'visao', menuOpen: false, credits: 142, toast: null,
+      mons, link: '', linkErr: null,
+      clips, reserve, tab: 'p', sel: 'c1', cview: 'normal', playing: false, t: 0, newCount: 0,
+      ledger: [
+        { d: '22 nov · 21:14', t: 'Exportação', v: -4, ref: 'Corte “Pico de 82” · gaulesa_fake' },
+        { d: '22 nov · 16:40', t: 'Monitoramento excedente', v: -1, ref: 'Plano Pro · 1 h acima do limite' },
+        { d: '21 nov · 23:02', t: 'Exportação', v: -4, ref: 'Corte “Risada no boss” · mestre_do_pix' },
+        { d: '20 nov · 10:05', t: 'Ajuste do administrador', v: 100, ref: 'Créditos do plano Pro' },
+        { d: '18 nov · 19:31', t: 'Exportação', v: -4, ref: 'Corte “Clutch final” · nina_plays_br' },
+        { d: '15 nov · 09:00', t: 'Ajuste do administrador', v: 55, ref: 'Bônus de boas-vindas' },
+      ],
+    };
+  }
+
+  extra() {
+    const P = (name, canal, date, st, hue, dur) => ({ name, canal, date, st, hue, dur });
+    return {
+      profile: this.defProfile(), plan: 'pro', billing: 'mensal', nextPlan: null, pmodal: null,
+      ed: this.buildEd({ canal: 'gaulesa_fake', score: 82, motivo: 'Pico de chat', len: 32, hue: 12 }), et: 15, past: [], future: [], saved: 'Salvo há 2 s', mediaTab: 'midia', versionsOpen: false,
+      users: [['alx_clipador', 'Pro', 0, 'Ativa'], ['mestre_do_pix', 'Studio', 63, 'Ativa'], ['gaulesa_fake', 'Editor', 28, 'Ativa'], ['nina_plays_br', 'Starter', 91, 'Ativa'], ['live_do_zeca', 'Business', 4, 'Ativa'], ['clipador_x', 'Free', 0, 'Suspensa']].map(([name, plano, saldo, status]) => ({ name, plano, saldo, status })),
+      adminSel: 'alx_clipador', adjUser: null, adjAmt: 50, retried: {}, limits: { voz: 600, video: 400, vps: 550, arm: 300, cli: 120 }, acts: { voz: 'alertar', video: 'pausar', vps: 'alertar', arm: 'alertar', cli: 'alertar' },
+      xOpen: false, xState: 'confirm', xFmt: '9:16', xProg: 0, xAuto: false, xPaid: false,
+      pq: '', psort: 'recentes',
+      projects: [
+        P('Pico de 82 · gaulesa_fake', 'gaulesa_fake', 'hoje, 21:48', 'Rascunho', 18, 32), P('Risada no boss', 'mestre_do_pix', '21 nov', 'Exportado', 200, 24),
+        P('Clutch final', 'nina_plays_br', '18 nov', 'Exportado', 320, 26), P('Susto no corredor', 'gaulesa_fake', '17 nov', 'Rascunho', 90, 29),
+        P('Sorteio que deu errado', 'mestre_do_pix', '16 nov', 'Exportado', 40, 33), P('Combo impossível', 'nina_plays_br', '14 nov', 'Rascunho', 260, 21),
+        P('Chat em coro', 'gaulesa_fake', '12 nov', 'Exportado', 150, 38), P('Troca de skin', 'mestre_do_pix', '9 nov', 'Rascunho', 350, 18),
+      ],
+    };
+  }
+  defProfile() { return { pico: true, risada: false, grito: false, sens: 40, dmin: 15, dmax: 45, before: 8, after: 4, gap: 60, fmt: '9:16' }; }
+  /*M_STATE*/
+
+  componentDidMount() {
+    this._kd = (e) => this.onKey(e);
+    document.addEventListener('keydown', this._kd);
+    this._tick = setInterval(() => this.tick(), 100);
+  }
+  componentWillUnmount() { document.removeEventListener('keydown', this._kd); clearInterval(this._tick); }
+
+  tick() {
+    const s = this.state;
+    if (s.xOpen && s.xState === 'progress' && s.xAuto) {
+      const p = s.xProg + 2.5;
+      if (p >= 100) this.setState({ xProg: 100, xState: 'done', xAuto: false, xPaid: true, credits: s.credits - 4, ledger: [{ d: '23 nov · agora', t: 'Exportação', v: -4, ref: 'Corte “' + s.ed.name + '”', fresh: true }, ...s.ledger], projects: s.projects.map((x, i) => i === 0 ? { ...x, st: 'Exportado' } : x) });
+      else this.setState({ xProg: p });
+    }
+    if (!s.playing) return;
+    if (s.screen === 'cortes') { const c = this.selClip(); if (!c) return; let t = s.t + 0.1; if (t > c.e) t = c.s; this.setState({ t }); }
+    else if (s.screen === 'editor') { let t = s.et + 0.1; if (t >= s.ed.total) t = 0; this.setState({ et: +t.toFixed(2) }); }
+  }
+  onKey(e) {
+    const tg = (e.target && e.target.tagName) || ''; if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tg)) return;
+    const sc = this.state.screen, k = e.key.toLowerCase(), blur = () => { if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); };
+    if (sc === 'cortes' && !e.metaKey && !e.ctrlKey) {
+      if (k === 'a') { blur(); const c = this.selClip(); if (c && !c.exp && c.st !== 'a') this.review('a', 'Corte aprovado'); }
+      else if (k === 'd') { blur(); this.review('d', 'Corte descartado'); }
+      else if (k === 'j') this.nextPrev(1); else if (k === 'k') this.nextPrev(-1);
+      else if (k === ' ') { e.preventDefault(); blur(); this.setState({ playing: !this.state.playing }); }
+    }
+    if (sc === 'editor' && !this.state.xOpen) {
+      const mod = e.ctrlKey || e.metaKey;
+      if (k === ' ') { e.preventDefault(); blur(); this.setState({ playing: !this.state.playing }); }
+      else if (k === 's' && !mod) this.splitClip();
+      else if ((k === 'delete' || k === 'backspace') && !mod) { e.preventDefault(); this.delClip(); }
+      else if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); }
+      else if (mod && k === 'y') { e.preventDefault(); this.redo(); }
+    }
+  }
+
+  go(screen, extra) {
+    if (screen === 'cortes' && !this._auto) { this._auto = setTimeout(() => { if (this.state.screen === 'cortes') this.addClip(); }, 7000); }
+    this.setState({ screen, menuOpen: false, playing: false, ...(extra || {}) }); window.scrollTo(0, 0);
+  }
+  say(msg, undo) {
+    clearTimeout(this._tt);
+    this.setState({ toast: { msg, undo } });
+    this._tt = setTimeout(() => this.setState({ toast: null }), 4200);
+  }
+  gradient(h, a) { a = a || 0; const H = 205 + (h % 50); return `radial-gradient(circle at ${68 - a % 30}% ${28 + a % 40}%,hsla(${H + 15},75%,72%,.5) 0 17%,transparent 18%),radial-gradient(circle at ${25 + a % 20}% 78%,hsla(${H - 10},60%,60%,.28) 0 24%,transparent 25%),linear-gradient(160deg,hsl(${H},52%,36%),hsl(${H + 15},45%,12%))`; }
+  mmss(s) { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + String(r).padStart(2, '0'); }
+
+  stripRef = React.createRef();
+  chip(m) { return m === 'Risada' ? { chipBg: 'rgba(255,255,255,.1)', chipFg: '#d6d8de' } : { chipBg: 'rgba(47,91,255,.2)', chipFg: '#9db3ff' }; }
+  scoreColor(n) { return n >= 80 ? '#5fd38d' : n >= 60 ? '#f2c14e' : '#9aa0ad'; }
+  curList() { const s = this.state; return s.cview === 'vazio' ? [] : s.clips.filter(c => c.st === s.tab); }
+  selClip() { const s = this.state; const l = this.curList(); return s.clips.find(c => c.id === s.sel && (c.st === s.tab)) || l[0] || null; }
+  pickClip(id) { const c = this.state.clips.find(x => x.id === id); this.setState({ sel: id, t: c ? c.s : 0, playing: false, cview: this.state.cview === 'carregando' ? 'normal' : this.state.cview }); }
+  setSt(id, st) { this.setState({ clips: this.state.clips.map(c => c.id === id ? { ...c, st } : c) }); }
+  review(st, msg) {
+    const c = this.selClip(); if (!c) return; const l = this.curList(), i = l.findIndex(x => x.id === c.id), nx = l[i + 1] || l[i - 1] || null, prevTab = this.state.tab;
+    this.setSt(c.id, st);
+    this.setState({ sel: nx ? nx.id : null, t: nx ? nx.s : 0, playing: false });
+    this.say(msg, () => { this.setSt(c.id, prevTab); this.setState({ sel: c.id, tab: prevTab }); });
+  }
+  addClip() {
+    const s = this.state; if (!s.reserve.length) return this.say('Sem mais cortes de exemplo');
+    const [c, ...rest] = s.reserve; const nc = { ...c, fresh: true };
+    this.setState({ clips: [nc, ...s.clips], reserve: rest, newCount: s.newCount + 1 });
+    setTimeout(() => this.setState({ clips: this.state.clips.map(x => ({ ...x, fresh: false })) }), 900);
+  }
+  dragStrip(which, e) {
+    e.preventDefault(); const c = this.selClip(); if (!c) return;
+    const mv = (ev) => {
+      const el = this.stripRef.current; if (!el) return; const r = el.getBoundingClientRect(), n = c.dur + 10;
+      let t = Math.round((((ev.clientX - r.left) / r.width) * n - 5) * 10) / 10;
+      this.setAdj(c.id, which, t);
+    };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }
+  setAdj(id, which, t) {
+    this.setState({ clips: this.state.clips.map(c => {
+      if (c.id !== id) return c;
+      let s = c.s, e = c.e;
+      if (which === 's') s = Math.min(Math.max(t, -5), e - 3); else e = Math.max(Math.min(t, c.dur + 5), s + 3);
+      return { ...c, s, e, adj: s !== 0 || e !== c.dur };
+    }) });
+  }
+  nudge(which, d, e) { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const c = this.selClip(); if (!c) return; const dir = e.key === 'ArrowRight' ? 0.5 : -0.5; this.setAdj(c.id, which, (which === 's' ? c.s : c.e) + dir); }
+  nextPrev(d) { const l = this.curList(); if (!l.length) return; const c = this.selClip(); const i = Math.min(l.length - 1, Math.max(0, l.findIndex(x => x.id === (c && c.id)) + d)); this.pickClip(l[i].id); }
+  openInEditor() { const c = this.selClip(); if (!c) return; this.openEditorFor(c); }
+  openEditorFor(c) {
+    const o = this.state.ed.origin;
+    if (o.canal === c.canal && o.score === c.score) return this.go('editor');
+    const len = Math.round(c.e - c.s);
+    this.go('editor', { ed: this.buildEd({ canal: c.canal, score: c.score, motivo: c.motivo, len, hue: c.hue }), et: Math.round(len * 0.4), past: [], future: [] });
+  }
+
+  rvCortes() {
+    const s = this.state, c = this.selClip(), list = this.curList();
+    const cnt = (st) => s.clips.filter(x => x.st === st).length;
+    const tabs = [['p', 'Pendentes'], ['a', 'Aprovados'], ['d', 'Descartados']].map(([id, label]) => ({ label, count: cnt(id), bg: s.tab === id ? '#38383f' : 'transparent', fg: s.tab === id ? '#f5f6f8' : '#8f929d', go: () => this.setState({ tab: id, sel: null, cview: 'normal', playing: false }) }));
+    const cards = list.map(x => ({ ...x, ...this.chip(x.motivo), thumb: this.gradient(x.hue, x.id.length * 7 + x.score), durL: this.mmss(x.dur), score: x.score, scoreColor: this.scoreColor(x.score), expired: x.exp, pick: () => this.pickClip(x.id),
+      bgc: c && c.id === x.id ? '#141a30' : '#17171a', border: c && c.id === x.id ? '#2f5bff' : 'transparent', anim: x.fresh ? 'alxIn .4s ease-out' : 'none', op: x.exp ? 0.65 : 1 }));
+    const v = { tabs, cards, listEmpty: list.length === 0, hasNew: s.newCount > 0, newLabel: s.newCount + (s.newCount === 1 ? ' novo' : ' novos'), seeNew: () => this.setState({ newCount: 0, tab: 'p', cview: 'normal' }) };
+    v.hasSel = !!c; v.noSel = !c;
+    v.keys = [{ k: 'A', l: 'Aprovar' }, { k: 'D', l: 'Descartar' }, { k: 'J / K', l: 'Próximo / anterior' }, { k: 'Espaço', l: 'Reproduzir' }];
+    v.stripRef = this.stripRef;
+    if (c) {
+      const n = c.dur + 10, W = 440, H = 130, max = c.top * 1.12;
+      const sorted = [...c.series].sort((a, b) => a - b), base = sorted[Math.floor(sorted.length * 0.4)], peak = c.series[c.pk];
+      const X = (k) => (k / (n - 1)) * W, Y = (val) => H - 8 - (val / max) * (H - 26);
+      const pts = c.series.map((val, k) => `${X(k).toFixed(1)} ${Y(val).toFixed(1)}`);
+      const line = 'M' + pts.join(' L'), area = line + ` L${W} ${H} L0 ${H} Z`;
+      const cx0 = X(c.s + 5), cx1 = X(c.e + 5), tt = Math.min(c.e, Math.max(c.s, s.t));
+      v.chart = { line, area, coreX: cx0, coreW: cx1 - cx0, baseY: Y(base), pkX: X(c.pk), pkY: Y(peak), px: X(tt + 5), base, peak, ratio: (peak / base).toFixed(1).replace('.', ',') };
+      const bars = c.series.map((val, k) => { const t = k - 5; const inSel = t >= c.s && t < c.e, inCore = t >= 0 && t < c.dur; return { h: Math.max(8, (val / max) * 100), bg: inSel ? '#4067ff' : inCore ? '#4a5270' : '#38383f' }; });
+      const pc = (t) => ((t + 5) / n) * 100, f1 = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1).replace('.', ',') + ' s';
+      v.strip = { bars, sP: pc(c.s), eP: pc(c.e), eRP: 100 - pc(c.e), pP: pc(tt), zeroP: pc(0), durP: pc(c.dur), s: c.s, e: c.e, sL: f1(c.s), eL: f1(c.e - c.dur), dL: (c.e - c.s).toFixed(1).replace('.', ',') + ' s' };
+      const mag = Math.round(c.series[c.pk] / base);
+      v.sel = { ...c, ...this.chip(c.motivo), scene: this.gradient(c.hue, c.score), durExact: this.mmss(c.e - c.s) + ' de duração', canApprove: !c.exp && c.st !== 'a',
+        why: c.motivo === 'Risada' ? 'Risada coletiva detectada.' : 'Pico de chat detectado.' };
+      const exp = !!c.exp, load = s.cview === 'carregando';
+      v.pLoading = load && !exp; v.pExpired = exp; v.pOk = !load && !exp;
+      v.notPlaying = !s.playing; v.progress = ((tt - c.s) / (c.e - c.s)) * 100; v.tcNow = this.mmss(tt - c.s); v.tcLen = this.mmss(c.e - c.s);
+    } else { v.chart = {}; v.strip = {}; v.sel = {}; v.pOk = false; v.pLoading = false; v.pExpired = false; }
+    Object.assign(v, {
+      approve: () => this.review('a', 'Corte aprovado'), discard: () => this.review('d', 'Corte descartado'), openEditor: () => this.openInEditor(),
+      togglePlay: () => this.setState({ playing: !s.playing }), resetAdj: () => c && this.setState({ clips: s.clips.map(x => x.id === c.id ? { ...x, s: 0, e: x.dur, adj: false } : x) }),
+      dragStart: (e) => this.dragStrip('s', e), dragEnd: (e) => this.dragStrip('e', e), keyStart: (e) => this.nudge('s', 0, e), keyEnd: (e) => this.nudge('e', 0, e),
+    });
+    return v;
+  }
+
+  setProf(patch) { this.setState({ profile: { ...this.state.profile, ...patch } }); }
+  rvPerfil() {
+    const p = this.state.profile, P = this.setProf.bind(this);
+    const kinds = [
+      { key: 'pico', label: 'Pico de chat', desc: 'O chat acelera de repente.', soon: false },
+      { key: 'risada', label: 'Risada', desc: 'Sequências de “kkkkk” e emotes de riso.', soon: true },
+      { key: 'grito', label: 'Grito', desc: 'Volume da voz sobe de repente.', soon: true },
+    ].map(k => { const on = !k.soon && p[k.key]; return { ...k, on, op: k.soon ? 0.6 : 1, track: on ? '#2f5bff' : '#45454d', knob: on ? 21 : 3, knobBg: on ? '#ffffff' : '#b4b6bf', toggle: () => k.soon ? this.say('Esse tipo chega em breve') : P({ [k.key]: !p[k.key] }) }; });
+    const S = (key, label, hint, min, max, step, unit) => ({ label, hint, val: p[key] + ' ' + unit, minus: () => P({ [key]: Math.max(min, p[key] - step) }), plus: () => P({ [key]: Math.min(max, p[key] + step) }) });
+    const steppers = [
+      S('dmin', 'Duração mínima', 'Cortes mais curtos são ignorados', 5, p.dmax - 5, 5, 's'), S('dmax', 'Duração máxima', 'A IA nunca passa disso', p.dmin + 5, 90, 5, 's'),
+      S('before', 'Margem antes do pico', 'Contexto para a piada ou jogada', 0, 20, 1, 's'), S('after', 'Margem depois do pico', 'Tempo para a reação', 0, 20, 1, 's'),
+      S('gap', 'Intervalo mínimo entre cortes', 'Evita cortes quase iguais', 10, 300, 10, 's'),
+    ];
+    const rate = Math.max(1, Math.min(Math.round(1.5 + p.sens * 0.11), Math.floor(3600 / (p.gap + (p.dmin + p.dmax) / 2))));
+    return { kinds, steppers, sens: p.sens, setSens: (e) => P({ sens: +e.target.value }), rate, rate4: rate * 4, reviewMin: Math.max(1, Math.round(rate * 4 * 10 / 60)),
+      rateBars: Array.from({ length: 14 }, (_, i) => ({ bg: i < rate ? '#2f5bff' : '#2c2c32' })), dminL: p.dmin + ' s', dmaxL: p.dmax + ' s',
+      fmts: ['9:16', '16:9'].map(f => ({ label: f, bg: p.fmt === f ? '#2f5bff' : 'transparent', fg: p.fmt === f ? '#ffffff' : '#b4b6bf', go: () => P({ fmt: f }) })),
+      saveProfile: () => this.say('Perfil salvo'), resetProfile: () => { this.setState({ profile: this.defProfile() }); this.say('Perfil restaurado'); } };
+  }
+  rvProjetos() {
+    const s = this.state, q = s.pq.trim().toLowerCase();
+    let l = s.projects.filter(p => !q || p.name.toLowerCase().includes(q) || p.canal.includes(q));
+    if (s.psort === 'nome') l = [...l].sort((a, b) => a.name.localeCompare(b.name)); else if (s.psort === 'situacao') l = [...l].sort((a, b) => a.st.localeCompare(b.st));
+    const projects = l.map((p, i) => ({ ...p, thumb: this.gradient(p.hue, i * 11 + p.dur), durL: this.mmss(p.dur), chipBg: p.st === 'Exportado' ? 'rgba(95,211,141,.9)' : 'rgba(242,193,78,.92)', chipFg: '#1a1305', open: () => this.go('editor') }));
+    return { projects, projEmpty: l.length === 0, pq: s.pq, psort: s.psort, setPq: (e) => this.setState({ pq: e.target.value }), setSort: (e) => this.setState({ psort: e.target.value }) };
+  }
+  rvCreditos() {
+    const s = this.state; let bal = s.credits;
+    const rows = s.ledger.map((r, i) => { const row = { ...r, vL: (r.v > 0 ? '+' : '−') + Math.abs(r.v), color: r.v > 0 ? '#7ee3a6' : '#f5f6f8', bal, anim: r.fresh ? 'alxIn .4s' : 'none' }; bal -= r.v; return row; });
+    return { ledgerRows: rows, askAdmin: () => this.say('Mensagem enviada ao administrador') };
+  }
+
+  cropRef = React.createRef();
+  tlRef = React.createRef();
+  wide(h) { const H = 205 + (h % 50); return `radial-gradient(circle at 16% 62%,hsla(${H + 15},80%,72%,.55) 0 9%,transparent 10%),radial-gradient(circle at 50% 38%,hsla(${H - 10},70%,66%,.45) 0 13%,transparent 14%),radial-gradient(circle at 84% 66%,hsla(${H + 25},60%,70%,.45) 0 8%,transparent 9%),repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 36px),linear-gradient(110deg,hsl(${H},52%,34%),hsl(${H + 20},45%,13%))`; }
+  buildEd(o) {
+    const L = o.len, caps = ['Não, não, não… espera!', 'Isso não pode ser real', 'Olha o que ele fez agora', 'Chat, vocês viram isso?', 'Eu vou passar mal kkkkk'];
+    const tl = {
+      video: [{ id: 'v1', tr: 'video', name: 'Corte original · @' + o.canal, s: 0, l: L, o: 'IA', cx: 50, cy: 50, zoom: 100, vol: 100, fi: 0, fo: 0.5 }],
+      audio: [{ id: 'a1', tr: 'audio', name: 'Áudio do corte', s: 0, l: L, o: 'IA', vol: 100, fi: 0, fo: 1 }],
+      text: [{ id: 't1', tr: 'text', name: 'Texto', txt: 'Chegou o pico!', s: +(L * 0.36).toFixed(1), l: 5, color: '#ffd24a', size: 30, pos: 'top', o: 'Você' }],
+      caption: [],
+    };
+    const seg = L / 5; for (let i = 0; i < 5; i++) tl.caption.push({ id: 'k' + i, tr: 'caption', name: 'Legenda', txt: caps[i], s: +(i * seg).toFixed(1), l: +(seg - 0.4).toFixed(1), o: i === 2 ? 'Você' : 'IA' });
+    return { name: (o.motivo === 'Risada' ? 'Risada' : 'Pico') + ' de ' + o.score + ' · ' + o.canal, origin: o, hue: o.hue, total: L, pps: 30, sel: 'v1', tl, capStyle: { font: 'Bricolage Grotesque', color: '#ffffff', outline: true, pos: 'bottom', size: 20 } };
+  }
+  findClip(ed, id) { for (const tr of ['video', 'audio', 'text', 'caption']) { const c = ed.tl[tr].find(x => x.id === id); if (c) return c; } return null; }
+  edSel() { const ed = this.state.ed; return ed.sel ? this.findClip(ed, ed.sel) : null; }
+  curVideo() { const s = this.state, sc = this.edSel(); if (sc && sc.tr === 'video') return sc; return s.ed.tl.video.find(c => s.et >= c.s && s.et < c.s + c.l) || s.ed.tl.video[0] || null; }
+  edit(fn, key) {
+    const s = this.state, now = Date.now(), merge = key && this._lk === key && now - this._lt < 1000;
+    this._lk = key || null; this._lt = now;
+    const next = fn(JSON.parse(JSON.stringify(s.ed)));
+    this.setState({ ed: next, past: merge ? s.past : [...s.past.slice(-40), s.ed], future: merge ? s.future : [] });
+    this.markSaved();
+  }
+  markSaved() { this.setState({ saved: 'Salvando…' }); clearTimeout(this._sv); this._sv = setTimeout(() => this.setState({ saved: 'Salvo agora' }), 700); }
+  undo() { const s = this.state; if (!s.past.length) return; this.setState({ ed: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.ed, ...s.future] }); this.markSaved(); }
+  redo() { const s = this.state; if (!s.future.length) return; this.setState({ ed: s.future[0], future: s.future.slice(1), past: [...s.past, s.ed] }); this.markSaved(); }
+  updSel(patch) { const id = this.state.ed.sel; if (!id) return; this.edit(ed => { const c = this.findClip(ed, id); Object.assign(c, patch); c.o = 'Você'; return ed; }, 'u' + id + Object.keys(patch)[0]); }
+  updCap(patch) { this.edit(ed => { Object.assign(ed.capStyle, patch); return ed; }, 'cap' + Object.keys(patch)[0]); }
+  selectClip(id) { this.setState({ ed: { ...this.state.ed, sel: id } }); }
+  splitClip() {
+    const s = this.state, et = s.et; let t = this.edSel();
+    if (!(t && et > t.s + 0.3 && et < t.s + t.l - 0.3)) t = ['video', 'audio', 'text', 'caption'].flatMap(tr => s.ed.tl[tr]).find(c => c.tr === 'video' && et > c.s + 0.3 && et < c.s + c.l - 0.3);
+    if (!t) return this.say('Posicione o playhead dentro de um clipe');
+    const tid = t.id, tr = t.tr;
+    this.edit(ed => { const arr = ed.tl[tr], i = arr.findIndex(x => x.id === tid), a = arr[i]; const b = { ...a, id: a.id + 'x' + (Date.now() % 10000), s: +et.toFixed(2), l: +(a.s + a.l - et).toFixed(2), o: 'Você' }; a.l = +(et - a.s).toFixed(2); a.o = 'Você'; arr.splice(i + 1, 0, b); ed.sel = b.id; return ed; });
+    this.say('Clipe dividido em ' + this.mmss(et));
+  }
+  delClip() { const c = this.edSel(); if (!c) return; this.edit(ed => { ed.tl[c.tr] = ed.tl[c.tr].filter(x => x.id !== c.id); ed.sel = null; return ed; }); this.say('Clipe excluído', () => this.undo()); }
+  addText() { const s = this.state, id = 't' + Date.now() % 100000; this.edit(ed => { ed.tl.text.push({ id, tr: 'text', name: 'Texto', txt: 'Novo texto', s: Math.min(s.et, ed.total - 2), l: Math.min(4, ed.total - s.et), color: '#ffffff', size: 28, pos: 'center', o: 'Você' }); ed.sel = id; return ed; }); }
+  dragClip(id, mode, e) {
+    e.preventDefault(); e.stopPropagation();
+    const ed0 = this.state.ed, c0 = this.findClip(ed0, id), sx = e.clientX, o = { s: c0.s, l: c0.l }, total = ed0.total, pps = ed0.pps, key = 'drag' + id + sx;
+    this.setState({ ed: { ...ed0, sel: id } });
+    const mv = (ev) => {
+      const dx = Math.round(((ev.clientX - sx) / pps) * 10) / 10; if (Math.abs(dx) < 0.1) return;
+      this.edit(ed => { const c = this.findClip(ed, id);
+        if (mode === 'move') c.s = Math.min(Math.max(o.s + dx, 0), total - o.l);
+        else if (mode === 'l') { const ns = Math.min(Math.max(o.s + dx, 0), o.s + o.l - 0.5); c.s = ns; c.l = o.s + o.l - ns; }
+        else c.l = Math.min(Math.max(o.l + dx, 0.5), total - o.s);
+        c.s = +c.s.toFixed(2); c.l = +c.l.toFixed(2); c.o = 'Você'; return ed; }, key);
+    };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }
+  scrub(e) {
+    const total = this.state.ed.total, pps = this.state.ed.pps;
+    const mv = (ev) => { const el = this.tlRef.current; if (!el) return; const r = el.getBoundingClientRect(); this.setState({ et: +Math.min(total, Math.max(0, (ev.clientX - r.left) / pps)).toFixed(2) }); };
+    mv(e); const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }
+  dragCrop(e) {
+    e.preventDefault(); const v = this.curVideo(); if (!v) return; const box = this.cropRef.current.getBoundingClientRect(), z = v.zoom / 100, cw = 31.64 / z, ch = 100 / z, sx = e.clientX, sy = e.clientY, o = { cx: v.cx, cy: v.cy }, id = v.id;
+    const cl = (x) => Math.min(100, Math.max(0, Math.round(x)));
+    const mv = (ev) => {
+      const dxp = ((ev.clientX - sx) / box.width) * 100, dyp = ((ev.clientY - sy) / box.height) * 100;
+      this.edit(ed => { const c = this.findClip(ed, id); c.cx = cl(o.cx + (dxp / (100 - cw)) * 100); if (ch < 99.9) c.cy = cl(o.cy + (dyp / (100 - ch)) * 100); c.o = 'Você'; return ed; }, 'crop' + id + sx);
+    };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }
+
+  rvEditor() {
+    const s = this.state, ed = s.ed, tl = ed.tl, pps = ed.pps, total = ed.total, et = s.et, cs = ed.capStyle;
+    const selc = this.edSel(), act = (tr) => tl[tr].filter(c => et >= c.s && et < c.s + c.l);
+    const OB = { IA: ['rgba(255,255,255,.18)', '#d6d8de'], 'Você': ['rgba(47,91,255,.2)', '#8fa8ff'] }, ob = (o) => ({ oBg: OB[o][0], oFg: OB[o][1] });
+    const sceneBg = this.wide(ed.hue), av = act('video')[0], vsel = this.curVideo();
+    let crop = { l: 0, t: 0, w: 31, h: 100, zoomL: '' };
+    if (vsel) { const z = vsel.zoom / 100, cw = 31.64 / z, ch = 100 / z; crop = { l: (vsel.cx / 100) * (100 - cw), t: (vsel.cy / 100) * (100 - ch), w: cw, h: ch, zoomL: 'zoom ' + vsel.zoom + '%' }; }
+    let prevScene = 'position:absolute;inset:0;background:#000';
+    if (av) {
+      const z = av.zoom / 100, cw = 31.64 / z, ch = 100 / z, cl = (av.cx / 100) * (100 - cw), ct = (av.cy / 100) * (100 - ch), sw = 10000 / cw, sh = 10000 / ch;
+      let op = 1; if (av.fi > 0) op = Math.min(op, (et - av.s) / av.fi); if (av.fo > 0) op = Math.min(op, (av.s + av.l - et) / av.fo); op = Math.max(0, Math.min(1, op));
+      prevScene = `position:absolute;left:${-(cl / 100) * sw}%;top:${-(ct / 100) * sh}%;width:${sw}%;height:${sh}%;background:${sceneBg};opacity:${op}`;
+    }
+    const posCss = (p) => p === 'top' ? 'top:9%' : p === 'center' ? 'top:50%;transform:translateY(-50%)' : 'bottom:14%';
+    const prevTexts = act('text').map(c => ({ txt: c.txt, style: `position:absolute;left:8%;right:8%;text-align:center;font-family:'Bricolage Grotesque';font-weight:800;font-size:${c.size}px;line-height:1.1;color:${c.color};text-shadow:0 2px 8px rgba(0,0,0,.65);${posCss(c.pos)}` }));
+    const capA = act('caption')[0];
+    const capStyleStr = `position:absolute;left:8%;right:8%;text-align:center;font-family:'${cs.font}';font-weight:800;font-size:${cs.size}px;line-height:1.15;color:${cs.color};text-shadow:${cs.outline ? '-1.5px 0 #000,1.5px 0 #000,0 -1.5px #000,0 1.5px #000,0 2px 8px rgba(0,0,0,.6)' : '0 1px 4px rgba(0,0,0,.5)'};${posCss(cs.pos)}`;
+    const TR = [['video', 'Vídeo', 54, '#25384a', '#4d86b3'], ['audio', 'Áudio', 42, '#223d31', '#4fa07a'], ['text', 'Texto', 38, '#47341f', '#d99a4a'], ['caption', 'Legenda', 38, '#3a2f4b', '#9f86cf']];
+    const tracks = TR.map(([id, name, hh, bg, bd]) => ({ name, h: hh, clips: tl[id].map(c => ({ ...c, ...ob(c.o), left: c.s * pps, width: Math.max(14, c.l * pps - 2), label: c.tr === 'text' || c.tr === 'caption' ? c.txt : c.name, bg, border: selc && selc.id === c.id ? '#f5f6f8' : bd, outline: selc && selc.id === c.id ? '2px solid rgba(243,238,232,.35)' : 'none', edge: 'rgba(255,255,255,.07)',
+      down: (e) => this.dragClip(c.id, 'move', e), trimL: (e) => this.dragClip(c.id, 'l', e), trimR: (e) => this.dragClip(c.id, 'r', e) })) }));
+    const ticks = [], tickLabels = [], step = pps >= 28 ? 2 : pps >= 20 ? 4 : 5;
+    for (let i = 0; i <= total; i++) { ticks.push({ left: i * pps, h: i % step === 0 ? 12 : 6 }); if (i % step === 0) tickLabels.push({ left: i * pps, label: this.mmss(i) }); }
+    const mt = s.mediaTab;
+    const fmtT = (c) => this.mmss(c.s) + ' – ' + this.mmss(c.s + c.l);
+    const v = {
+      ed, saved: s.saved, savedDot: s.saved === 'Salvando…' ? '#f2c14e' : '#5fd38d', totalL: this.mmss(total), tcNow: this.mmss(et), sceneBg, crop, prevScene, prevTexts, hasCap: !!capA, capText: capA ? capA.txt : '', capStyleStr,
+      cropRef: this.cropRef, tlRef: this.tlRef, tracks, ticks, tickLabels, tlWidth: total * pps + 60, phX: et * pps, pps,
+      setPps: (e) => this.setState({ ed: { ...ed, pps: +e.target.value } }), scrub: (e) => this.scrub(e), dragCrop: (e) => this.dragCrop(e),
+      undo: () => this.undo(), redo: () => this.redo(), undoOp: s.past.length ? 1 : 0.35, redoOp: s.future.length ? 1 : 0.35,
+      setName: (e) => this.setState({ ed: { ...ed, name: e.target.value } }), backToCortes: () => this.go('cortes'),
+      versionsOpen: s.versionsOpen, toggleVersions: () => this.setState({ versionsOpen: !s.versionsOpen }),
+      versions: [['Você', 'Versão atual', 'agora', true], ['Você', 'Legenda editada', 'há 2 min'], ['Você', 'Texto “Chegou o pico!” adicionado', 'há 3 min'], ['IA', 'Projeto gerado pela IA', 'há 4 min · v1', false, true]].map(([o, label, when, cur, canRestore]) => ({ o, label, when, canRestore: !!canRestore, bg: cur ? '#16203f' : 'transparent', ...ob(o) })),
+      restoreAI: () => { this.setState({ ed: { ...this.buildEd(ed.origin), name: ed.name }, past: [...s.past, ed], future: [], versionsOpen: false }); this.say('Voltamos à versão gerada pela IA'); },
+      mediaTabs: [['midia', 'Mídia'], ['texto', 'Texto'], ['legendas', 'Legendas']].map(([id, label]) => ({ label, bd: mt === id ? '#2f5bff' : 'transparent', fg: mt === id ? '#f5f6f8' : '#8f929d', go: () => this.setState({ mediaTab: id }) })),
+      tabMidia: mt === 'midia', tabTexto: mt === 'texto', tabLegendas: mt === 'legendas',
+      pickVideo: () => this.selectClip(tl.video[0] ? tl.video[0].id : null), pickAudio: () => this.selectClip(tl.audio[0] ? tl.audio[0].id : null), addText: () => this.addText(),
+      textItems: tl.text.map(c => ({ txt: c.txt, when: fmtT(c), bg: selc && selc.id === c.id ? '#16203f' : '#1c1c20', bd: selc && selc.id === c.id ? '#2f5bff' : '#2c2c32', pick: () => this.selectClip(c.id) })),
+      capItems: tl.caption.map(c => ({ txt: c.txt, when: fmtT(c), o: c.o, oFg: OB[c.o][1], bg: selc && selc.id === c.id ? '#16203f' : '#1c1c20', bd: selc && selc.id === c.id ? '#2f5bff' : '#2c2c32', pick: () => this.selectClip(c.id) })),
+      seekStart: () => this.setState({ et: 0 }), edPlay: () => this.setState({ playing: !s.playing }), playGlyph: s.playing ? '❚❚' : '▶',
+      splitClip: () => this.splitClip(), delClip: () => this.delClip(),
+      hasClip: !!selc, noClip: !selc, clip: {}, fields: [], swatches: [], posOpts: [], fontOpts: [], showTextCtl: false, isCapSel: false, outlineOn: cs.outline, outlineTrack: cs.outline ? '#2f5bff' : '#45454d', outlineKnob: cs.outline ? 20 : 3,
+      toggleOutline: () => this.updCap({ outline: !cs.outline }), setClipText: (e) => this.updSel({ txt: e.target.value }),
+    };
+    if (selc) {
+      const isCap = selc.tr === 'caption', isTxt = selc.tr === 'text';
+      v.clip = { ...selc, ...ob(selc.o), trLabel: { video: 'Vídeo', audio: 'Áudio', text: 'Texto', caption: 'Legenda' }[selc.tr], name: isTxt || isCap ? (selc.txt || selc.name) : selc.name, originNote: selc.o === 'IA' ? 'Criado pela IA. Qualquer ajuste seu marca este clipe como “Você”.' : 'Você editou este clipe. A versão da IA continua no histórico.' };
+      v.showTextCtl = isCap || isTxt; v.isCapSel = isCap;
+      const F = (key, label, min, max, step, unit, src) => ({ label, min, max, step, value: (src || selc)[key], disp: (src || selc)[key] + unit, set: (e) => src ? this.updCap({ [key]: +e.target.value }) : this.updSel({ [key]: +e.target.value }) });
+      if (selc.tr === 'video') v.fields = [F('cx', 'Posição horizontal', 0, 100, 1, '%'), F('cy', 'Posição vertical', 0, 100, 1, '%'), F('zoom', 'Zoom', 100, 250, 5, '%'), F('vol', 'Volume', 0, 100, 1, '%'), F('fi', 'Fade de entrada', 0, 3, 0.5, ' s'), F('fo', 'Fade de saída', 0, 3, 0.5, ' s')];
+      else if (selc.tr === 'audio') v.fields = [F('vol', 'Volume', 0, 100, 1, '%'), F('fi', 'Fade de entrada', 0, 3, 0.5, ' s'), F('fo', 'Fade de saída', 0, 3, 0.5, ' s')];
+      else if (isTxt) v.fields = [F('size', 'Tamanho', 16, 48, 1, ' px')];
+      else v.fields = [F('size', 'Tamanho', 14, 32, 1, ' px', cs)];
+      const cur = isCap ? cs.color : selc.color, curPos = isCap ? cs.pos : selc.pos, setC = (p) => isCap ? this.updCap(p) : this.updSel(p);
+      v.swatches = ['#ffffff', '#ffd24a', '#2f5bff', '#9aa0ad'].map(c => ({ c, bd: cur === c ? '#f5f6f8' : 'transparent', go: () => setC({ color: c }) }));
+      v.posOpts = [['top', 'Topo'], ['center', 'Centro'], ['bottom', 'Base']].map(([p, label]) => ({ label, bg: curPos === p ? '#38383f' : 'transparent', fg: curPos === p ? '#f5f6f8' : '#8f929d', go: () => setC({ pos: p }) }));
+      v.fontOpts = [['Bricolage Grotesque', 'Display'], ['Hanken Grotesk', 'Neutra'], ['JetBrains Mono', 'Mono']].map(([f, label]) => ({ label, ff: "'" + f + "'", bg: cs.font === f ? '#38383f' : 'transparent', fg: cs.font === f ? '#f5f6f8' : '#8f929d', go: () => this.updCap({ font: f }) }));
+    }
+    // exportação
+    const xs = s.xState, bal = xs === 'done' ? (s.xPaid ? s.credits : s.credits - 4) : s.credits, fmt = s.xFmt.replace(':', 'x');
+    const steps = s.xProg < 30 ? 'Preparando cenas…' : s.xProg < 60 ? 'Renderizando vídeo…' : s.xProg < 85 ? 'Gravando legendas…' : 'Finalizando o MP4…';
+    Object.assign(v, {
+      xOpen: s.xOpen, xConfirm: xs === 'confirm', xProgress: xs === 'progress', xDone: xs === 'done', xNoCredit: xs === 'nocredit', xFail: xs === 'fail', xBalance: bal,
+      xFmts: [['9:16', 'Shorts, Reels, TikTok'], ['16:9', 'YouTube, horizontal']].map(([f, sub]) => ({ label: f, sub, bg: s.xFmt === f ? 'rgba(47,91,255,.12)' : '#1c1c20', bd: s.xFmt === f ? '#2f5bff' : '#2c2c32', go: () => this.setState({ xFmt: f }) })),
+      xStep: steps, xPct: s.xProg, xPctL: Math.round(s.xProg) + '%', xFile: ed.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '_' + fmt + '.mp4',
+      openExport: () => this.setState({ xOpen: true, xState: s.credits < 4 ? 'nocredit' : 'confirm', xAuto: false, versionsOpen: false, playing: false }),
+      closeX: () => this.setState({ xOpen: false, xState: 'confirm', xAuto: false }),
+      doExport: () => this.setState({ xState: 'progress', xProg: 0, xAuto: true }), retryX: () => this.setState({ xState: 'progress', xProg: 0, xAuto: true }),
+      download: () => this.say('Download iniciado (protótipo)'),
+    });
+    return v;
+  }
+
+  rvAdmin() {
+    const s = this.state, t = s.adminTab, N = (n, d) => n.toLocaleString('pt-BR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }), U = (n, d) => 'US$ ' + N(n, d), R = (n) => 'R$ ' + N(n), pct = (n) => N(n, 1) + '%';
+    const Q = { visao: ['Estamos ganhando dinheiro e quanto vou pagar até o fim do mês?', 'Mês de novembro, até o dia 23 · previsão linear até 30 nov'], clientes: ['Quem está me dando prejuízo?', 'Novembro, até o dia 23'], 'ao-vivo': ['As lives monitoradas estão saudáveis?', 'Atualizado há 3 s'], jobs: ['Tem algo travado?', 'Atualizado há 5 s'], usuarios: ['Quem precisa de ajuste?', 'Contas ativas e suspensas'], alertas: ['Quando devo ser avisado, e quando pausar?', 'Vale a partir de dezembro'] };
+    const FX = 5.4, v = { aTitle: 'Admin', aQuestion: Q[t][0], aPeriod: Q[t][1], aVisao: t === 'visao', aPagar: t === 'visao', aClientes: t === 'clientes', aAoVivo: t === 'ao-vivo', aJobs: t === 'jobs', aUsuarios: t === 'usuarios', aAlertas: t === 'alertas' };
+    const good = ['rgba(95,211,141,.16)', '#7ee3a6'], bad = ['rgba(255,100,100,.16)', '#ff9a9a'], mid = ['rgba(242,193,78,.16)', '#f6d78a'];
+    // 1 visão
+    const rev = 14280, cost = 1412, margin = ((rev - cost * FX) / rev) * 100;
+    v.kpis = [
+      { label: 'Receita', tag: '', value: R(rev), sub: 'assinaturas e créditos pagos', delta: '+9,8%', dBg: good[0], dFg: good[1], prev: R(13005) },
+      { label: 'Custo total', tag: 'est.', value: U(cost), sub: '≈ ' + R(cost * FX) + ' no câmbio de 5,40', delta: '+14,2%', dBg: mid[0], dFg: mid[1], prev: U(1236) },
+      { label: 'Margem', tag: 'est.', value: pct(margin), sub: 'receita menos custo, sobre a receita', delta: '−2,1 pp', dBg: bad[0], dFg: bad[1], prev: '48,7%' },
+    ];
+    const rw = Array.from({ length: 23 }, (_, i) => 1 + 0.18 * Math.sin(i * 0.9) + (i % 7 === 5 ? 0.25 : 0) + i * 0.012), cw = rw.map((x, i) => x * (0.85 + 0.16 * Math.cos(i * 1.3)));
+    const sr = rw.reduce((a, b) => a + b, 0), sc2 = cw.reduce((a, b) => a + b, 0), RV = rw.map(x => x * rev / sr), CV = cw.map(x => x * cost * FX / sc2), mx = Math.max(...RV, ...CV);
+    v.days = RV.map((x, i) => ({ rev: (x / mx) * 100, cost: (CV[i] / mx) * 100, title: 'Dia ' + (i + 1) + ': receita ' + R(x) + ' · custo est. ' + R(CV[i]) }));
+    // 2 a pagar
+    const L = s.limits, PV = [['Voz (transcrição)', 'pago por minuto de áudio', 412, 538, L.voz], ['Vídeo por IA', 'pago por prévia e render', 318, 415, L.video], ['VPS', 'valor fixo mensal', 486, 520, L.vps], ['Armazenamento', 'pago por GB retido', 196, 265, L.arm]];
+    v.providers = PV.map(([name, note, acc, fc, lim]) => { const st = fc > lim ? ['Vai estourar', ...bad] : fc > lim * 0.9 ? ['Perto do limite', ...mid] : ['Dentro do limite', ...good]; return { name, note, acc: U(acc), fc: U(fc), limit: U(lim), accW: Math.min(100, (acc / lim) * 100), fcW: Math.min(100, (fc / lim) * 100), accDash: (Math.min(1, acc / lim) * 301.59).toFixed(1) + ' 301.59', fcDash: (Math.min(1, fc / lim) * 301.59).toFixed(1) + ' 301.59', accPct: Math.round((acc / lim) * 100) + '%', fcBg: fc > lim ? '#ff6464' : fc > lim * 0.9 ? '#f2c14e' : '#5fd38d', chip: st[0], chipBg: st[1], chipFg: st[2] }; });
+    const over = PV.filter(p => p[3] > p[4]).length;
+    v.payAcc = U(PV.reduce((a, p) => a + p[2], 0)); v.payFc = U(PV.reduce((a, p) => a + p[3], 0)); v.payOver = over + ' de 4'; v.payOverColor = over ? '#ff9a9a' : '#7ee3a6';
+    // 3 clientes
+    const C = [['mestre_do_pix', 'Studio', 58, 96, 24, 38.2, 299], ['gaulesa_fake', 'Studio', 71, 142, 38, 44.9, 299], ['nina_plays_br', 'Editor', 40, 71, 12, 21.5, 149], ['live_do_zeca', 'Business', 190, 410, 95, 168, 699], ['tati_clipa', 'Pro', 33, 55, 20, 9.8, 79], ['duo_da_madruga', 'Business', 120, 260, 61, 98.4, 699], ['clipador_x', 'Editor', 99, 188, 9, 79.8, 149], ['vivi_stream_fake', 'Starter', 12, 20, 6, 3.9, 29]].map(r => ({ r, m: ((r[6] - r[5] * FX) / r[6]) * 100 })).sort((a, b) => a.m - b.m);
+    v.clients = C.map(({ r, m }) => ({ name: r[0], plano: r[1], h: r[2] + ' h', cortes: r[3], exp: r[4], custo: U(r[5], 1), rec: R(r[6]), margem: (m < 0 ? '−' : '') + pct(Math.abs(m)), neg: m < 0, bg: m < 0 ? 'rgba(255,100,100,.08)' : 'transparent', bar: m < 0 ? '#ff6464' : 'transparent', mBg: m < 0 ? '#ff6464' : m < 30 ? mid[0] : good[0], mFg: m < 0 ? '#2a0707' : m < 30 ? mid[1] : good[1] }));
+    // 4 ao vivo
+    const W = [['w-01', 'gaulesa_fake', 0, 2, 7, 0, 41], ['w-02', 'mestre_do_pix', 0, 3, 6, 0, 38], ['w-03', 'live_do_zeca', 0, 1, 11, 1, 72], ['w-04', 'duo_da_madruga', 0, 2, 8, 0, 55], ['w-05', 'tati_clipa', 1, 41, 3, 3, 64], ['w-06', 'nina_plays_br', 0, 4, 5, 0, 33], ['w-07', 'vivi_stream_fake', 0, 2, 4, 0, 27], ['w-08', 'clipador_x', 0, 3, 9, 0, 69]];
+    v.workers = W.map(([id, canal, att, sig, cph, fails, load]) => ({ id, canal, health: att ? 'Atenção' : 'Saudável', fg: att ? '#f2c14e' : '#5fd38d', signal: 'há ' + sig + ' s', sigColor: att ? '#f6d78a' : '#b4b6bf', cph, fails, failColor: fails > 1 ? '#ff9a9a' : '#b4b6bf', load }));
+    v.liveKpis = [{ label: 'Lives monitoradas agora', value: '14', color: '#f5f6f8' }, { label: 'Saudáveis', value: '13', color: '#7ee3a6' }, { label: 'Pedem atenção', value: '1', color: '#f2c14e' }, { label: 'Cortes por hora (média)', value: '6,2', color: '#f5f6f8' }];
+    // 5 jobs
+    const J = [['rnd-4821', 'Render', 'gaulesa_fake', 'Falhou', '3/3', '4 min', 'timeout no encoder'], ['rnd-4822', 'Render', 'live_do_zeca', 'Rodando', '1/3', '1 min', ''], ['tra-3310', 'Transcrição', 'tati_clipa', 'Falhou', '2/3', '7 min', 'áudio sem sinal'], ['rnd-4823', 'Render', 'nina_plays_br', 'Pendente', '0/3', '30 s', ''], ['det-9071', 'Detecção', 'mestre_do_pix', 'Rodando', '1/3', '12 s', ''], ['rnd-4819', 'Render', 'duo_da_madruga', 'Falhou', '3/3', '11 min', 'sem espaço no disco'], ['tra-3311', 'Transcrição', 'clipador_x', 'Pendente', '0/3', '18 s', ''], ['rnd-4824', 'Render', 'vivi_stream_fake', 'Pendente', '0/3', '9 s', '']];
+    const ST = { Falhou: bad, Rodando: good, Pendente: mid };
+    v.jobs = J.map(([id, tipo, cliente, st0, tent, idade, erro]) => { const rt = !!s.retried[id], st = rt ? 'Pendente' : st0; return { id, tipo, cliente, erro, st, tent: rt ? '0/3' : tent, idade: rt ? 'agora' : idade, bg: ST[st][0], fg: ST[st][1], canRetry: st === 'Falhou', retry: () => { this.setState({ retried: { ...s.retried, [id]: true } }); this.say('Job ' + id + ' reenfileirado'); } }; });
+    const rf = (tipo) => J.filter(j => j[1] === tipo && s.retried[j[0]]).length;
+    v.queues = [['Render', 6, 3, 2], ['Transcrição', 2, 4, 1], ['Detecção', 0, 14, 0]].map(([name, p, r, f]) => { const k = rf(name), ff = f - k; return { name, pend: p + k, run: r, fail: ff, failColor: ff ? '#ff9a9a' : '#b4b6bf' }; });
+    // 6 usuários
+    const users = s.users.map(u => u.name === 'alx_clipador' ? { ...u, saldo: s.credits } : u);
+    v.users = users.map(u => { const sus = u.status === 'Suspensa'; return { ...u, chipBg: sus ? bad[0] : good[0], chipFg: sus ? bad[1] : good[1], bg: s.adminSel === u.name ? '#141a30' : 'transparent', tLabel: sus ? 'Reativar' : 'Suspender', tColor: sus ? '#7ee3a6' : '#ff9a9a',
+      pick: () => this.setState({ adminSel: u.name }), adjust: (e) => { e.stopPropagation(); this.setState({ adjUser: u.name, adjAmt: 50 }); },
+      toggle: (e) => { e.stopPropagation(); this.setState({ users: s.users.map(x => x.name === u.name ? { ...x, status: sus ? 'Ativa' : 'Suspensa' } : x) }); this.say(sus ? '@' + u.name + ' reativada' : '@' + u.name + ' suspensa'); } }; });
+    const pat = [['Ajuste do administrador', 100, '20 nov'], ['Exportação', -4, '21 nov'], ['Monitoramento excedente', -1, '22 nov'], ['Exportação', -4, '22 nov']];
+    v.hist = { name: s.adminSel, rows: (s.adminSel === 'alx_clipador' ? s.ledger.slice(0, 5).map(r => [r.t, r.v, r.d]) : pat).map(([t0, val, d]) => ({ t: t0, d, vL: (val > 0 ? '+' : '−') + Math.abs(val), color: val > 0 ? '#7ee3a6' : '#f5f6f8' })) };
+    const au = users.find(u => u.name === s.adjUser), n = +s.adjAmt || 0;
+    Object.assign(v, { adjOpen: !!au, adjName: au ? au.name : '', adjSaldo: au ? au.saldo : 0, adjAmt: s.adjAmt, adjNew: au ? Math.max(0, au.saldo + n) : 0, setAdjAmt: (e) => this.setState({ adjAmt: e.target.value }),
+      adjPresets: [-10, 10, 50, 100].map(x => ({ label: (x > 0 ? '+' : '−') + Math.abs(x), go: () => this.setState({ adjAmt: x }) })), adjCancel: () => this.setState({ adjUser: null }),
+      adjApply: () => { if (!au || !n) return this.setState({ adjUser: null });
+        const st = { adjUser: null, ...(au.name === 'alx_clipador' ? { credits: Math.max(0, au.saldo + n), ledger: [{ d: '23 nov · agora', t: 'Ajuste do administrador', v: n, ref: 'Ajuste manual', fresh: true }, ...s.ledger] } : { users: s.users.map(x => x.name === au.name ? { ...x, saldo: Math.max(0, x.saldo + n) } : x) }) };
+        this.setState(st); this.say('Saldo de @' + au.name + ' atualizado'); } });
+    // 7 alertas
+    const A = (key, name, note, step, fmt) => ({ name, note, val: fmt(L[key]), minus: () => this.setState({ limits: { ...L, [key]: Math.max(step, L[key] - step) } }), plus: () => this.setState({ limits: { ...L, [key]: L[key] + step } }),
+      acts: [['alertar', 'Alertar'], ['pausar', 'Pausar automaticamente']].map(([a, label]) => ({ label, bg: s.acts[key] === a ? (a === 'pausar' ? '#2f5bff' : '#38383f') : 'transparent', fg: s.acts[key] === a ? (a === 'pausar' ? '#ffffff' : '#f5f6f8') : '#8f929d', go: () => this.setState({ acts: { ...s.acts, [key]: a } }) })) });
+    v.limitRows = [A('voz', 'Voz (transcrição)', 'limite mensal em US$', 50, U), A('video', 'Vídeo por IA', 'limite mensal em US$', 50, U), A('vps', 'VPS', 'limite mensal em US$', 50, U), A('arm', 'Armazenamento', 'limite mensal em US$', 50, U), A('cli', 'Por cliente', 'custo estimado mensal de cada cliente, em US$', 10, U)];
+    v.saveLimits = () => this.say('Limites salvos');
+    return v;
+  }
+
+  plansData() { return [
+    { id: 'free', name: 'Free', tag: 'Para testar a ideia', price: 0, cred: 20, mon: 1, hrs: 3, gb: 1, res: '720p', wm: true, buf: '10 min', hist: '3 dias', edit: 'Aparar e legendar', seats: 1, sup: 'Comunidade' },
+    { id: 'starter', name: 'Starter', tag: 'Para começar a clipar', price: 29, cred: 100, mon: 1, hrs: 30, gb: 5, res: '1080p', wm: false, buf: '30 min', hist: '30 dias', edit: 'Aparar, legenda e texto', seats: 1, sup: 'E-mail' },
+    { id: 'pro', name: 'Pro', tag: 'Para clipar toda semana', price: 79, cred: 300, mon: 2, hrs: 100, gb: 20, res: '1080p', wm: false, buf: '30 min', hist: '90 dias', edit: 'Linha do tempo completa', seats: 1, sup: 'E-mail' },
+    { id: 'editor', name: 'Editor', tag: 'Para quem edita a fundo', price: 149, cred: 700, mon: 3, hrs: 200, gb: 60, res: '1080p', wm: false, buf: '60 min', hist: '1 ano', edit: 'Completo + estilos salvos', seats: 1, sup: 'Prioritário' },
+    { id: 'studio', name: 'Studio', tag: 'Para canais e times pequenos', price: 299, cred: 1600, mon: 6, hrs: 400, gb: 150, res: '4K', wm: false, buf: '60 min', hist: '1 ano', edit: 'Completo + estilos salvos', seats: 3, sup: 'Prioritário' },
+    { id: 'business', name: 'Business', tag: 'Para agências e redes', price: 699, cred: 4500, mon: 15, hrs: 1000, gb: 500, res: '4K', wm: false, buf: '120 min', hist: 'Ilimitado', edit: 'Completo + estilos salvos', seats: 10, sup: 'Dedicado' },
+  ]; }
+  curPlan() { return this.plansData().find(p => p.id === this.state.plan); }
+  confirmPlan() {
+    const s = this.state, P = this.plansData(), cur = this.curPlan(), t = P.find(p => p.id === s.pmodal); if (!t) return;
+    if (P.indexOf(t) > P.indexOf(cur)) {
+      const diff = t.cred - cur.cred;
+      this.setState({ plan: t.id, nextPlan: null, pmodal: null, credits: s.credits + diff, ledger: [{ d: '23 nov · agora', t: 'Troca de plano', v: diff, ref: cur.name + ' → ' + t.name + ' (simulado)', fresh: true }, ...s.ledger] });
+      this.say('Você agora está no plano ' + t.name);
+    } else {
+      this.setState({ nextPlan: t.id, pmodal: null }); this.say('Mudança para ' + t.name + ' agendada para 30 nov', () => this.setState({ nextPlan: null }));
+    }
+  }
+  rvPlanos() {
+    const s = this.state, P = this.plansData(), ci = P.findIndex(p => p.id === s.plan), cur = P[ci], an = s.billing === 'anual';
+    const N = (n) => n.toLocaleString('pt-BR'), money = (n) => 'R$ ' + N(n), pm = (p) => an ? Math.round(p.price * 0.8) : p.price;
+    const cards = P.map((p, i) => {
+      const isCur = i === ci, up = i > ci, sched = s.nextPlan === p.id, pop = p.id === 'pro' && !isCur, badge = isCur ? 'Seu plano' : pop ? 'Mais popular' : '';
+      const feats = [N(p.cred) + ' créditos por mês', p.mon + (p.mon > 1 ? ' monitores ao mesmo tempo' : ' monitor por vez'), N(p.hrs) + ' h monitoradas por mês', p.gb + ' GB de armazenamento', 'Exportação em ' + p.res + (p.wm ? ', com marca d’água' : ''), p.edit, ...(p.seats > 1 ? [p.seats + ' assentos'] : []), 'Suporte: ' + p.sup.toLowerCase()].map(t => ({ t }));
+      return { ...p, feats, bg: isCur ? '#141a30' : '#141416', bd: isCur ? '#2f5bff' : pop ? '#45454d' : '#2c2c32', hasBadge: !!badge, badge, bdgBg: isCur ? '#2f5bff' : '#f5f6f8', bdgFg: isCur ? '#ffffff' : '#0a0a0b',
+        price: money(pm(p)), hasStrike: an && p.price > 0, strike: money(p.price),
+        billNote: p.price === 0 ? 'Sem cartão, para sempre' : an ? money(pm(p) * 12) + ' cobrados por ano' : 'Cobrança mensal',
+        btn: isCur ? 'Seu plano atual' : sched ? 'Agendado para 30 nov' : up ? 'Fazer upgrade' : 'Mudar para ' + p.name,
+        btnBg: isCur ? '#1c1c20' : sched ? '#1c1c20' : up ? '#2f5bff' : 'transparent', btnFg: isCur ? '#8f929d' : sched ? '#b8c8ff' : '#ffffff', btnBd: up && !isCur ? '#2f5bff' : '#45454d',
+        btnCur: isCur ? 'default' : 'pointer', go: () => { if (isCur) return; if (sched) return this.setState({ nextPlan: null }); this.setState({ pmodal: p.id }); } };
+    });
+    const rows = [['Créditos por mês', p => N(p.cred)], ['Monitores simultâneos', p => p.mon], ['Horas monitoradas por mês', p => N(p.hrs) + ' h'], ['Armazenamento', p => p.gb + ' GB'], ['Qualidade da exportação', p => p.res], ['Marca d’água', p => p.wm ? 'Sim' : 'Não'], ['Buffer da live', p => p.buf], ['Histórico de versões', p => p.hist], ['Editor', p => p.edit], ['Assentos', p => p.seats], ['Suporte', p => p.sup]]
+      .map(([label, f]) => ({ label, cells: P.map((p, i) => ({ v: f(p), bg: i === ci ? 'rgba(47,91,255,.1)' : 'transparent' })) }));
+    const t = P.find(p => p.id === s.pmodal), up = t && P.indexOf(t) > ci, diff = t ? t.cred - cur.cred : 0;
+    const lines = !t ? [] : up
+      ? [{ t: '+' + N(diff) + ' créditos agora. Saldo: ' + N(s.credits) + ' → ' + N(s.credits + diff) }, { t: t.mon + ' monitor(es), ' + N(t.hrs) + ' h e ' + t.gb + ' GB por mês' }, { t: 'Vale já. A cobrança é proporcional aos dias restantes do ciclo.' }]
+      : [{ t: 'A mudança vale a partir de 30 nov, quando o ciclo atual termina.' }, { t: 'Até lá você mantém tudo do ' + cur.name + ' e seus créditos.' }, ...(t.mon < cur.mon ? [{ t: 'Monitores acima de ' + t.mon + ' serão pausados na troca.' }] : [])];
+    const nx = P.find(p => p.id === s.nextPlan);
+    return { isPlanos: s.screen === 'planos', planCards: cards, planHeads: P.map((p, i) => ({ name: p.name, fg: i === ci ? '#8fa8ff' : '#f5f6f8', bg: i === ci ? 'rgba(47,91,255,.1)' : 'transparent' })), planRows: rows,
+      billBtns: [['mensal', 'Mensal'], ['anual', 'Anual · −20%']].map(([id, label]) => ({ label, bg: s.billing === id ? '#38383f' : 'transparent', fg: s.billing === id ? '#f5f6f8' : '#8f929d', go: () => this.setState({ billing: id }) })),
+      hasNext: !!nx, nextNote: nx ? 'Você muda para ' + nx.name + ' em 30 nov.' : '', cancelNext: () => this.setState({ nextPlan: null }),
+      pOpen: !!t, pmTitle: t ? (up ? 'Fazer upgrade para ' : 'Mudar para ') + t.name : '', pmPrice: t ? money(pm(t)) + (t.price ? ' /mês' : '') : '', pmBill: t ? (t.price === 0 ? 'Sem cobrança' : an ? 'Cobrança anual de ' + money(pm(t) * 12) : 'Cobrança mensal') : '', pmLines: lines,
+      pmLabel: t ? (up ? 'Confirmar upgrade' : 'Agendar mudança') : '', pmConfirm: () => this.confirmPlan(), pmCancel: () => this.setState({ pmodal: null }),
+      planName: cur.name, planCred: N(cur.cred), planHrs: cur.hrs, planGB: cur.gb, usedH: Math.round(cur.hrs * 0.62), usedGB: (cur.gb * 0.16).toFixed(1).replace('.', ','),
+      monLim: cur.mon, limMsg: cur.mon + ' de ' + cur.mon + ' monitores em uso.', goPlanos: () => this.go('planos') };
+  }
+
+  /*M_METHODS*/
+
+  rvCore() {
+    const s = this.state, sc = s.screen;
+    const shellScreens = ['monitores', 'cortes', 'projetos', 'perfil', 'creditos', 'planos', 'admin'];
+    const pend = s.clips.filter(c => c.st === 'p').length;
+    const I = {
+      monitores: 'M3 5h18v11H3z M8 20h8 M12 16v4', cortes: 'M4 4h16v16H4z M4 9h16 M9 4v5', projetos: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z',
+      planos: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+      perfil: 'M4 7h10 M18 7h2 M4 17h2 M10 17h10 M14 5v4 M6 15v4', creditos: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v10 M9 10h4.5a1.7 1.7 0 0 1 0 3.5h-3a1.7 1.7 0 0 0 0 3.5H15',
+      a1: 'M4 20V10 M10 20V4 M16 20v-8 M22 20H2', a2: 'M4 6h16v12H4z M4 10h16 M8 15h3', a3: 'M16 20v-2a4 4 0 0 0-8 0v2 M12 12a3.5 3.5 0 1 0 0-.01 M21 20v-1.5a3 3 0 0 0-3-3', a4: 'M3 12h4l3-8 4 16 3-8h4', a5: 'M4 6h16 M4 12h16 M4 18h10', a6: 'M12 12a4 4 0 1 0 0-.01 M4 21a8 8 0 0 1 16 0', a7: 'M12 4l9 16H3z M12 10v4 M12 17v.01',
+    };
+    const mkNav = (items) => items.map(([id, label, icon, active, go, badge]) => ({ label, icon, go, badge, hasBadge: !!badge, bg: active ? '#16203f' : 'transparent', color: active ? '#8fa8ff' : '#b4b6bf' }));
+    let navItems;
+    if (sc === 'admin') {
+      const T = this.adminTabs();
+      navItems = mkNav(T.map((t, i) => [t.id, t.label, I['a' + [1, 3, 4, 5, 6, 7][i]], s.adminTab === t.id, () => this.setState({ adminTab: t.id }), '']));
+    } else {
+      navItems = mkNav([
+        ['monitores', 'Monitores', I.monitores, sc === 'monitores', () => this.go('monitores'), ''],
+        ['cortes', 'Cortes', I.cortes, sc === 'cortes', () => this.go('cortes'), String(pend)],
+        ['projetos', 'Projetos', I.projetos, sc === 'projetos', () => this.go('projetos'), ''],
+        ['perfil', 'Perfil de corte', I.perfil, sc === 'perfil', () => this.go('perfil'), ''],
+        ['creditos', 'Créditos', I.creditos, sc === 'creditos', () => this.go('creditos'), ''],
+        ['planos', 'Planos', I.planos, sc === 'planos', () => this.go('planos'), ''],
+      ]);
+    }
+    const titles = { monitores: 'Monitores', cortes: 'Cortes', projetos: 'Projetos', perfil: 'Perfil de corte', creditos: 'Créditos', planos: 'Planos', admin: 'Admin · ' + (this.adminTabs().find(t => t.id === s.adminTab) || {}).label };
+    const dock = this.dockFor();
+    return {
+      isLogin: sc === 'login', isShell: shellScreens.includes(sc), isAdmin: sc === 'admin', notAdmin: sc !== 'admin',
+      isMonitores: sc === 'monitores', isCortes: sc === 'cortes', isProjetos: sc === 'projetos', isPerfil: sc === 'perfil', isCreditos: sc === 'creditos', isEditor: sc === 'editor', isAdminScreen: sc === 'admin',
+      navItems, pageTitle: titles[sc] || '', credits: s.credits, menuOpen: s.menuOpen,
+      toggleMenu: () => this.setState({ menuOpen: !s.menuOpen }),
+      doLogin: () => this.go('monitores'), doLogout: () => this.go('login'),
+      goMonitores: () => this.go('monitores'), goCreditos: () => this.go('creditos'), goAdmin: () => this.go('admin'),
+      hasToast: !!s.toast, toastMsg: s.toast ? s.toast.msg : '', hasUndo: !!(s.toast && s.toast.undo), toastUndo: () => { if (s.toast && s.toast.undo) s.toast.undo(); this.setState({ toast: null }); },
+      hasDock: dock.length > 0, dockItems: dock.map(d => ({ label: d.label, go: d.go, bg: d.on ? '#2f5bff' : 'transparent', fg: d.on ? '#ffffff' : '#b4b6bf' })),
+    };
+  }
+
+  dockFor() {
+    const s = this.state, sc = s.screen, D = (label, on, go) => ({ label, on, go });
+    if (sc === 'monitores') { const fresh = () => this.mkState().mons; return [
+      D('Normal', s.mons.length > 0 && !s.linkErr, () => this.setState({ mons: fresh(), link: '', linkErr: null })),
+      D('Vazio', s.mons.length === 0, () => this.setState({ mons: [], link: '', linkErr: null })),
+      D('Link inválido', s.linkErr === 'invalido', () => this.setState({ mons: s.mons.length ? s.mons : fresh(), link: 'youtube.com/watch?v=live', linkErr: 'invalido' })),
+      D('Limite atingido', s.linkErr === 'limite', () => this.setState({ mons: fresh(), link: 'twitch.tv/canal_novo', linkErr: 'limite' })),
+    ]; }
+    if (sc === 'cortes') return [
+      D('Normal', s.cview === 'normal' && s.sel !== 'c12', () => this.setState({ cview: 'normal', tab: 'p', sel: 'c1', t: 0 })),
+      D('Lista vazia', s.cview === 'vazio', () => this.setState({ cview: 'vazio', tab: 'p', sel: null })),
+      D('Carregando prévia', s.cview === 'carregando', () => { this.setState({ cview: 'carregando', tab: 'p', sel: 'c1', playing: false }); setTimeout(() => this.state.cview === 'carregando' && this.setState({ cview: 'normal' }), 3500); }),
+      D('Corte expirado', s.sel === 'c12', () => this.setState({ cview: 'normal', tab: 'p', sel: 'c12' })),
+      D('+ Simular corte novo', false, () => this.addClip()),
+    ];
+    if (sc === 'editor') {
+      const X = (label, st, prog) => D(label, s.xOpen && s.xState === st, () => this.setState({ xOpen: true, xState: st, xAuto: false, xProg: prog || 0, xPaid: false }));
+      return [D('Sem janela', !s.xOpen, () => this.setState({ xOpen: false, xState: 'confirm', xAuto: false })), X('Confirmar', 'confirm'), X('Progresso', 'progress', 62), X('Pronto', 'done'), X('Sem créditos', 'nocredit'), X('Falha', 'fail')];
+    }
+    return [];
+  }
+
+  adminTabs() { return [{ id: 'visao', label: 'Painel financeiro' }, { id: 'clientes', label: 'Uso por cliente' }, { id: 'ao-vivo', label: 'Monitores ao vivo' }, { id: 'jobs', label: 'Jobs e filas' }, { id: 'usuarios', label: 'Usuários e créditos' }, { id: 'alertas', label: 'Alertas e limites' }]; }
+
+  rvMonitors() {
+    const s = this.state;
+    const ST = {
+      live: { label: 'Monitorando há 1h 24min', bg: 'rgba(95,211,141,.14)', fg: '#7ee3a6', glyph: '', dot: 'width:8px;height:8px;border-radius:99px;background:#5fd38d;animation:alxPulse 1.6s infinite' },
+      wait: { label: 'Aguardando entrar no ar', bg: 'rgba(242,193,78,.13)', fg: '#f6d78a', glyph: '◔', dot: 'font-size:14px;line-height:1' },
+      pause: { label: 'Pausado', bg: 'rgba(180,182,191,.14)', fg: '#c8cad1', glyph: '❚❚', dot: 'font-size:8px;letter-spacing:-1px' },
+      err: { label: 'Erro de conexão', bg: 'rgba(255,100,100,.14)', fg: '#ff9a9a', glyph: '!', dot: 'font-size:13px;font-weight:900;line-height:1' },
+    };
+    const dec = (m) => {
+      const c = ST[m.st];
+      return { ...m, bg: this.gradient(m.hue, m.hue), statusLabel: c.label, chipBg: c.bg, chipFg: c.fg, glyph: c.glyph, dotStyle: c.dot,
+        detail: m.st === 'err' ? 'Sem sinal desde 14:02 · tentamos 3 vezes' : m.game,
+        retryLabel: m.st === 'err' ? 'Tentar de novo' : 'Retomar',
+        retry: () => this.resumeMon(m.id), open: () => this.go('cortes'), stop: () => this.stopMon(m.id) };
+    };
+    const act = s.mons.filter(m => m.st === 'live' || m.st === 'wait').map(dec);
+    const idle = s.mons.filter(m => m.st === 'pause' || m.st === 'err').map(dec);
+    act.forEach(m => { if (m.st === 'wait') m.statusLabel = 'Aguardando entrar no ar'; });
+    const n = act.length;
+    return {
+      activeMons: act, idleMons: idle, activeCount: n, monEmpty: s.mons.length === 0, monHas: n > 0, hasIdle: idle.length > 0,
+      slotDots: Array.from({ length: this.curPlan().mon }, (_, i) => ({ w: this.curPlan().mon > 6 ? 10 : 22, bg: i < n ? '#2f5bff' : '#2c2c32' })),
+      link: s.link, setLink: (e) => this.setState({ link: e.target.value, linkErr: null }), linkKey: (e) => { if (e.key === 'Enter') this.addMonitor(); },
+      errInvalid: s.linkErr === 'invalido', errLimit: s.linkErr === 'limite', noErr: !s.linkErr,
+      linkBorder: s.linkErr === 'invalido' ? '#ff6464' : s.linkErr === 'limite' ? '#f2c14e' : '#38383f',
+      addMonitor: () => this.addMonitor(),
+    };
+  }
+  addMonitor() {
+    const s = this.state, v = s.link.trim();
+    const m = v.match(/^(?:https?:\/\/)?(?:www\.)?twitch\.tv\/([A-Za-z0-9_]{3,25})\/?$/i) || v.match(/^([A-Za-z0-9_]{3,25})$/);
+    if (!m) return this.setState({ linkErr: 'invalido' });
+    if (s.mons.filter(x => x.st === 'live' || x.st === 'wait').length >= this.curPlan().mon) return this.setState({ linkErr: 'limite' });
+    this.setState({ mons: [{ id: 'm' + Date.now(), canal: m[1].toLowerCase(), st: 'wait', game: 'Aguardando início', cortes: 0, hue: (m[1].length * 53) % 360 }, ...s.mons], link: '', linkErr: null });
+    this.say('Monitor criado para @' + m[1].toLowerCase());
+  }
+  stopMon(id) { this.setState({ mons: this.state.mons.map(m => m.id === id ? { ...m, st: 'pause', game: 'Pausado agora' } : m), linkErr: null }); this.say('Monitor parado'); }
+  resumeMon(id) {
+    if (this.state.mons.filter(x => x.st === 'live' || x.st === 'wait').length >= this.curPlan().mon) return this.setState({ linkErr: 'limite' });
+    this.setState({ mons: this.state.mons.map(m => m.id === id ? { ...m, st: 'wait', game: 'Aguardando início' } : m) }); this.say('Monitor retomado');
+  }
+
+  renderVals() {
+    const v = Object.assign({}, this.rvCore(), this.rvMonitors());
+    Object.assign(v, this.rvCortes(), this.rvPerfil(), this.rvProjetos(), this.rvCreditos(), this.rvEditor(), this.rvAdmin(), this.rvPlanos());
+    /*M_RV*/
+    return v;
+  }
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* Tokens do protótipo (Design/ALXclips.dc.html). Tema escuro único. O azul é a única cor de marca;
+   verde, amarelo e vermelho são só semânticos (status). */
+@theme {
+  --color-bg: #0a0a0b;
+  --color-bg-side: #0e0e10;
+  --color-surface: #141416;
+  --color-surface-2: #1c1c20;
+  --color-surface-3: #27272c;
+  --color-surface-4: #38383f;
+  --color-line: #2c2c32;
+  --color-line-2: #45454d;
+  --color-text: #f5f6f8;
+  --color-text-2: #b4b6bf;
+  --color-text-3: #8f929d;
+  --color-accent: #2f5bff;
+  --color-accent-hover: #4067ff;
+  --color-accent-soft: #8fa8ff;
+  --color-success: #5fd38d;
+  --color-success-text: #7ee3a6;
+  --color-warning: #f2c14e;
+  --color-warning-text: #f6d78a;
+  --color-danger: #ff6464;
+  --color-danger-text: #ff9a9a;
+
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --radius-control: 12px;
+  --radius-card: 18px;
+  --radius-panel: 22px;
+
+  --shadow-modal: 0 30px 90px rgba(0, 0, 0, 0.7);
+  --shadow-popover: 0 18px 50px rgba(0, 0, 0, 0.6);
+  --shadow-player: 0 18px 50px rgba(0, 0, 0, 0.5);
+
+  --animate-alx-in: alxIn 0.4s both;
+  --animate-alx-up: alxUp 0.25s both;
+  --animate-alx-pulse: alxPulse 1.8s infinite;
+  --animate-alx-shim: alxShim 1.2s linear infinite;
+}
+
+@keyframes alxIn { from { opacity: 0; transform: translateY(-14px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes alxUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes alxPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(95, 211, 141, 0.55); } 60% { box-shadow: 0 0 0 6px rgba(95, 211, 141, 0); } }
+@keyframes alxShim { from { background-position: -300px 0; } to { background-position: 300px 0; } }
+
+@layer base {
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    min-width: 1024px;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+  input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--color-accent-soft); text-decoration: none; }
+  a:hover { color: #b8c8ff; }
+  :focus-visible { outline: 2px solid var(--color-accent-soft); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--color-surface-4); border-radius: 10px; border: 2px solid var(--color-bg); }
+  input[type="range"] { accent-color: var(--color-accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
