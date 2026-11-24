@@ -12,13 +12,13 @@ afterAll(async () => {
 });
 
 describe("migrate", () => {
-  it("cria as 22 tabelas do schema mais schema_migrations", async () => {
+  it("cria as 23 tabelas (22 do schema + pauses) mais schema_migrations", async () => {
     const applied = await migrate(pool);
-    expect(applied).toEqual(["001_init.sql", "002_chat_only.sql"]);
+    expect(applied).toEqual(["001_init.sql", "002_chat_only.sql", "003_pauses.sql"]);
     const { rows } = await pool.query(
       "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
     );
-    expect(rows[0].n).toBe(23);
+    expect(rows[0].n).toBe(24);
   });
 
   it("segunda chamada não aplica nada", async () => {
