@@ -2,40 +2,51 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 
 type Field = { name: string; label: string; type?: "text" | "number" | "select" | "checkbox"; options?: [string, string][]; placeholder?: string };
 
+const INPUT = "rounded-[10px] border border-surface-4 bg-bg px-3 py-2 text-sm outline-none focus:border-accent";
+
 /** Formulário simples que envia JSON para uma rota admin e recarrega a página. */
-export function JsonForm({ endpoint, fields, submit, hidden }: { endpoint: string; fields: Field[]; submit: string; hidden?: Record<string, unknown> }) {
+export function JsonForm({ endpoint, fields, submit, hidden, danger }: { endpoint: string; fields: Field[]; submit: string; hidden?: Record<string, unknown>; danger?: boolean }) {
   const router = useRouter();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     const body: Record<string, unknown> = { ...hidden };
     for (const f of fields) {
       const v = fd.get(f.name);
       body[f.name] = f.type === "number" ? (v === "" || v === null ? undefined : Number(v)) : f.type === "checkbox" ? v === "on" : v;
     }
+    setBusy(true);
     const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const b = await r.json().catch(() => ({}));
-    setMsg(r.ok ? "Feito." : (b.error ?? "Não foi possível concluir."));
-    if (r.ok) router.refresh();
+    setBusy(false);
+    setMsg({ ok: r.ok, text: r.ok ? "Feito." : (b.error ?? "Não foi possível concluir.") });
+    if (r.ok) {
+      form.reset();
+      router.refresh();
+    }
   }
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2.5">
       {fields.map((f) => (
-        <label key={f.name}>
-          {f.label}{" "}
+        <label key={f.name} className="flex flex-col gap-1 text-xs font-semibold text-text-2">
+          {f.label}
           {f.type === "select" ? (
-            <select name={f.name}>{f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <select name={f.name} className={INPUT}>{f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           ) : (
-            <input name={f.name} type={f.type === "number" ? "number" : f.type ?? "text"} placeholder={f.placeholder} />
-          )}{" "}
+            <input name={f.name} type={f.type === "number" ? "number" : (f.type ?? "text")} placeholder={f.placeholder} className={cn(INPUT, "w-44")} />
+          )}
         </label>
       ))}
-      <button type="submit">{submit}</button>
-      {msg && <span role="status"> {msg}</span>}
+      <Button type="submit" size="sm" variant={danger ? "danger" : "secondary"} disabled={busy}>{submit}</Button>
+      {msg && <span role="status" className={cn("text-[13px]", msg.ok ? "text-success-text" : "text-danger-text")}>{msg.text}</span>}
     </form>
   );
 }

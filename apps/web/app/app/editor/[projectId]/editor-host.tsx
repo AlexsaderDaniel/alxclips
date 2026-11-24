@@ -1,14 +1,26 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fromOpenReel, type OpenReelProject } from "@alx/openreel-adapter";
 import type { Project } from "@alx/project";
-import { ExportPanel } from "./export-panel";
+import { useMe } from "@/components/app-shell";
+import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
+import { VersionsMenu } from "@/components/editor/versions-menu";
+import { useToast } from "@/components/ui/toast";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
-type Props = { projectId: string; initialRevision: number; project: Project; orProject: OpenReelProject; media: Record<string, string> };
+type Props = {
+  projectId: string; initialRevision: number; project: Project; orProject: OpenReelProject; media: Record<string, string>;
+  title: string; origin: { reason: string; score: number; channel: string | null } | null;
+};
 
-export function EditorHost({ projectId, initialRevision, project, orProject, media }: Props) {
+export function EditorHost({ projectId, initialRevision, project, orProject, media, title, origin }: Props) {
+  const toast = useToast();
+  const { me, refresh } = useMe();
+  const exporter = useRef<ExportDialogHandle>(null);
+  const [name, setName] = useState(title);
+  const savedName = useRef(title);
   const frame = useRef<HTMLIFrameElement>(null);
   const base = useRef(project);
   const revision = useRef(initialRevision);
@@ -85,14 +97,46 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
     return () => window.removeEventListener("message", onMessage);
   }, [projectId, orProject, media]);
 
+  const dot = status.startsWith("Salvando") ? "bg-warning" : status.startsWith("Salvo") ? "bg-success" : status.startsWith("Carregando") ? "bg-text-3" : "bg-danger";
+
+  async function rename() {
+    const t = name.trim();
+    if (!t) return setName(savedName.current);
+    if (t === savedName.current) return;
+    const r = await fetch(`/api/projects/${projectId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: t }) });
+    if (r.ok) savedName.current = t;
+    else {
+      setName(savedName.current);
+      toast("Não foi possível renomear o projeto.");
+    }
+  }
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 40px)" }}>
-      <div role="status">
-        <ExportPanel projectId={projectId} getProject={() => base.current} waitSaved={waitSaved} />{" "}
-        {status}
-        {warnings.length > 0 && <span title={warnings.join("\n")}> · {warnings.length} aviso(s)</span>}
-      </div>
-      {src && <iframe ref={frame} title="Editor" src={src} style={{ flex: 1, border: 0 }} />}
+    <div className="grid h-screen grid-rows-[56px_minmax(0,1fr)] overflow-hidden bg-bg">
+      <header className="relative z-30 flex items-center gap-3.5 border-b border-line bg-surface px-4">
+        <Link href="/app/cortes" className="flex items-center gap-1.5 rounded-[9px] px-[11px] py-[7px] font-semibold text-text-2 hover:bg-surface-3 hover:text-text">← Cortes</Link>
+        <input
+          value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          maxLength={120} aria-label="Nome do projeto"
+          className="w-[250px] rounded-[9px] border border-transparent bg-transparent px-2.5 py-[7px] font-display text-base font-bold outline-none hover:border-surface-4 focus:border-accent focus:bg-bg"
+        />
+        <div role="status" className="flex items-center gap-[7px] text-[12.5px] text-text-3">
+          <span className={`h-[7px] w-[7px] rounded-full ${dot}`} aria-hidden />
+          {status}
+          {warnings.length > 0 && <span title={warnings.join("\n")}> · {warnings.length} aviso(s)</span>}
+        </div>
+        <div className="flex-1" />
+        {origin && (
+          <div className="flex items-center gap-2 rounded-full border border-line bg-surface-2 py-[5px] pl-1.5 pr-3.5 text-[12.5px] text-text-2">
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-extrabold text-[#d6d8de]">IA</span>
+            {origin.reason} · pontuação <b className="text-text">{origin.score}</b>{origin.channel ? ` · @${origin.channel}` : ""}
+          </div>
+        )}
+        <VersionsMenu projectId={projectId} currentRevision={() => revision.current} />
+        <button onClick={() => exporter.current?.open()} className="rounded-[11px] bg-accent px-5 py-[9px] font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Exportar</button>
+      </header>
+      {src && <iframe ref={frame} title="Editor de vídeo" src={src} className="h-full w-full border-0" />}
+      <ExportDialog ref={exporter} projectId={projectId} name={name} getProject={() => base.current} waitSaved={waitSaved} balance={me?.credits ?? null} onSpent={refresh} />
     </div>
   );
 }

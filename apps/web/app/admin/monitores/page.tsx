@@ -1,4 +1,6 @@
 import { liveMonitors } from "@alx/admin";
+import { AdminHead, AdminPage, DataTable, Td, Tr } from "@/components/admin/ui";
+import { StatusChip, type MonitorStatus } from "@/components/ui/chips";
 import { getPool } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -6,19 +8,21 @@ export const dynamic = "force-dynamic";
 export default async function Monitores() {
   const rows = await liveMonitors(getPool());
   return (
-    <main>
-      <h1>Monitores ao vivo</h1>
-      <table>
-        <thead><tr><th>Canal</th><th>Estado</th><th>Último sinal</th><th>Cortes na última hora</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.monitorId} style={r.staleSec !== null && r.staleSec > 45 ? { color: "#b00020" } : undefined}>
-              <td>{r.channel}</td><td>{r.status}</td><td>{r.staleSec === null ? "—" : `há ${r.staleSec} s`}</td><td>{r.momentsLastHour}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length === 0 && <p>Nenhum monitor ativo.</p>}
-    </main>
+    <AdminPage>
+      <AdminHead kicker="Admin · Monitores ao vivo" question="O que está rodando agora?" note="Sem sinal há mais de 45 s = monitor travado (fica em vermelho)." />
+      <DataTable columns={[{ label: "Canal" }, { label: "Estado" }, { label: "Último sinal", numeric: true }, { label: "Cortes na última hora", numeric: true }]} empty="Nenhum monitor ativo.">
+        {rows.map((r) => {
+          const stale = r.staleSec !== null && r.staleSec > 45;
+          return (
+            <Tr key={r.monitorId} bad={stale}>
+              <Td><b>@{r.channel}</b></Td>
+              <Td><StatusChip status={r.status as MonitorStatus} /></Td>
+              <Td numeric muted>{r.staleSec === null ? "—" : `há ${r.staleSec} s`}</Td>
+              <Td numeric>{r.momentsLastHour}</Td>
+            </Tr>
+          );
+        })}
+      </DataTable>
+    </AdminPage>
   );
 }

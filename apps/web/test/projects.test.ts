@@ -5,7 +5,7 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { InvalidProjectError } from "@alx/project";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleGetProject, handleListVersions, handleRestoreVersion, handleSaveProject } from "../lib/project-routes";
+import { handleGetProject, handleListVersions, handleRenameProject, handleRestoreVersion, handleSaveProject } from "../lib/project-routes";
 import { listVersions, ProjectNotFoundError, RevisionConflictError, restoreVersion, saveProject } from "../lib/projects";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
@@ -157,5 +157,31 @@ describe("rotas", () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ revision: 2 });
     expect((await handleRestoreVersion(await as(a, "http://x/", { method: "POST" }), p.id, "abc", d())).status).toBe(404);
+  });
+});
+
+describe("renomear projeto", () => {
+  const req = async (u: string, body: unknown) => {
+    const c = await sealSession({ userId: u, role: "user" }, SECRET);
+    return new Request("http://x/", { method: "PATCH", headers: { cookie: `${SESSION_COOKIE}=${c}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  };
+
+  it("troca o título (sem espaços nas pontas) sem mexer no documento", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    const res = await handleRenameProject(await req(u, { title: "  Clutch final  " }), p.id, { pool, secret: SECRET });
+    expect(res.status).toBe(200);
+    const row = (await pool.query("SELECT title, revision FROM projects WHERE id = $1", [p.id])).rows[0];
+    expect(row).toEqual({ title: "Clutch final", revision: 1 });
+  });
+
+  it("título vazio ou enorme => 422; projeto de outro usuário => 404; sem sessão => 401", async () => {
+    const u = await seedUser(pool);
+    const o = await seedUser(pool);
+    const p = await seedProject(u);
+    expect((await handleRenameProject(await req(u, { title: "   " }), p.id, { pool, secret: SECRET })).status).toBe(422);
+    expect((await handleRenameProject(await req(u, { title: "x".repeat(121) }), p.id, { pool, secret: SECRET })).status).toBe(422);
+    expect((await handleRenameProject(await req(o, { title: "ok" }), p.id, { pool, secret: SECRET })).status).toBe(404);
+    expect((await handleRenameProject(new Request("http://x/", { method: "PATCH", body: "{}" }), p.id, { pool, secret: SECRET })).status).toBe(401);
   });
 });

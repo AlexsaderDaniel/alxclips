@@ -1,4 +1,5 @@
 import { formatBrl, formatUsd, usageByUser } from "@alx/admin";
+import { AdminHead, AdminPage, Chip, DataTable, FX_NOTE, Td, Tr } from "@/components/admin/ui";
 import { getPool } from "@/lib/db";
 import { currentMonth } from "../month";
 
@@ -7,21 +8,26 @@ export const dynamic = "force-dynamic";
 export default async function Clientes({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const month = currentMonth((await searchParams).mes);
   const rows = await usageByUser(getPool(), month);
+  const names = new Map<string, { login: string; plan: string }>(
+    (await getPool().query("SELECT u.id, u.twitch_login, p.name AS plan FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = ANY($1::uuid[])", [rows.map((r) => r.userId)])).rows.map((r) => [r.id, { login: r.twitch_login, plan: r.plan }]),
+  );
   return (
-    <main>
-      <h1>Uso por cliente ({month})</h1>
-      <table>
-        <thead><tr><th>Cliente</th><th>Custo</th><th>Receita</th><th>Margem (estimativa)</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.userId} style={r.negative ? { color: "#b00020", fontWeight: 600 } : undefined}>
-              <td>{r.userId}</td><td>{formatUsd(r.costMicroUsd)}</td><td>{formatBrl(r.revenueMinor)}</td>
-              <td>{formatBrl(r.marginMinor)}{r.negative ? " (prejuízo)" : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length === 0 && <p>Sem uso neste mês.</p>}
-    </main>
+    <AdminPage>
+      <AdminHead kicker="Admin · Uso por cliente" question="Quem custa mais do que paga?" note={`${FX_NOTE} · ${month}`} />
+      <DataTable columns={[{ label: "Cliente" }, { label: "Custo (est.)", numeric: true }, { label: "Receita", numeric: true }, { label: "Margem", numeric: true }]} empty="Sem uso neste mês.">
+        {rows.map((r) => {
+          const n = names.get(r.userId);
+          return (
+            <Tr key={r.userId} bad={r.negative}>
+              <Td><b>@{n?.login ?? r.userId}</b> {n && <span className="text-xs text-text-3">· {n.plan}</span>}</Td>
+              <Td numeric>{formatUsd(r.costMicroUsd)}</Td>
+              <Td numeric>{formatBrl(r.revenueMinor)}</Td>
+              <Td numeric><Chip tone={r.negative ? "bad" : "good"}>{formatBrl(r.marginMinor)}{r.negative ? " · prejuízo" : ""}</Chip></Td>
+            </Tr>
+          );
+        })}
+      </DataTable>
+      <div className="text-[12.5px] text-text-3">Linhas em vermelho têm margem negativa: o custo estimado passa da receita. Quem dá mais prejuízo vem primeiro.</div>
+    </AdminPage>
   );
 }

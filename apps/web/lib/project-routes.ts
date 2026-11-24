@@ -41,6 +41,19 @@ export function handleSaveProject(req: Request, projectId: string, d: ProjectDep
   });
 }
 
+/** Só o nome exibido do projeto; o documento (e a revisão) não mudam. */
+export function handleRenameProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(projectId)) return NOT_FOUND();
+    const title = (await readJson(req))?.title;
+    const t = typeof title === "string" ? title.trim() : "";
+    if (!t || t.length > 120) return json(422, { error: "Dê ao projeto um nome de 1 a 120 caracteres." });
+    const r = await d.pool.query("UPDATE projects SET title = $3 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [projectId, s.userId, t]);
+    return r.rowCount ? json(200, { title: t }) : NOT_FOUND();
+  });
+}
+
 export function handleListVersions(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d.secret);
