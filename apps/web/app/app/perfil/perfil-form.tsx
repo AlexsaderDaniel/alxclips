@@ -12,10 +12,10 @@ type Profile = {
 };
 
 const DEFAULTS = { momentTypes: ["chat_spike"], sensitivity: 0.4, minDurationMs: 15000, maxDurationMs: 45000, padBeforeMs: 8000, padAfterMs: 4000, minGapMs: 60000, aspect: "9:16" as const };
+// Os dois tipos que o sistema detecta de verdade. Risada já vem do detector de chat (o corte sai rotulado "Risada").
 const KINDS = [
-  { key: "chat_spike", label: "Pico de chat", desc: "O chat acelera de repente.", soon: false },
-  { key: "laughter", label: "Risada", desc: "Sequências de “kkkkk” e emotes de riso.", soon: true },
-  { key: "scream", label: "Grito", desc: "Volume da voz sobe de repente.", soon: true },
+  { key: "chat_spike", label: "Pico de chat", desc: "O chat acelera de repente, inclusive com risadas (“kkkkk” e emotes)." },
+  { key: "hype", label: "Pico de volume", desc: "O som da live sobe de repente: grito, explosão, reação." },
 ];
 
 export function PerfilForm() {
@@ -60,19 +60,23 @@ export function PerfilForm() {
           <div className="mb-3.5 text-base font-bold">Tipos de momento</div>
           <div className="flex flex-col gap-2">
             {KINDS.map((k) => (
-              <div key={k.key} className={cn("flex items-center gap-3.5 rounded-xl bg-surface-2 px-3.5 py-3", k.soon && "opacity-60")}>
+              <div key={k.key} className="flex items-center gap-3.5 rounded-xl bg-surface-2 px-3.5 py-3">
                 <div className="flex-1">
                   <div className="font-semibold">{k.label}</div>
                   <div className="text-[13px] text-text-3">{k.desc}</div>
                 </div>
-                {k.soon && <span className="rounded-full border border-dashed border-[#5c5c66] bg-surface-3 px-2.5 py-[3px] text-[11.5px] font-bold text-text-2">em breve</span>}
                 <Switch
-                  label={k.label} disabled={k.soon} checked={!k.soon && p.momentTypes.includes(k.key)}
-                  onChange={(on) => set({ momentTypes: on ? [...new Set([...p.momentTypes, k.key])] : p.momentTypes.filter((t) => t !== k.key) })}
+                  label={k.label} checked={p.momentTypes.includes(k.key)}
+                  onChange={(on) => {
+                    const next = on ? [...new Set([...p.momentTypes, k.key])] : p.momentTypes.filter((t) => t !== k.key);
+                    if (!KINDS.some((x) => next.includes(x.key))) return toast("Deixe pelo menos um tipo ligado.");
+                    set({ momentTypes: next });
+                  }}
                 />
               </div>
             ))}
           </div>
+          <p className="mt-3 text-[12.5px] text-text-3">Isso define a detecção que já vem escolhida ao iniciar um monitor. Em Monitores você ainda pode trocar para cada live.</p>
         </Panel>
 
         <Panel>

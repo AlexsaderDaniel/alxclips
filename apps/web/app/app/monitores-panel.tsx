@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { StatusChip, type MonitorStatus } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { detectionFromTypes, type Detection } from "@/lib/detection";
 import { gradient, hueOf } from "@/lib/gradient";
 
 type Monitor = {
   id: string; channelLogin: string; status: MonitorStatus; captureMode: string; detectionMode: "chat" | "audio" | "both";
   minutesMonitored: number; startedAt: string; errorMessage: string | null; moments: number;
 };
-type Detection = "chat" | "audio" | "both";
 type Err = { kind: "invalid" | "limit" | "other"; text: string } | null;
 
 const ACTIVE: MonitorStatus[] = ["pending", "waiting_live", "running", "paused"];
@@ -39,6 +39,18 @@ export function MonitoresPanel() {
   const [detection, setDetection] = useState<Detection>("chat");
   const [err, setErr] = useState<Err>(null);
   const input = useRef<HTMLInputElement>(null);
+  const touched = useRef(false); // se a pessoa já escolheu na tela, o perfil não sobrescreve
+
+  // a detecção já vem escolhida pelos tipos de momento do Perfil de corte
+  useEffect(() => {
+    fetch("/api/profiles")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: { isDefault: boolean; momentTypes: string[] }[]) => {
+        const p = list.find((x) => x.isDefault) ?? list[0];
+        if (p && !touched.current) setDetection(detectionFromTypes(p.momentTypes));
+      })
+      .catch(() => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/monitors");
@@ -96,7 +108,7 @@ export function MonitoresPanel() {
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <label htmlFor="det" className="text-[13px] font-semibold text-text-2">Como detectar os momentos</label>
-          <select id="det" value={detection} onChange={(e) => setDetection(e.target.value as Detection)}
+          <select id="det" value={detection} onChange={(e) => { touched.current = true; setDetection(e.target.value as Detection); }}
             className="rounded-[10px] border border-line-2 bg-bg px-3 py-2 text-[13px] font-semibold outline-none focus:border-accent">
             <option value="chat">Pelo chat</option>
             <option value="audio">Pelo volume da live</option>
