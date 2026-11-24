@@ -13,6 +13,12 @@ const STATUS: Record<string, string> = {
   error: "Erro de conexão",
 };
 
+const HELP: Record<"chat" | "audio" | "both", string> = {
+  chat: "O monitor marca o momento quando as pessoas reagem no chat de uma vez (muitas mensagens, risadas, emotes). Funciona quando o chat da live tem gente reagindo; se o chat quase não anda, nada é marcado.",
+  audio: "O monitor marca o momento quando o som da live sobe de repente (grito, risada, reação forte). Não depende do chat. Funciona melhor quando a voz do streamer é o som principal; música ou jogo muito alto o tempo todo atrapalham.",
+  both: "O monitor usa os dois sinais: marca quando o chat dispara e também quando o som da live sobe. Gera mais cortes, e alguns podem ser descartados na revisão.",
+};
+
 export function MonitoresPanel() {
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [link, setLink] = useState("");
@@ -57,12 +63,23 @@ export function MonitoresPanel() {
       <form onSubmit={start}>
         <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Cole o link da live" size={50} />
         <select value={detection} onChange={(e) => setDetection(e.target.value as "chat" | "audio" | "both")} aria-label="Como detectar os momentos">
-          <option value="chat">Detectar pelo chat (canais com chat movimentado)</option>
-          <option value="audio">Detectar pelo volume (canais pequenos)</option>
-          <option value="both">Chat e volume</option>
+          <option value="chat">Pelo chat</option>
+          <option value="audio">Pelo volume da live</option>
+          <option value="both">Pelo chat e pelo volume</option>
         </select>
         <button type="submit">Monitorar</button>
       </form>
+      <p>{HELP[detection]}</p>
+      <details>
+        <summary>Como usar o monitor</summary>
+        <ul>
+          <li>O monitor assiste à live por você e separa os melhores momentos em <strong>Cortes</strong>. Você revisa, aprova e edita.</li>
+          <li>Nos primeiros 1 a 2 minutos ele só está aprendendo o ritmo normal da live: ainda não gera cortes.</li>
+          <li>Quanto mais ele observa, mais certeiro fica. Para o resultado melhorar, aprove e descarte os cortes que aparecem.</li>
+          <li>Aconteceu algo e o monitor não marcou? Clique em <strong>Cortar agora</strong> logo depois: ele guarda os últimos 45 segundos.</li>
+          <li>O vídeo fica guardado poucos minutos. Cortes não aprovados em 48 horas são apagados.</li>
+        </ul>
+      </details>
       {msg && <p role="alert">{msg}</p>}
       <ul>
         {monitors.map((m) => (
