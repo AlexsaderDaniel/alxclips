@@ -28,13 +28,26 @@ Menu do app: **Monitores · Cortes · Projetos · Perfil de corte · Créditos**
 
 **1. Entrar.** Uma frase de promessa ("Cole a live. A gente acha os melhores momentos.") e **um botão: "Entrar com Twitch"**. Sem formulário, sem cadastro.
 
-**2. Monitores (tela inicial).** Campo grande e central: **"Cole o link da live"** com botão "Monitorar". Abaixo, cartões dos monitores: canal, **status** (`Aguardando entrar no ar`, `Monitorando há 1h 24min`, `Pausado`, `Erro de conexão`, com cores e ícones distintos), cortes gerados na sessão, botão Parar. Indicador de limite do plano: "2 de 2 monitores em uso". Mostre estados: vazio (primeira vez), link inválido (mensagem clara em pt-BR: "Esse link não é de um canal da Twitch"), limite atingido.
+**2. Monitores (tela inicial).** Campo grande e central: **"Cole o link da live"** com botão "Monitorar". Ao lado do campo, um seletor **"Como detectar os momentos"** com três opções, nomeadas pelo que detectam (nunca por tamanho de canal): **Pelo chat**, **Pelo volume da live**, **Pelo chat e pelo volume**. Embaixo do seletor, um texto curto que muda com a opção e diz quando ela funciona bem:
+- Pelo chat: marca quando as pessoas reagem no chat de uma vez (muitas mensagens, risadas, emotes); se o chat quase não anda, nada é marcado.
+- Pelo volume: marca quando o som da live sobe de repente (grito, risada, reação forte); não depende do chat; funciona melhor com a voz do streamer como som principal; música ou jogo muito alto o tempo todo atrapalham.
+- Pelo chat e pelo volume: usa os dois sinais; gera mais cortes, alguns serão descartados na revisão.
+
+Um bloco recolhível **"Como usar o monitor"** com: o monitor assiste por você e separa os melhores momentos em Cortes; nos primeiros 1 a 2 minutos ele só aprende o ritmo da live; aprovar e descartar os cortes ajuda a medir a qualidade; se algo aconteceu e não foi marcado, use "Cortar agora"; quando a live acaba o monitor fica em "Aguardando entrar no ar" e volta sozinho quando o canal abrir de novo (só **Parar** encerra de vez); o plano gera até 10 cortes automáticos por hora em cada live (o "Cortar agora" não conta); o vídeo fica guardado poucos minutos e cortes não aprovados em 48 horas são apagados.
+
+Abaixo, cartões dos monitores: canal, **status** (`Iniciando`, `Aguardando entrar no ar`, `Monitorando há 1h 24min`, `Pausado`, `Parado`, `Erro de conexão`, com cores e ícones distintos), forma de detecção usada, cortes gerados. Ações por estado:
+- **Monitorando:** **Cortar agora (últimos 45 s)** (com retorno "Corte pedido: aparece em Cortes em cerca de 20 segundos") e **Parar**.
+- **Iniciando / Aguardando entrar no ar / Pausado:** **Parar**.
+- **Parado ou com erro:** **Retomar** (cria o monitor de novo no mesmo canal, com a mesma detecção) e **Excluir** (pede confirmação: "Excluir canal da lista? Os cortes já aprovados continuam disponíveis"; só vale para monitor parado; se estiver ativo, mensagem "Pare o monitor antes de excluir").
+
+Indicador de limite do plano: "3 de 5 lives em uso" (um canal em espera conta). Mostre estados: vazio (primeira vez), link inválido ("Esse link não é de um canal da Twitch"), limite atingido ("Você já está usando todos os monitores do seu plano"), canal não encontrado, live acabou e voltou a aguardar.
 
 **3. Cortes (a tela mais importante).** Revisão em tempo real, pensada para teclado.
 - Abas: **Pendentes (12) · Aprovados · Descartados**.
-- Coluna esquerda: lista de cartões de corte. Cada cartão: miniatura vertical 9:16 com duração, **pontuação 0–100** com barra, **chip de motivo** (`Pico de chat`, `Risada`), canal e "há 2 min". Cortes novos chegam no topo com um contador discreto "3 novos".
+- Coluna esquerda: lista de cartões de corte. Cada cartão: miniatura vertical 9:16 com duração, **pontuação 0–100** com barra, **chip de motivo** (`Pico de chat`, `Risada`, `Pico de volume`, `Manual`), canal e "há 2 min". Cortes novos chegam no topo com um contador discreto "3 novos".
 - Painel direito: **player grande** do corte selecionado e, abaixo dele, uma **faixa de ajuste** com duas alças (início e fim) que podem avançar para fora do corte, até 5 s para cada lado, mostrando a margem extra esmaecida. Ao lado, um **mini-gráfico das mensagens por segundo do chat** com a linha de base e o pico marcado, para explicar "por que a IA escolheu isso".
 - Ações: **Aprovar**, **Descartar**, **Abrir no editor**. Atalhos visíveis na tela: `A` aprovar, `D` descartar, `J`/`K` próximo/anterior, `Espaço` reproduzir. Aprovar avança sozinho para o próximo.
+- Cortes por volume e manuais não têm gráfico de chat: nesses, o painel mostra o motivo ("o som da live subiu" ou "você pediu este corte").
 - Estados: lista vazia ("Nada por aqui ainda. Estamos de olho no chat."), carregando prévia, corte expirado ("Esse trecho já saiu do buffer").
 
 **4. Perfil de corte.** Formulário claro, com **prévia do efeito** ("com essa configuração, cerca de 6 cortes por hora"):
