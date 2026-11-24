@@ -165,6 +165,12 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/openreel-adapter:
+    dependencies:
+      '@alx/project':
+        specifier: workspace:*
+        version: link:../project
+
   packages/project:
     dependencies:
       ajv:
