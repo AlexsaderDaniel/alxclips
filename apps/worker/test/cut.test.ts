@@ -7,7 +7,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { validateProject } from "@alx/project";
-import { MemoryS3 } from "@alx/storage";
+import { MemoryS3, thumbKey } from "@alx/storage";
 import { BufferRecorder } from "../src/capture/recorder";
 import { cutMoment } from "../src/cutter/cut";
 
@@ -93,6 +93,14 @@ describe("cutMoment", () => {
     const ver = (await pool.query("SELECT revision, created_by_kind FROM project_versions WHERE project_id = $1", [r.projectId])).rows;
     expect(ver).toEqual([{ revision: 1, created_by_kind: "ai" }]);
     expect(readFileSync(file).length).toBeGreaterThan(1000);
+  }, 60_000);
+
+  it("guarda uma miniatura JPEG do meio do corte em thumbs/<assetId>.jpg", async () => {
+    const r = await cutMoment(deps(), await moment(10_000, 30_000));
+    if ("expired" in r) throw new Error("não devia expirar");
+    const jpg = await s3.get(thumbKey(r.assetId));
+    expect([jpg[0], jpg[1]]).toEqual([0xff, 0xd8]); // assinatura de JPEG
+    expect(jpg.length).toBeGreaterThan(1000);
   }, 60_000);
 
   it("grava o custo do corte e não duplica quando o job repete (mesmo projeto devolvido)", async () => {

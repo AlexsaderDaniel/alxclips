@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 import { ReasonChip } from "@/components/ui/chips";
+import { Thumb } from "@/components/ui/thumb";
 
 export type Moment = {
   id: string;
@@ -41,9 +42,9 @@ export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: 
         expired && "opacity-65",
       )}
     >
-      <div className="relative h-[103px] w-[58px] flex-none rounded-[9px]" style={{ background: sceneOf(m) }}>
+      <Thumb assetId={m.assetId} gradient={sceneOf(m)} className="h-[103px] w-[58px] flex-none rounded-[9px]">
         <span className="absolute bottom-1 right-1 rounded-[5px] bg-bg/80 px-[5px] py-px font-mono text-[11px]">{mmss((m.endTs - m.startTs) / 1000)}</span>
-      </div>
+      </Thumb>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-[7px]">
         <div className="flex items-baseline gap-2">
           <span className="font-display text-[26px] font-extrabold leading-none" style={{ color }}>{score}</span>

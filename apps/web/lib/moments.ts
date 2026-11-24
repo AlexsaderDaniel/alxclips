@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import type { MomentView } from "@alx/db";
-import type { S3Like } from "@alx/storage";
+import { thumbKey, type S3Like } from "@alx/storage";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
 
@@ -216,6 +216,22 @@ export function handleAssetUrl(req: Request, assetId: string, d: MomentDeps): Pr
     const a = (await d.pool.query("SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
     if (!a) return json(404, { error: "Arquivo não encontrado." });
     return json(200, { url: await d.s3.signedGetUrl(a.storage_key, 600) });
+  });
+}
+/** Miniatura JPEG do vídeo (só o dono). 404 se ainda não foi gerada: a tela usa o degradê no lugar. */
+export function handleAssetThumb(req: Request, assetId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(assetId)) return json(404, { error: "Miniatura não encontrada." });
+    const a = (await d.pool.query("SELECT 1 FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
+    if (!a) return json(404, { error: "Miniatura não encontrada." });
+    let body: Buffer;
+    try {
+      body = await d.s3.get(thumbKey(assetId));
+    } catch {
+      return json(404, { error: "Miniatura não encontrada." });
+    }
+    return new Response(new Uint8Array(body), { status: 200, headers: { "content-type": "image/jpeg", "content-length": String(body.length), "cache-control": "private, max-age=86400" } });
   });
 }
 /** Bytes do arquivo pelo próprio servidor (mesma origem: o editor não depende de CORS do S3). Só o dono. */

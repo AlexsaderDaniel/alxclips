@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Pool } from "pg";
-import type { S3Like } from "@alx/storage";
+import { thumbKey, type S3Like } from "@alx/storage";
+import { extractThumb } from "./thumb";
 import { existingCut, persistCut, probeVideo } from "./persist";
 
 const run = promisify(execFile);
@@ -89,16 +90,27 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
     ]);
     const video = await probeVideo(out);
     const body = await readFile(out);
-    return await persistCut({
+    const marginBeforeMs = Math.max(0, start - from);
+    const result = await persistCut({
       pool, s3: d.s3, now, pendingTtlH: d.pendingTtlH, momentId,
       monitor: { id: m.monitor_id, userId: m.user_id, channelId: m.channel_id, channelLogin: m.channel_login },
       moment: { reason: m.reason, score: m.score, signals: m.signals },
       profile: { aspect: m.aspect, padBeforeMs: m.pad_before_ms, padAfterMs: m.pad_after_ms },
       body, video, origin: "live_buffer",
-      marginBeforeMs: Math.max(0, start - from),
+      marginBeforeMs,
       marginAfterMs: Math.max(0, to - end),
       gapMs, costSeconds: video.durationMs / 1000,
-    });  } finally {
+    });
+    // miniatura do meio do trecho principal; sem ela o cartão cai no degradê, então não derruba o corte
+    try {
+      const jpg = join(work, "thumb.jpg");
+      await extractThumb(out, (marginBeforeMs + (end - start) / 2) / 1000, jpg, d.ffmpegPath);
+      await d.s3.put(thumbKey(result.assetId), await readFile(jpg));
+    } catch {
+      /* sem miniatura */
+    }
+    return result;
+  } finally {
     await rm(work, { recursive: true, force: true });
   }
 }

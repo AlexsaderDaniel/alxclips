@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Thumb } from "@/components/ui/thumb";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 
-type Project = { id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
+type Project = { assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
 type Sort = "recentes" | "nome" | "situacao";
 
 function when(ts: number): string {
@@ -61,12 +62,12 @@ export function ProjetosPanel() {
               key={p.id} href={`/app/editor/${p.id}`}
               className="flex animate-alx-up flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left text-text transition hover:-translate-y-0.5 hover:border-accent hover:text-text"
             >
-              <div className="relative h-[210px]" style={{ background: gradient(hueOf(p.channelLogin ?? p.id), i * 11 + Math.round(p.durationMs / 1000)) }}>
+              <Thumb assetId={p.assetId} className="h-[210px]" gradient={gradient(hueOf(p.channelLogin ?? p.id), i * 11 + Math.round(p.durationMs / 1000))}>
                 <span className={`absolute left-2.5 top-2.5 rounded-full px-[9px] py-[3px] text-[11.5px] font-bold text-[#1a1305] ${p.state === "exported" ? "bg-success/90" : "bg-warning/90"}`}>
                   {p.state === "exported" ? "Exportado" : "Rascunho"}
                 </span>
                 <span className="absolute bottom-2.5 right-2.5 rounded-[5px] bg-bg/80 px-1.5 py-px font-mono text-[11px]">{mmss(p.durationMs / 1000)}</span>
-              </div>
+              </Thumb>
               <div className="px-3.5 pb-3.5 pt-3">
                 <div className="mb-[3px] truncate font-bold">{p.title}</div>
                 <div className="truncate text-[12.5px] text-text-3">{p.channelLogin ? `@${p.channelLogin} · ` : ""}{when(p.updatedAt)}</div>

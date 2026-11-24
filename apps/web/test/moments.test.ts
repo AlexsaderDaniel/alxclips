@@ -3,9 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { MemoryS3 } from "@alx/storage";
+import { MemoryS3, thumbKey } from "@alx/storage";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleAdjust, handleApprove, handleAssetFile, handleAssetUrl, handleDiscard, handleListMoments, handleMomentDetail } from "../lib/moments";
+import { handleAdjust, handleApprove, handleAssetFile, handleAssetThumb, handleAssetUrl, handleDiscard, handleListMoments, handleMomentDetail } from "../lib/moments";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -239,6 +239,22 @@ describe("detalhe do corte", () => {
     expect(ok.adjust).toEqual({ startAdjustMs: 0, endAdjustMs: 0 });
     expect((await handleMomentDetail(await as(b, "http://x/"), c.momentId, d())).status).toBe(404);
     expect((await handleMomentDetail(new Request("http://x/"), c.momentId, d())).status).toBe(401);
+  });
+});
+
+describe("miniatura do corte", () => {
+  it("o dono recebe o JPEG; sem miniatura, outro usuário ou sem sessão => 404/401", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const c = await seedCut(a);
+    expect((await handleAssetThumb(await as(a, "http://x/"), c.assetId, d())).status).toBe(404); // ainda não existe
+    await s3.put(thumbKey(c.assetId), Buffer.from([0xff, 0xd8, 1, 2]));
+    const ok = await handleAssetThumb(await as(a, "http://x/"), c.assetId, d());
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-type")).toBe("image/jpeg");
+    expect([...Buffer.from(await ok.arrayBuffer())]).toEqual([0xff, 0xd8, 1, 2]);
+    expect((await handleAssetThumb(await as(b, "http://x/"), c.assetId, d())).status).toBe(404);
+    expect((await handleAssetThumb(new Request("http://x/"), c.assetId, d())).status).toBe(401);
   });
 });
 

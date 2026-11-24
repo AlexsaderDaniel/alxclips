@@ -51,6 +51,7 @@ describe("lista de projetos", () => {
     const a = await seedUser(pool);
     const b = await seedUser(pool);
     const old = await seedProject(a, { title: "Antigo", updatedSecAgo: 500, exported: true, channel: "cellbit", reason: "laughter" });
+    const assetId = (await pool.query("INSERT INTO assets (project_id, user_id, kind, origin, storage_key) VALUES ($1,$2,'video','live_buffer',$3) RETURNING id", [old, a, `k/${randomUUID()}`])).rows[0].id;
     const recent = await seedProject(a, { title: "Novo", updatedSecAgo: 5 });
     await seedProject(a, { title: "Apagado", deleted: true });
     await seedProject(b, { title: "De outro" });
@@ -61,6 +62,8 @@ describe("lista de projetos", () => {
     expect(list[0]).toMatchObject({ title: "Novo", channelLogin: null, reason: null, state: "draft" });
     expect(list[1]).toMatchObject({ title: "Antigo", channelLogin: "cellbit", reason: "laughter", state: "exported" });
     expect(list[0].durationMs).toBeGreaterThan(0);
+    expect(list[0].assetId).toBeNull(); // sem arquivo de vídeo vinculado
+    expect(list[1].assetId).toBe(assetId);
     expect(typeof list[0].updatedAt).toBe("number");
   });
 
