@@ -21,7 +21,7 @@ export type AudioConfig = {
   minRunSegments: number;
 };
 /** Valores iniciais: a calibrar com lives reais. */
-export const DEFAULT_AUDIO: AudioConfig = { baselineSegments: 60, warmupSegments: 15, silenceDb: -60, minLevelDb: -28, maxCrestDb: 20, minRunSegments: 2 };
+export const DEFAULT_AUDIO: AudioConfig = { baselineSegments: 60, warmupSegments: 15, silenceDb: -60, minLevelDb: -40, maxCrestDb: 22, minRunSegments: 2 };
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 

@@ -33,14 +33,14 @@ describe("AudioPeakDetector: o que conta como pico", () => {
   });
 
   it("som seco (pico muito acima da média do trecho) é descartado mesmo durando 2 segmentos", () => {
-    const seco: Level = [-18, 6]; // média -18 dB, pico +6 dB: 24 dB de diferença
+    const seco: Level = [-18, 6]; // média -18 dB, pico +6 dB: 24 dB de diferença (a voz real fica perto de 16 dB)
     expect(run([...flat(30), seco, seco, ...flat(10)])).toEqual([]);
     const sustentado: Level = [-18, -6]; // 12 dB de diferença: voz, risada, grito
     expect(run([...flat(30), sustentado, sustentado, ...flat(10)])).toHaveLength(1);
   });
 
   it("de silêncio para voz normal não é pico: precisa passar de um volume mínimo absoluto", () => {
-    expect(run([...flat(30, -55), -40, -40, -40, ...flat(10, -55)])).toEqual([]);
+    expect(run([...flat(30, -55), -46, -46, -46, ...flat(10, -55)])).toEqual([]);
     expect(run([...flat(30, -55), -22, -22, -22, ...flat(10, -55)])).toHaveLength(1);
   });
 
