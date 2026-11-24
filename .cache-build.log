@@ -1,88 +1,0 @@
-> git clone --filter=blob:none https://github.com/Augani/openreel-video.git C:\Users\alexs\OneDrive\Documentos\ALXclips\.cache\openreel
-Cloning into 'C:\Users\alexs\OneDrive\Documentos\ALXclips\.cache\openreel'...
-Updating files:   0% (1/10883)Updating files:   1% (109/10883)Updating files:   1% (203/10883)Updating files:   2% (218/10883)Updating files:   3% (327/10883)Updating files:   4% (436/10883)Updating files:   5% (545/10883)Updating files:   6% (653/10883)Updating files:   6% (675/10883)Updating files:   7% (762/10883)Updating files:   8% (871/10883)Updating files:   9% (980/10883)Updating files:  10% (1089/10883)Updating files:  11% (1198/10883)Updating files:  11% (1216/10883)Updating files:  12% (1306/10883)Updating files:  13% (1415/10883)Updating files:  14% (1524/10883)Updating files:  15% (1633/10883)Updating files:  15% (1708/10883)Updating files:  16% (1742/10883)Updating files:  17% (1851/10883)Updating files:  18% (1959/10883)Updating files:  19% (2068/10883)Updating files:  20% (2177/10883)Updating files:  21% (2286/10883)Updating files:  21% (2299/10883)Updating files:  22% (2395/10883)Updating files:  23% (2504/10883)Updating files:  24% (2612/10883)Updating files:  25% (2721/10883)Updating files:  25% (2825/10883)Updating files:  26% (2830/10883)Updating files:  27% (2939/10883)Updating files:  28% (3048/10883)Updating files:  29% (3157/10883)Updating files:  30% (3265/10883)Updating files:  31% (3374/10883)Updating files:  31% (3414/10883)Updating files:  32% (3483/10883)Updating files:  33% (3592/10883)Updating files:  34% (3701/10883)Updating files:  35% (3810/10883)Updating files:  36% (3918/10883)Updating files:  36% (3955/10883)Updating files:  37% (4027/10883)Updating files:  38% (4136/10883)Updating files:  39% (4245/10883)Updating files:  40% (4354/10883)Updating files:  41% (4463/10883)Updating files:  41% (4519/10883)Updating files:  42% (4571/10883)Updating files:  43% (4680/10883)Updating files:  44% (4789/10883)Updating files:  45% (4898/10883)Updating files:  46% (5007/10883)Updating files:  46% (5103/10883)Updating files:  47% (5116/10883)Updating files:  48% (5224/10883)Updating files:  49% (5333/10883)Updating files:  50% (5442/10883)Updating files:  51% (5551/10883)Updating files:  51% (5656/10883)Updating files:  52% (5660/10883)Updating files:  53% (5768/10883)Updating files:  54% (5877/10883)Updating files:  55% (5986/10883)Updating files:  56% (6095/10883)Updating files:  56% (6123/10883)Updating files:  57% (6204/10883)Updating files:  58% (6313/10883)Updating files:  59% (6421/10883)Updating files:  60% (6530/10883)Updating files:  61% (6639/10883)Updating files:  61% (6679/10883)Updating files:  62% (6748/10883)Updating files:  63% (6857/10883)Updating files:  64% (6966/10883)Updating files:  65% (7074/10883)Updating files:  66% (7183/10883)Updating files:  66% (7252/10883)Updating files:  67% (7292/10883)Updating files:  68% (7401/10883)Updating files:  69% (7510/10883)Updating files:  70% (7619/10883)Updating files:  71% (7727/10883)Updating files:  72% (7836/10883)Updating files:  73% (7945/10883)Updating files:  73% (7963/10883)Updating files:  74% (8054/10883)Updating files:  75% (8163/10883)Updating files:  76% (8272/10883)Updating files:  77% (8380/10883)Updating files:  78% (8489/10883)Updating files:  79% (8598/10883)Updating files:  79% (8668/10883)Updating files:  80% (8707/10883)Updating files:  81% (8816/10883)Updating files:  82% (8925/10883)Updating files:  83% (9033/10883)Updating files:  84% (9142/10883)Updating files:  84% (9238/10883)Updating files:  85% (9251/10883)Updating files:  86% (9360/10883)Updating files:  87% (9469/10883)Updating files:  88% (9578/10883)Updating files:  89% (9686/10883)Updating files:  90% (9795/10883)Updating files:  90% (9799/10883)Updating files:  91% (9904/10883)Updating files:  92% (10013/10883)Updating files:  93% (10122/10883)Updating files:  94% (10231/10883)Updating files:  94% (10254/10883)Updating files:  95% (10339/10883)Updating files:  96% (10448/10883)Updating files:  97% (10557/10883)Updating files:  98% (10666/10883)Updating files:  98% (10738/10883)Updating files:  99% (10775/10883)Updating files: 100% (10883/10883)Updating files: 100% (10883/10883), done.
-> git fetch origin
-> git checkout --force b358fabb45ed3e3c19a4d518b09b61660dff6bed
-Note: switching to 'b358fabb45ed3e3c19a4d518b09b61660dff6bed'.
-
-You are in 'detached HEAD' state. You can look around, make experimental
-changes and commit them, and you can discard any commits you make in this
-state without impacting any branches by switching back to a branch.
-
-If you want to create a new branch to retain commits you create, you may
-do so (now or later) by using -c with the switch command. Example:
-
-  git switch -c <new-branch-name>
-
-Or undo this operation with:
-
-  git switch -
-
-Turn off this advice by setting config variable advice.detachedHead to false
-
-HEAD is now at b358fab Sync 1.1.0: snappier playback, transition warm-up, Reduce Reverb, live plugin inserts (#137)
-> git reset --hard b358fabb45ed3e3c19a4d518b09b61660dff6bed
-HEAD is now at b358fab Sync 1.1.0: snappier playback, transition warm-up, Reduce Reverb, live plugin inserts (#137)
-> git clean -fdq apps/web/src
-> git apply --whitespace=nowarn C:\Users\alexs\OneDrive\Documentos\ALXclips\patches\openreel-bridge.patch
-> pnpm install --frozen-lockfile --ignore-scripts
-Scope: all 16 workspace projects
-✓ Lockfile passes supply-chain policies (verified 6h ago)
-Lockfile is up to date, resolution step is skipped
-Progress: resolved 1, reused 0, downloaded 0, added 0
-Packages: +1023
-++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-Progress: resolved 1023, reused 207, downloaded 0, added 0
-Progress: resolved 1023, reused 527, downloaded 0, added 0
-Progress: resolved 1023, reused 690, downloaded 0, added 0
-Progress: resolved 1023, reused 844, downloaded 0, added 0
-Progress: resolved 1023, reused 1017, downloaded 0, added 5
-Progress: resolved 1023, reused 1019, downloaded 0, added 43
-Progress: resolved 1023, reused 1020, downloaded 0, added 57
-Progress: resolved 1023, reused 1022, downloaded 0, added 113
-Progress: resolved 1023, reused 1022, downloaded 0, added 144
-Progress: resolved 1023, reused 1022, downloaded 0, added 242
-Progress: resolved 1023, reused 1022, downloaded 0, added 325
-Progress: resolved 1023, reused 1022, downloaded 0, added 429
-Progress: resolved 1023, reused 1022, downloaded 0, added 575
-Progress: resolved 1023, reused 1022, downloaded 0, added 676
-Progress: resolved 1023, reused 1022, downloaded 0, added 707
-Progress: resolved 1023, reused 1022, downloaded 0, added 751
-Progress: resolved 1023, reused 1022, downloaded 0, added 802
-Progress: resolved 1023, reused 1022, downloaded 0, added 823
-Progress: resolved 1023, reused 1022, downloaded 0, added 832
-Progress: resolved 1023, reused 1022, downloaded 0, added 841
-Progress: resolved 1023, reused 1022, downloaded 0, added 848
-Progress: resolved 1023, reused 1022, downloaded 0, added 963
-Progress: resolved 1023, reused 1022, downloaded 0, added 1013
-Progress: resolved 1023, reused 1022, downloaded 0, added 1017
-Progress: resolved 1023, reused 1022, downloaded 0, added 1018
-Progress: resolved 1023, reused 1022, downloaded 0, added 1019
-Progress: resolved 1023, reused 1022, downloaded 0, added 1020
-Progress: resolved 1023, reused 1022, downloaded 0, added 1021
-Progress: resolved 1023, reused 1022, downloaded 0, added 1022
-Progress: resolved 1023, reused 1022, downloaded 0, added 1023
-Progress: resolved 1023, reused 1022, downloaded 0, added 1023, done
-
-dependencies:
-+ @ffmpeg/core 0.12.6
-+ @ffmpeg/core-mt 0.12.6
-+ mediabunny 1.25.3
-
-devDependencies:
-+ @astryxdesign/cli 0.1.1
-
-Done in 39.5s using pnpm v11.7.0
-> pnpm --filter @openreel/web exec vite build --base /editor/ --outDir C:\Users\alexs\OneDrive\Documentos\ALXclips\apps\web\public\editor --emptyOutDir
-[36mvite v5.4.21 [32mbuilding for production...[36m[39m
-transforming...
-[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
-Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
-  npx update-browserslist-db@latest
-  Why you should do it regularly: https://github.com/browserslist/update-db#readme
-
-new URL("./build/wav.wasm", import.meta.url) doesn't exist at build time, it will remain unchanged to be resolved at runtime. If this is intended, you can use the /* @vite-ignore */ comment to suppress this warning.
-
-new URL("./build/beat.wasm", import.meta.url) doesn't exist at build time, it will remain unchanged to be resolved at runtime. If this is intended, you can use the /* @vite-ignore */ comment to suppress this warning.
-
-new URL("./build/fft.wasm", import.meta.url) doesn't exist at build time, it will remain unchanged to be resolved at runtime. If this is intended, you can use the /* @vite-ignore */ comment to suppress this warning.

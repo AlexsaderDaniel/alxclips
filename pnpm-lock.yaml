@@ -183,6 +183,12 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
 
+  packages/render:
+    dependencies:
+      '@alx/project':
+        specifier: workspace:*
+        version: link:../project
+
   packages/scoring: {}
 
   packages/storage:

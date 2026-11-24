@@ -1,0 +1,38 @@
+{
+  "args": [
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-y",
+    "-i",
+    "/media/a_live1.mp4",
+    "-filter_complex",
+    "color=c=black:s=1080x1920:r=30:d=37.8[base];[0:v]trim=start=3.2:end=41,setpts=(PTS-STARTPTS)/1,crop=w=iw*0.316:h=ih*1:x=iw*0.3:y=ih*0,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p,setsar=1,setpts=PTS+0/TB[v0];[base][v0]overlay=eof_action=pass:repeatlast=0:enable='between(t,0,37.8)'[ov0];[0:a]atrim=start=3.2:end=41,asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo,adelay=0|0[a0];[ov0]drawtext=fontfile='/fonts/bold.ttf':textfile='/work/text_0.txt':expansion=none:fontsize=96:fontcolor=0xFFFFFF:x=w*0.5-text_w/2:y=h*0.78-text_h/2:text_align=C:enable='between(t,0,2.4)':borderw=4:bordercolor=0x000000[t0];[t0]format=yuv420p[vout];anullsrc=r=48000:cl=stereo,atrim=duration=37.8[silence];[silence][a0]amix=inputs=2:normalize=0:duration=first,atrim=duration=37.8[aout]",
+    "-map",
+    "[vout]",
+    "-map",
+    "[aout]",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "20",
+    "-pix_fmt",
+    "yuv420p",
+    "-r",
+    "30",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "160k",
+    "-movflags",
+    "+faststart",
+    "-t",
+    "37.8"
+  ],
+  "durationMs": 37800,
+  "textFiles": {
+    "text_0.txt": "kkkkk olha isso"
+  }
+}
