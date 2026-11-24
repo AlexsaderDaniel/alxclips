@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorSrc, mediaUrls, trustedEditorMessage } from "../lib/editor-bridge";
+import { canonicalJson, editorSrc, mediaUrls, trustedEditorMessage } from "../lib/editor-bridge";
 
 const frame = {};
 const ok = { origin: "http://localhost:3000", source: frame };
@@ -27,5 +27,12 @@ describe("ponte do editor", () => {
   it("monta as URLs de mídia e do iframe", () => {
     expect(mediaUrls(["a", "b"])).toEqual({ a: "/api/assets/a/file", b: "/api/assets/b/file" });
     expect(editorSrc("http://localhost:3000")).toBe("/editor/index.html?host=http%3A%2F%2Flocalhost%3A3000#/editor");
+  });
+});
+
+describe("canonicalJson", () => {
+  it("ignora a ordem das chaves, em qualquer profundidade, mas nao a ordem de listas", () => {
+    expect(canonicalJson({ a: 1, b: { c: 2, d: 3 }, l: [1, 2] })).toBe(canonicalJson({ b: { d: 3, c: 2 }, l: [1, 2], a: 1 }));
+    expect(canonicalJson({ l: [1, 2] })).not.toBe(canonicalJson({ l: [2, 1] }));
   });
 });

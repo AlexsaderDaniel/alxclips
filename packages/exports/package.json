@@ -1,0 +1,18 @@
+{
+  "name": "@alx/exports",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@alx/costs": "workspace:*",
+    "@alx/credits": "workspace:*",
+    "@alx/project": "workspace:*",
+    "@alx/render": "workspace:*",
+    "@alx/storage": "workspace:*",
+    "bullmq": "^5.58.0",
+    "ioredis": "^5.6.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": { "@alx/db": "workspace:*", "@types/pg": "^8.23.1" }
+}

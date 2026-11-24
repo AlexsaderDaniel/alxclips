@@ -81,6 +81,13 @@ function atempoChain(speed: number): string[] {
   return out;
 }
 
+/** Duração do projeto (fim do último clipe), em ms; 0 se não há clipes. */
+export function projectDurationMs(doc: Project): number {
+  let d = 0;
+  for (const t of doc.tracks) for (const c of t.clips) d = Math.max(d, endOf(c));
+  return d;
+}
+
 /** Plano de render: função pura e determinística do projeto v1 em argumentos do ffmpeg. */
 export function buildFfmpegPlan(doc: Project, resolve: (assetId: string) => string, o: PlanOptions = {}): FfmpegPlan {
   const { width: W, height: H, fps } = doc.format;

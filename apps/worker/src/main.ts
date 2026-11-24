@@ -1,4 +1,5 @@
 import pg from "pg";
+import { startRenderWorker } from "@alx/exports";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds } from "@alx/twitch";
 import { sweepExpired } from "./sweeper/sweep";
@@ -41,7 +42,9 @@ const sweeper = setInterval(() => {
     .catch((err) => console.error("[sweeper] erro:", err));
 }, 60_000);
 
-console.log("[worker] supervisor iniciado");
+const renderWorker = startRenderWorker({ pool, s3, now: Date.now }, process.env.REDIS_URL ?? "redis://localhost:6380", { log: (l) => console.log(`[render] ${l}`) });
+
+console.log("[worker] supervisor e fila de render iniciados");
 const timer = setInterval(() => {
   supervisor.tick().catch((err) => console.error("[supervisor] erro no tick:", err));
 }, 5000);
@@ -49,6 +52,7 @@ const timer = setInterval(() => {
 function stop() {
   clearInterval(timer);
   clearInterval(sweeper);
+  void renderWorker.close();
   supervisor.shutdown();
   pool.end().finally(() => process.exit(0));
 }

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "seed:dev": "tsx --env-file=.env scripts/seed-dev.ts",
     "db:up": "docker compose up -d postgres redis s3",
     "db:migrate": "pnpm --filter @alx/db migrate",
     "realtime": "pnpm --filter @alx/realtime start",
@@ -17,6 +18,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "iron-session": "^9.1.1",
+    "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.1"

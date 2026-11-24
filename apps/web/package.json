@@ -10,6 +10,7 @@
   "dependencies": {
     "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
+    "@alx/exports": "workspace:*",
     "@alx/openreel-adapter": "workspace:*",
     "@alx/project": "workspace:*",
     "@alx/storage": "workspace:*",

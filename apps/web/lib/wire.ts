@@ -1,3 +1,4 @@
+import { createRenderQueue } from "@alx/exports";
 import { createS3, s3ConfigFromEnv, type S3Like } from "@alx/storage";
 import { createHelix, makeUserTokenProvider } from "@alx/twitch";
 import { startMonitor } from "@alx/worker/monitor/start";
@@ -24,4 +25,9 @@ export function getS3(): S3Like {
 
 export function momentDeps() {
   return { pool: getPool(), s3: getS3(), adjustMarginMs: Number(process.env.ADJUST_MARGIN_MS ?? 5000) };
+}
+const gq = globalThis as unknown as { __alxQueue?: ReturnType<typeof createRenderQueue> };
+export function exportDeps() {
+  gq.__alxQueue ??= createRenderQueue(process.env.REDIS_URL ?? "redis://localhost:6380");
+  return { pool: getPool(), s3: getS3(), enqueue: gq.__alxQueue.enqueue };
 }

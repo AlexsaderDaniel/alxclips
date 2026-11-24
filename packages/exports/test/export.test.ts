@@ -1,0 +1,231 @@
+import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { migrate } from "@alx/db";
+import { resetTestDb, seedUser } from "@alx/db/testing";
+import { creditsFor, getBalance, grant } from "@alx/credits";
+import type { Project } from "@alx/project";
+import { MemoryS3 } from "@alx/storage";
+import example from "../../project/test/fixtures/exemplo-corte.v1.json";
+import { createExport, exportDownload, exportStatus, finalizeExportFailure, runExportJob, type WorkerDeps } from "../src/index";
+
+let pool: Pool;
+beforeAll(async () => {
+  pool = await resetTestDb();
+  await migrate(pool);
+});
+afterAll(async () => {
+  await pool.end();
+});
+beforeEach(async () => {
+  await pool.query("TRUNCATE users CASCADE");
+  await pool.query("TRUNCATE cost_events");
+});
+
+type Env = { userId: string; projectId: string; assetId: string; s3: MemoryS3; enqueued: string[]; deps: ReturnType<typeof mk> };
+const mk = (s3: MemoryS3, enqueued: string[], over: { checkPaused?: () => Promise<{ paused: boolean }> } = {}) => ({
+  pool, s3, enqueue: async (id: string) => void enqueued.push(id), ...over,
+});
+
+async function seed(credits = 100): Promise<Env> {
+  const userId = await seedUser(pool);
+  if (credits) await grant(pool, userId, credits, "admin_grant", `g:${userId}`);
+  const projectId = randomUUID();
+  const assetId = randomUUID();
+  const s3 = new MemoryS3();
+  const key = `cuts/${userId}/${assetId}.mp4`;
+  await s3.put(key, "bytes-do-video");
+  await pool.query("INSERT INTO assets (id, user_id, kind, origin, storage_key, duration_ms) VALUES ($1,$2,'video','live_buffer',$3,44000)", [assetId, userId, key]);
+  const doc = structuredClone(example) as any;
+  doc.id = projectId;
+  doc.assets[0] = { ...doc.assets[0], id: assetId, storageKey: key };
+  doc.tracks[0].clips[0].assetId = assetId;
+  await pool.query("INSERT INTO projects (id, user_id, title, schema_version, revision, doc) VALUES ($1,$2,'t','1.0.0',1,$3)", [projectId, userId, JSON.stringify(doc)]);
+  const enqueued: string[] = [];
+  return { userId, projectId, assetId, s3, enqueued, deps: mk(s3, enqueued) };
+}
+const DURATION_S = (41000 - 3200) / 1000;
+
+describe("createExport", () => {
+  it("dois pedidos iguais em sequência rápida criam UM export e UM débito (item 2)", async () => {
+    const e = await seed();
+    const [a, b] = await Promise.all([createExport(e.deps, e.userId, e.projectId, "9:16"), createExport(e.deps, e.userId, e.projectId, "9:16")]);
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(a.exportId).toBe(b.exportId);
+    expect((await pool.query("SELECT count(*)::int n FROM exports")).rows[0].n).toBe(1);
+    expect(await getBalance(pool, e.userId)).toBe(100 - creditsFor("render", { seconds: DURATION_S }));
+    expect(e.enqueued).toEqual([a.exportId]);
+  });
+
+  it("estimativa = créditos pela duração e o job guarda a revisão pedida", async () => {
+    const e = await seed();
+    const r = await createExport(e.deps, e.userId, e.projectId, "9:16");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.estimateCredits).toBe(4);
+    const row = (await pool.query("SELECT e.project_revision, e.state, j.type, j.max_attempts, j.payload FROM exports e JOIN jobs j ON j.id = e.job_id WHERE e.id = $1", [r.exportId])).rows[0];
+    expect(row).toMatchObject({ project_revision: 1, state: "queued", type: "render", max_attempts: 3 });
+    expect(row.payload.doc.id).toBe(e.projectId);
+  });
+
+  it("sem saldo => insufficient_credits, nada criado, nada na fila", async () => {
+    const e = await seed(0);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ ok: false, error: "insufficient_credits" });
+    expect((await pool.query("SELECT count(*)::int n FROM exports")).rows[0].n).toBe(0);
+    expect((await pool.query("SELECT count(*)::int n FROM jobs")).rows[0].n).toBe(0);
+    expect(e.enqueued).toEqual([]);
+  });
+
+  it("projeto de outro usuário => not_found; usuário suspenso => suspended; pausa de custo => paused", async () => {
+    const e = await seed();
+    const other = await seedUser(pool);
+    await grant(pool, other, 50, "admin_grant", `g:${other}`);
+    expect(await createExport(e.deps, other, e.projectId, "9:16")).toMatchObject({ error: "not_found" });
+    await pool.query("UPDATE users SET status = 'suspended' WHERE id = $1", [e.userId]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ error: "suspended" });
+    await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [e.userId]);
+    const paused = { ...e.deps, checkPaused: async () => ({ paused: true, reason: "limite" }) };
+    expect(await createExport(paused, e.userId, e.projectId, "9:16")).toMatchObject({ error: "paused" });
+    expect(await getBalance(pool, e.userId)).toBe(100);
+  });
+
+  it("projeto inválido => invalid; formato diferente do projeto => aspect_mismatch; sem clipes => empty", async () => {
+    const e = await seed();
+    await pool.query("UPDATE projects SET doc = jsonb_set(doc, '{tracks,0,clips,0,outMs}', '3200') WHERE id = $1", [e.projectId]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ error: "invalid" });
+    await pool.query("UPDATE projects SET doc = jsonb_set(doc, '{tracks,0,clips,0,outMs}', '41000') WHERE id = $1", [e.projectId]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "16:9")).toMatchObject({ error: "aspect_mismatch" });
+    await pool.query("UPDATE projects SET doc = jsonb_set(jsonb_set(doc, '{tracks,0,clips}', '[]'), '{tracks,1,clips}', '[]') WHERE id = $1", [e.projectId]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ error: "empty" });
+    expect(await getBalance(pool, e.userId)).toBe(100);
+  });
+
+  it("projeto que aponta para o arquivo de outro usuário é recusado antes de cobrar", async () => {
+    const e = await seed();
+    const victim = await seedUser(pool);
+    const stolen = `cuts/${victim}/${randomUUID()}.mp4`;
+    await pool.query("INSERT INTO assets (user_id, kind, origin, storage_key) VALUES ($1,'video','live_buffer',$2)", [victim, stolen]);
+    await pool.query("UPDATE projects SET doc = jsonb_set(doc, '{assets,0,storageKey}', to_jsonb($2::text)) WHERE id = $1", [e.projectId, stolen]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ ok: false, error: "invalid" });
+    expect(await getBalance(pool, e.userId)).toBe(100);
+    expect(e.enqueued).toEqual([]);
+  });
+
+  it("falha ao enfileirar devolve os créditos e marca o export como falho", async () => {
+    const e = await seed();
+    const broken = { ...e.deps, enqueue: async () => { throw new Error("redis fora do ar"); } };
+    expect(await createExport(broken, e.userId, e.projectId, "9:16")).toMatchObject({ ok: false, error: "queue_unavailable" });
+    expect(await getBalance(pool, e.userId)).toBe(100);
+    expect((await pool.query("SELECT state FROM exports")).rows[0].state).toBe("failed");
+  });
+});
+
+describe("runExportJob", () => {
+  const worker = (e: Env, render: WorkerDeps["render"]): WorkerDeps => ({ pool, s3: e.s3, now: Date.now, render });
+  const okRender: WorkerDeps["render"] = async (_doc, _resolve, out) => {
+    await writeFile(out, "mp4-falso");
+    return { durationMs: 37800 };
+  };
+
+  async function pending(e: Env) {
+    const r = await createExport(e.deps, e.userId, e.projectId, "9:16");
+    if (!r.ok) throw new Error(r.error);
+    return r.exportId;
+  }
+
+  it("sucesso: guarda o MP4, marca done e grava um custo da tentativa 1", async () => {
+    const e = await seed();
+    const id = await pending(e);
+    await runExportJob(worker(e, okRender), id);
+    const x = (await pool.query("SELECT state, storage_key, size_bytes FROM exports WHERE id = $1", [id])).rows[0];
+    expect(x.state).toBe("done");
+    expect(e.s3.has(x.storage_key)).toBe(true);
+    expect(x.storage_key).toBe(`exports/${id}.mp4`);
+    const jobId = (await pool.query("SELECT job_id FROM exports WHERE id = $1", [id])).rows[0].job_id;
+    const costs = (await pool.query("SELECT idempotency_key, service FROM cost_events")).rows;
+    expect(costs).toEqual([{ idempotency_key: `job:${jobId}:attempt:1`, service: "render_second" }]);
+  });
+
+  it("falha e repete: debita uma vez, um custo por tentativa, termina done", async () => {
+    const e = await seed();
+    const id = await pending(e);
+    let n = 0;
+    const flaky: WorkerDeps["render"] = async (...a) => {
+      if (++n === 1) throw new Error("ffmpeg caiu");
+      return okRender(...a);
+    };
+    await expect(runExportJob(worker(e, flaky), id)).rejects.toThrow(/ffmpeg caiu/);
+    expect((await pool.query("SELECT state FROM exports WHERE id = $1", [id])).rows[0].state).not.toBe("failed");
+    await runExportJob(worker(e, flaky), id);
+    expect((await pool.query("SELECT state FROM exports WHERE id = $1", [id])).rows[0].state).toBe("done");
+    expect((await pool.query("SELECT count(*)::int n FROM cost_events")).rows[0].n).toBe(2);
+    expect(await getBalance(pool, e.userId)).toBe(100 - 4);
+  });
+
+  it("falha na última tentativa: export failed e créditos devolvidos uma vez", async () => {
+    const e = await seed();
+    const id = await pending(e);
+    const bad: WorkerDeps["render"] = async () => {
+      throw new Error("sempre falha");
+    };
+    for (let i = 0; i < 3; i++) await expect(runExportJob(worker(e, bad), id)).rejects.toThrow();
+    expect((await pool.query("SELECT state FROM exports WHERE id = $1", [id])).rows[0].state).toBe("failed");
+    expect(await getBalance(pool, e.userId)).toBe(100);
+    await finalizeExportFailure(pool, id, "de novo");
+    expect(await getBalance(pool, e.userId)).toBe(100);
+    expect((await pool.query("SELECT count(*)::int n FROM cost_events")).rows[0].n).toBe(3);
+  });
+
+  it("renderiza exatamente a revisão pedida, mesmo se o projeto mudar depois (item 'revisão')", async () => {
+    const e = await seed();
+    const id = await pending(e);
+    await pool.query("UPDATE projects SET revision = 2, doc = jsonb_set(doc, '{tracks,0,clips,0,outMs}', '20000') WHERE id = $1", [e.projectId]);
+    let seenOut = 0;
+    await runExportJob(worker(e, async (doc: Project, _r, out) => {
+      seenOut = (doc.tracks[0]!.clips[0] as any).outMs;
+      await writeFile(out, "x");
+      return { durationMs: 1 };
+    }), id);
+    expect(seenOut).toBe(41000);
+  });
+
+  it("render recebe os arquivos baixados do S3 (resolve devolve um arquivo existente)", async () => {
+    const e = await seed();
+    const id = await pending(e);
+    let content = "";
+    await runExportJob(worker(e, async (doc: Project, resolve, out) => {
+      const { readFile } = await import("node:fs/promises");
+      content = await readFile(resolve(doc.assets[0]!.id), "utf8");
+      await writeFile(out, "x");
+      return { durationMs: 1 };
+    }), id);
+    expect(content).toBe("bytes-do-video");
+  });
+
+  it("reentrega depois de pronto não renderiza nem cobra de novo", async () => {
+    const e = await seed();
+    const id = await pending(e);
+    await runExportJob(worker(e, okRender), id);
+    let called = false;
+    await runExportJob(worker(e, async (...a) => ((called = true), okRender(...a))), id);
+    expect(called).toBe(false);
+    expect((await pool.query("SELECT count(*)::int n FROM cost_events")).rows[0].n).toBe(1);
+  });
+});
+
+describe("status e download", () => {
+  it("o dono vê o estado e baixa por link de 10 min; outro usuário recebe nada; antes de pronto, not_ready", async () => {
+    const e = await seed();
+    const other = await seedUser(pool);
+    const r = await createExport(e.deps, e.userId, e.projectId, "9:16");
+    if (!r.ok) throw new Error(r.error);
+    expect(await exportStatus(pool, e.userId, r.exportId)).toMatchObject({ state: "queued" });
+    expect(await exportStatus(pool, other, r.exportId)).toBeNull();
+    expect(await exportDownload(pool, e.s3, e.userId, r.exportId)).toEqual({ error: "not_ready" });
+    await runExportJob({ pool, s3: e.s3, now: Date.now, render: async (_d, _r, out) => (await writeFile(out, "x"), { durationMs: 1 }) }, r.exportId);
+    expect(await exportDownload(pool, e.s3, e.userId, r.exportId)).toEqual({ url: `memory://exports/${r.exportId}.mp4?ttl=600` });
+    expect(await exportDownload(pool, e.s3, other, r.exportId)).toEqual({ error: "not_found" });
+    expect(await exportDownload(pool, e.s3, e.userId, "nao-uuid")).toEqual({ error: "not_found" });
+  });
+});

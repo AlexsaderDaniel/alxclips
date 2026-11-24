@@ -1,9 +1,9 @@
 diff --git a/apps/web/src/alx-bridge.ts b/apps/web/src/alx-bridge.ts
 new file mode 100644
-index 0000000..7317c1d
+index 0000000..457561e
 --- /dev/null
 +++ b/apps/web/src/alx-bridge.ts
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,95 @@
 +/**
 + * ALXclips: ponte entre o editor (dentro de um iframe) e a página que o hospeda.
 + * Protocolo (origem verificada nos dois lados; a origem do host vem em ?host=):
@@ -11,6 +11,7 @@ index 0000000..7317c1d
 + *   editor -> host  { type: "alx:ready" } e { type: "alx:change", project }  (change com debounce de 1 s)
 + */
 +import { useProjectStore } from "./stores/project-store";
++import { autoSaveManager } from "./services/auto-save";
 +
 +const params = new URLSearchParams(window.location.search);
 +const hostOrigin = params.get("host");
@@ -23,6 +24,18 @@ index 0000000..7317c1d
 +  } catch {
 +    // armazenamento bloqueado: o tour aparece, sem prejuízo
 +  }
++  // Quem guarda e recupera o projeto é o ALXclips (banco): sem cópia local no navegador e sem o aviso "Recover Your Work".
++  const auto = autoSaveManager as unknown as Record<string, unknown>;
++  auto.saveIfDirty = async () => undefined;
++  auto.checkForRecovery = async () => [];
++  // Exportar, colaborar, backup e IA do OpenReel ficam fora: o render é do servidor e o salvamento é do ALXclips.
++  const HIDDEN = new Set(["export", "collaborate", "backup", "ai assist", "render"]);
++  const hide = () => {
++    document.querySelectorAll("button").forEach((b) => {
++      if (HIDDEN.has((b.textContent ?? "").trim().toLowerCase())) (b as HTMLElement).style.display = "none";
++    });
++  };
++  new MutationObserver(hide).observe(document.documentElement, { childList: true, subtree: true });
 +  let loading = false;
 +  let timer: ReturnType<typeof setTimeout> | undefined;
 +  let lastSent = "";

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { fromOpenReel, type OpenReelProject } from "@alx/openreel-adapter";
 import type { Project } from "@alx/project";
-import { editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
+import { ExportPanel } from "./export-panel";
+import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
 type Props = { projectId: string; initialRevision: number; project: Project; orProject: OpenReelProject; media: Record<string, string> };
 
@@ -18,6 +19,12 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => setSrc(editorSrc(window.location.origin)), []);
 
+  /** Espera o salvamento em andamento (e o debounce de 1 s do editor) terminar antes de exportar. */
+  const waitSaved = async () => {
+    await new Promise((r) => setTimeout(r, 1500));
+    for (let i = 0; i < 50 && (saving.current || queued.current); i++) await new Promise((r) => setTimeout(r, 100));
+  };
+
   useEffect(() => {
     async function save(orChange: unknown) {
       if (saving.current) {
@@ -28,6 +35,11 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
       try {
         const { project: next, warnings: w } = fromOpenReel(orChange as OpenReelProject, base.current);
         setWarnings(w);
+        // abrir o editor também dispara "change" (ele normaliza o projeto): sem mudança real, não grava
+        if (canonicalJson({ ...next, revision: 0 }) === canonicalJson({ ...base.current, revision: 0 })) {
+          setStatus("Salvo");
+          return;
+        }
         const res = await fetch(`/api/projects/${projectId}`, {
           method: "PUT",
           headers: { "content-type": "application/json", "if-match": String(revision.current) },
@@ -76,6 +88,7 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 40px)" }}>
       <div role="status">
+        <ExportPanel projectId={projectId} getProject={() => base.current} waitSaved={waitSaved} />{" "}
         {status}
         {warnings.length > 0 && <span title={warnings.join("\n")}> · {warnings.length} aviso(s)</span>}
       </div>

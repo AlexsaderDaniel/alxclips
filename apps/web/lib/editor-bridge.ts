@@ -20,3 +20,12 @@ export function mediaUrls(assetIds: string[]): Record<string, string> {
 }
 
 export const editorSrc = (hostOrigin: string) => `/editor/index.html?host=${encodeURIComponent(hostOrigin)}#/editor`;
+
+/** JSON com chaves em ordem fixa: compara documentos sem depender da ordem das propriedades (o jsonb do Postgres a reordena). */
+export function canonicalJson(v: unknown): string {
+  return JSON.stringify(v, (_k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(Object.entries(val as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : val,
+  );
+}
