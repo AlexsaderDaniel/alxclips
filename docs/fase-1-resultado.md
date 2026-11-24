@@ -43,6 +43,7 @@ Para medir: `pnpm report:costs 30` durante o beta fechado. Consumo de CPU, rede 
 - [ ] **Parecer jurídico sobre a captura em mãos** (modo B captura transmissão de terceiros).
 - [ ] Fluxo de remoção de conteúdo e termos de uso (Tarefa 22 e tela de termos, adiados).
 - [ ] Implantação no VPS (Tarefa 23, adiada).
+- [ ] **Escolher a licença do repositório** (hoje sem licença: o código é público mas não pode ser reutilizado; o README diz "Ainda não definida"). Decidir antes de aceitar contribuições ou abrir o projeto.
 
 Decisão sobre abrir além do beta fechado: **não tomada**; depende dos itens acima.
 
