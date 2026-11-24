@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chatStats, fmtNum } from "@/components/cortes/chat-chart";
 import { ago, ClipCard, type Moment, sceneOf, scoreOf } from "@/components/cortes/clip-card";
 import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
+import { WhyCard } from "@/components/cortes/why-card";
 import { TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
 import { Trash2, Undo2 } from "lucide-react";
@@ -34,29 +35,13 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 const REALTIME_URL = process.env.NEXT_PUBLIC_REALTIME_URL ?? "ws://localhost:3001/ws";
 const UNDO_MS = 4200;
-const KEYS = [
-  { k: "A", l: "Aprovar" },
-  { k: "D", l: "Descartar" },
-  { k: "J / K", l: "Próximo / anterior" },
-  { k: "Espaço", l: "Reproduzir" },
-  { k: "← →", l: "Voltar / avançar 5 s" },
-];
-
 const tabOf = (m: Moment): Tab => (m.state === "approved" ? "approved" : m.state === "discarded" ? "discarded" : "pending");
 
-function whyText(reason: string, hasChat: boolean, base: number, peak: number): string {
-  const head: Record<string, string> = {
-    chat_spike: "Pico de chat detectado.",
-    laughter: "Risada coletiva detectada.",
-    scream: "Grito detectado no áudio.",
-    hype: "Pico de volume detectado.",
-    manual: "Corte manual.",
-  };
-  const h = head[reason] ?? "Momento detectado.";
-  if (reason === "manual") return `${h} Você pediu este trecho com o botão “Cortar agora”.`;
-  if (reason === "scream" || reason === "hype") return `${h} O som da live subiu de repente em relação ao volume normal.`;
-  if (!hasChat) return h;
-  return `${h} O chat subiu de ${fmtNum(base)} para ${fmtNum(peak)} mensagens por segundo${reason === "laughter" ? ", com muito “kkkkk” e emotes" : ""}.`;
+function whyDetail(reason: string, hasChat: boolean, base: number, peak: number): string {
+  if (reason === "manual") return "Você pediu este trecho com o botão “Cortar agora”.";
+  if (reason === "scream" || reason === "hype") return "O som da live subiu de repente em relação ao volume normal.";
+  if (!hasChat) return "O chat desse trecho já não está guardado, então não dá para mostrar os números.";
+  return `O chat subiu de ${fmtNum(base)} para ${fmtNum(peak)} mensagens por segundo${reason === "laughter" ? ", com muito “kkkkk” e emotes" : ""}.`;
 }
 
 export function CortesPanel({ monitorId }: { monitorId?: string }) {
@@ -75,6 +60,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const [playT, setPlayT] = useState(0);
   const [confirmDel, setConfirmDel] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const player = useRef<PlayerHandle>(null);
   const latestId = useRef<string | null>(null);
   const tabRef = useRef(tab);
@@ -292,6 +278,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     refresh();
   };
 
+  /** Descartar sempre pergunta antes, para não descartar sem querer (botão ou tecla D). */
+  const askDiscard = useCallback(() => {
+    if (!selected || selected.state === "discarded" || queue.current.has(selected.id)) return;
+    setConfirmDiscard(true);
+  }, [selected]);
+
   /** Arrependimento: o corte descartado volta para Pendentes. */
   const restoreCut = async () => {
     if (!selected) return;
@@ -317,11 +309,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (confirmDiscard || confirmDel) return; // com uma janela aberta, os atalhos da tela ficam parados
       const t = ev.target as HTMLElement;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "slider") return;
       const k = ev.key.toLowerCase();
       if (k === "a") decide("approve");
-      else if (k === "d") decide("discard");
+      else if (k === "d") askDiscard();
       else if (k === "j") move(1);
       else if (k === "k") move(-1);
       else if (k === "arrowleft" || k === "arrowright") {
@@ -335,7 +328,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [decide, move]);
+  }, [decide, move, askDiscard, confirmDiscard, confirmDel]);
 
   const seeNew = () => {
     setNewCount(0);
@@ -419,7 +412,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 </button>
               )}
               {(selected.state === "pending" || selected.state === "expired" || selected.state === "approved") && (
-                <button onClick={() => decide("discard")} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
+                <button onClick={askDiscard} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
                   Descartar <Kbd>D</Kbd>
                 </button>
               )}
@@ -439,17 +432,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 start={inS + s} end={inS + e} onTime={onTime}
               />
               <div className="flex w-full min-w-0 flex-col gap-4">
-                <div className="rounded-2xl border border-line bg-surface px-[18px] py-3.5 text-[13.5px] leading-normal text-text-2">
-                  <WhyText reason={selected.reason} stats={stats} />
-                </div>
-                <div className="flex flex-wrap gap-x-[18px] gap-y-2 px-1 py-0.5 text-[12.5px] text-text-2">
-                  {KEYS.map((k) => (
-                    <span key={k.k} className="flex items-center gap-[7px]">
-                      <kbd className="rounded-md border border-b-2 border-line-2 bg-surface-3 px-[7px] py-px font-mono text-[11.5px] text-text">{k.k}</kbd>
-                      {k.l}
-                    </span>
-                  ))}
-                </div>
+                <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
               </div>
             </div>
 
@@ -470,6 +453,19 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
         )}
       </section>
 
+      <Modal open={confirmDiscard && !!selected} onClose={() => setConfirmDiscard(false)} title="Descartar corte" className="w-[440px] bg-[#18181b] p-[26px]">
+        <div className="mb-2 font-display text-[22px] font-bold">Você deseja descartar este corte?</div>
+        <p className="mb-[22px] text-text-2">
+          {selected?.state === "approved"
+            ? "Esse corte já foi aprovado. Ao descartar, ele vai para Descartados e o projeto some de Projetos até você restaurar."
+            : "Ele vai para Descartados e fica guardado por alguns dias. Se foi sem querer, é só restaurar."}
+        </p>
+        <div className="flex justify-end gap-2.5">
+          <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" onClick={() => setConfirmDiscard(false)}>Não, manter</Button>
+          <Button variant="danger" className="rounded-xl px-6 py-[11px] font-extrabold" onClick={() => { setConfirmDiscard(false); decide("discard"); }}>Sim, descartar</Button>
+        </div>
+      </Modal>
+
       <Modal open={confirmDel && !!selected} onClose={() => !deleting && setConfirmDel(false)} title="Excluir corte" className="w-[440px] bg-[#18181b] p-[26px]">
         <div className="mb-2 font-display text-[22px] font-bold">Excluir este corte?</div>
         <p className="mb-[22px] text-text-2">
@@ -486,13 +482,3 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   );
 }
 
-function WhyText({ reason, stats }: { reason: string; stats: ReturnType<typeof chatStats> | null }) {
-  const full = whyText(reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0);
-  const i = full.indexOf(".") + 1;
-  return (
-    <>
-      <b className="text-text">{full.slice(0, i)}</b>
-      {full.slice(i)}
-    </>
-  );
-}
