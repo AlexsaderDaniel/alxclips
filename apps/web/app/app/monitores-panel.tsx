@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { StatusChip, type MonitorStatus } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { ChannelAvatar } from "@/components/monitors/channel-avatar";
 import { SensitivitySlider } from "@/components/monitors/sensitivity-slider";
-import { gradient, hueOf } from "@/lib/gradient";
 
 type Monitor = {
   id: string; channelLogin: string; status: MonitorStatus; captureMode: string; detectionMode: "chat" | "audio" | "both";
-  minutesMonitored: number; startedAt: string; errorMessage: string | null; moments: number; sensitivity: number; customSensitivity: boolean;
+  minutesMonitored: number; startedAt: string; errorMessage: string | null; moments: number; sensitivity: number; customSensitivity: boolean; avatarUrl: string | null;
 };
 type Detection = "chat" | "audio" | "both";
 type Err = { kind: "invalid" | "limit" | "other"; text: string } | null;
@@ -211,7 +211,7 @@ export function MonitoresPanel() {
             {active.map((m) => (
               <div key={m.id} className="flex animate-alx-up flex-col gap-4 rounded-[18px] border border-line bg-surface p-[18px]">
                 <div className="flex items-center gap-3.5">
-                  <div className="h-[46px] w-[46px] flex-none rounded-[13px]" style={{ background: gradient(hueOf(m.channelLogin), m.moments) }} />
+                  <ChannelAvatar login={m.channelLogin} url={m.avatarUrl} size={46} seed={m.moments} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-base font-bold">@{m.channelLogin}</div>
                     {m.captureMode === "buffer" ? (
@@ -259,7 +259,7 @@ export function MonitoresPanel() {
           <div className="flex flex-col gap-2.5">
             {idle.map((m) => (
               <div key={m.id} className="flex items-center gap-3.5 rounded-[14px] border border-line bg-surface px-[18px] py-3.5">
-                <div className="h-[38px] w-[38px] flex-none rounded-[11px] opacity-70" style={{ background: gradient(hueOf(m.channelLogin), 5) }} />
+                <ChannelAvatar login={m.channelLogin} url={m.avatarUrl} size={38} seed={5} dim />
                 <div className="min-w-0 flex-1">
                   <div className="font-bold">@{m.channelLogin}</div>
                   <div className="truncate text-[13px] text-text-3">{m.status === "error" && m.errorMessage ? m.errorMessage : `${m.moments} cortes · iniciado ${ago(m.startedAt)}`}</div>

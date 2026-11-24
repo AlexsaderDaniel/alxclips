@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHelix, getLiveUserIds, HelixAuthError, HelixError, HelixRateLimitError } from "../src/helix";
+import { createHelix, getLiveUserIds, getUserProfiles, HelixAuthError, HelixError, HelixRateLimitError } from "../src/helix";
 
 const NOW = 1_700_000_000_000;
 type Call = { url: URL; headers: Record<string, string> };
@@ -100,5 +100,29 @@ describe("getLiveUserIds", () => {
 
   it("mais de 100 ids lança erro (o chamador divide em lotes)", async () => {
     await expect(getLiveUserIds({ clientId: "c", getToken: async () => "t" }, Array.from({ length: 101 }, (_, i) => String(i)))).rejects.toThrow(/100/);
+  });
+});
+
+describe("foto de perfil do canal", () => {
+  it("getUserByLogin também devolve a URL da foto (profile_image_url)", async () => {
+    const { helix } = setup([json([{ id: "5", login: "canal_x", profile_image_url: "https://static-cdn.jtvnw.net/x-70x70.png" }])]);
+    expect(await helix.getUserByLogin("canal_x")).toEqual({ id: "5", login: "canal_x", profileImageUrl: "https://static-cdn.jtvnw.net/x-70x70.png" });
+  });
+
+  it("getUserProfiles busca vários canais de uma vez e devolve id -> foto (sem foto = ausente)", async () => {
+    let url = "";
+    const fetchFn = (async (u: string) => {
+      url = u;
+      return new Response(JSON.stringify({ data: [{ id: "1", profile_image_url: "https://img/1.png" }, { id: "2", profile_image_url: "" }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const map = await getUserProfiles({ clientId: "c", getToken: async () => "t", fetchFn }, ["1", "2", "3"]);
+    expect(new URL(url).pathname).toBe("/helix/users");
+    expect(new URL(url).searchParams.getAll("id")).toEqual(["1", "2", "3"]);
+    expect([...map.entries()]).toEqual([["1", "https://img/1.png"]]);
+  });
+
+  it("getUserProfiles: lista vazia não chama a API; mais de 100 ids lança erro", async () => {
+    expect((await getUserProfiles({ clientId: "c", getToken: async () => "t" }, [])).size).toBe(0);
+    await expect(getUserProfiles({ clientId: "c", getToken: async () => "t" }, Array.from({ length: 101 }, (_, i) => String(i)))).rejects.toThrow(/100/);
   });
 });

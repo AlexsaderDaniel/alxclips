@@ -2,7 +2,8 @@ import pg from "pg";
 import { startRenderWorker } from "@alx/exports";
 import { startLimitsJob } from "./limits/job";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
-import { appAccessToken, getLiveUserIds } from "@alx/twitch";
+import { appAccessToken, getLiveUserIds, getUserProfiles } from "@alx/twitch";
+import { fillAvatars } from "./monitor/avatars";
 import { purgeDiscarded, sweepExpired } from "./sweeper/sweep";
 import { spawnChild } from "./monitor/child";
 import { Supervisor } from "./monitor/supervisor";
@@ -55,6 +56,14 @@ const sweeper = setInterval(() => {
     .catch((err) => console.error("[sweeper] erro ao excluir descartados:", err));
 }, 60_000);
 
+// foto de perfil dos canais monitorados: busca as que faltam ao iniciar e a cada 10 min (um único pedido por rodada)
+const fetchAvatars = () =>
+  fillAvatars(pool, (ids) => getUserProfiles({ clientId, getToken: getAppToken, baseUrl: process.env.TWITCH_API_BASE || undefined }, ids), (l) => console.log(`[avatares] ${l}`))
+    .then((n) => n && console.log(`[avatares] fotos de perfil preenchidas: ${n}`))
+    .catch((err) => console.error("[avatares] erro:", err));
+void fetchAvatars();
+const avatarTimer = setInterval(() => void fetchAvatars(), 10 * 60_000);
+
 const renderWorker = startRenderWorker({ pool, s3, now: Date.now }, process.env.REDIS_URL ?? "redis://localhost:6380", { log: (l) => console.log(`[render] ${l}`) });
 
 const stopLimits = startLimitsJob(pool, (l) => console.log(`[limites] ${l}`));
@@ -67,6 +76,7 @@ const timer = setInterval(() => {
 function stop() {
   clearInterval(timer);
   clearInterval(sweeper);
+  clearInterval(avatarTimer);
   stopLimits();
   void renderWorker.close();
   supervisor.shutdown();

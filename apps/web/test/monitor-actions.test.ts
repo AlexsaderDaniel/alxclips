@@ -197,3 +197,16 @@ describe("trocar a detecção de um monitor (API)", () => {
     expect((await pool.query("SELECT sensitivity::float AS s FROM monitors WHERE id = $1", [m])).rows[0].s).toBeCloseTo(0.7);
   });
 });
+
+describe("foto do canal na lista de monitores", () => {
+  it("devolve avatarUrl (ou null quando ainda não há foto)", async () => {
+    const u = await seedUser(pool);
+    const a = await monitor(u, { login: "com_foto" });
+    const b = await monitor(u, { login: "sem_foto" });
+    await pool.query("UPDATE monitors SET avatar_url = 'https://img/a.png' WHERE id = $1", [a]);
+    const list = (await (await handleListMonitors(await as(u), d())).json()) as { id: string; avatarUrl: string | null }[];
+    const byId = Object.fromEntries(list.map((x) => [x.id, x.avatarUrl]));
+    expect(byId[a]).toBe("https://img/a.png");
+    expect(byId[b]).toBeNull();
+  });
+});

@@ -54,3 +54,14 @@ describe("sensibilidade por monitor", () => {
     expect(await sens(b)).toBeNull();
   });
 });
+
+describe("foto do canal ao iniciar o monitor", () => {
+  it("guarda a foto de perfil que a Twitch devolve", async () => {
+    const u = await seedUser(pool);
+    await grant(pool, u, 100, "admin_grant", `g:${u}`);
+    const withPhoto: Helix = { ...helix, async getUserByLogin(login) { return { id: `id-${login}`, login, profileImageUrl: "https://static-cdn.jtvnw.net/canal-70x70.png" }; } };
+    const r = await startMonitor({ pool, helix: withPhoto, captureModeBEnabled: true }, u, "canal_foto");
+    const row = (await pool.query("SELECT avatar_url FROM monitors WHERE id = $1", [(r as { monitorId: string }).monitorId])).rows[0];
+    expect(row.avatar_url).toBe("https://static-cdn.jtvnw.net/canal-70x70.png");
+  });
+});

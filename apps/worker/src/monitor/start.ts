@@ -51,9 +51,9 @@ export async function startMonitor(
   const status = stream ? "pending" : "waiting_live";
   try {
     const r = await pool.query(
-      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode, sensitivity)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [userId, channel.id, channel.login, mode, profileId, status, detection, opts.sensitivity ?? null],
+      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode, sensitivity, avatar_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [userId, channel.id, channel.login, mode, profileId, status, detection, opts.sensitivity ?? null, (channel as { profileImageUrl?: string }).profileImageUrl ?? null],
     );
     return { monitorId: r.rows[0].id, status };
   } catch (err) {

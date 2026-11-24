@@ -24,7 +24,7 @@ export type HelixCore = Pick<Helix, "getSelf" | "getUserByLogin" | "getStream" |
 
 export interface Helix {
   getSelf(): Promise<{ id: string; login: string }>;
-  getUserByLogin(login: string): Promise<{ id: string; login: string } | null>;
+  getUserByLogin(login: string): Promise<{ id: string; login: string; profileImageUrl?: string } | null>;
   /** `null` = offline. */
   getStream(userId: string): Promise<{ id: string; startedAt: number } | null>;
   getLatestArchive(userId: string): Promise<{ id: string; createdAt: number } | null>;
@@ -78,7 +78,7 @@ export function createHelix(o: {
     },
     async getUserByLogin(login) {
       const [u] = await get("/users", { login: login.toLowerCase() });
-      return u ? { id: u.id as string, login: u.login as string } : null;
+      return u ? { id: u.id as string, login: u.login as string, ...(u.profile_image_url ? { profileImageUrl: u.profile_image_url as string } : {}) } : null;
     },
     async getStream(userId) {
       const [s] = await get("/streams", { user_id: userId });
@@ -107,6 +107,25 @@ export function createHelix(o: {
       return v ? { id: v.id as string, createdAt: Date.parse(v.created_at as string) } : null;
     },
   };
+}
+
+/** Foto de perfil de vários canais num único Get Users (até 100 ids): id -> URL. Canal sem foto não aparece no resultado. */
+export async function getUserProfiles(
+  o: { clientId: string; getToken: () => Promise<string>; baseUrl?: string; fetchFn?: typeof fetch },
+  userIds: string[],
+): Promise<Map<string, string>> {
+  if (userIds.length > 100) throw new Error("Get Users aceita no máximo 100 canais por consulta");
+  if (userIds.length === 0) return new Map();
+  const url = new URL((o.baseUrl ?? DEFAULT_BASE) + "/users");
+  for (const id of userIds) url.searchParams.append("id", id);
+  const res = await (o.fetchFn ?? fetch)(url.toString(), {
+    headers: { Authorization: `Bearer ${await o.getToken()}`, "Client-Id": o.clientId },
+  });
+  if (res.status === 401) throw new HelixAuthError();
+  if (res.status === 429) throw new HelixRateLimitError(1000);
+  if (!res.ok) throw new HelixError(res.status);
+  const body = (await res.json()) as { data?: { id: string; profile_image_url?: string }[] };
+  return new Map((body.data ?? []).filter((u) => u.profile_image_url).map((u) => [u.id, u.profile_image_url as string]));
 }
 
 /** Quais destes canais estão ao vivo? Um único Get Streams (até 100 ids). */
