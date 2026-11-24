@@ -24,7 +24,7 @@ export function SensitivitySlider({ value, onChange, onCommit, disabled }: { val
     <div className="w-full">
       <div className="mb-1 flex items-baseline justify-between text-[12.5px]">
         <label htmlFor={id} className="font-semibold text-text-2">Sensibilidade</label>
-        <span className="text-text-2"><b className="font-mono text-text">{pct}%</b> · {sensitivityWord(local)}</span>
+        <span className="text-text-2"><b className="font-medium text-text">{pct}%</b> · {sensitivityWord(local)}</span>
       </div>
       <input
         id={id} type="range" min={0} max={100} step={5} value={pct} disabled={disabled}
@@ -42,7 +42,8 @@ export function SensitivitySlider({ value, onChange, onCommit, disabled }: { val
             }, 450);
           } else dirty.current = false;
         }}
-        className="h-5 w-full"
+        style={{ "--fill": `${pct}%` } as React.CSSProperties}
+        className="alx-range my-1.5 block w-full"
       />
       <div className="flex justify-between text-[11px] text-text-3"><span>Menos cortes, mais certeiros</span><span>Mais cortes</span></div>
     </div>

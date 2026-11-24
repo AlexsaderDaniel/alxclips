@@ -124,11 +124,11 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
         {!admin && (
           <>
             <Link href="/app/creditos" className="mb-2.5 block rounded-xl border border-line bg-surface-2 p-3 hover:border-line-2">
-              <div className="mb-2 flex justify-between text-xs text-text-2">
-                <span className="font-semibold text-text">Plano {me?.plan.name ?? "…"}</span>
-                <span>{me ? `${me.usedHours} de ${me.plan.includedHours} h` : ""}</span>
+              <div className="text-[13px] font-semibold leading-tight text-text">Plano {me?.plan.name ?? "…"}</div>
+              <div className="mb-2.5 mt-1 text-xs text-text-3">{me ? <><b className="font-medium text-text-2">{me.usedHours.toLocaleString("pt-BR")}</b> de {me.plan.includedHours.toLocaleString("pt-BR")} h neste mês</> : "Carregando…"}</div>
+              <div className="h-[5px] overflow-hidden rounded-[9px] bg-line" role="progressbar" aria-label="Horas monitoradas no mês" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full rounded-[9px] bg-accent" style={{ width: `${Math.max(usedPct, me && me.usedHours > 0 ? 2 : 0)}%` }} />
               </div>
-              <div className="h-[5px] overflow-hidden rounded-[9px] bg-line"><div className="h-full rounded-[9px] bg-accent" style={{ width: `${usedPct}%` }} /></div>
             </Link>
             {me?.role === "admin" && (
               <Link href="/admin/mes" className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-[13px] text-text-3 hover:bg-[#232328] hover:text-text">

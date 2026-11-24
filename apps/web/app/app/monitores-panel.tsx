@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/app-shell";
@@ -39,21 +40,8 @@ export function MonitoresPanel() {
   const [link, setLink] = useState("");
   const [detection, setDetection] = useState<Detection>("chat");
   const [err, setErr] = useState<Err>(null);
-  const [sensitivity, setSensitivity] = useState(0.4);
   const [loadFailed, setLoadFailed] = useState(false);
-  const sensTouched = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-
-  // a sensibilidade do formulário começa no valor padrão do Perfil de corte
-  useEffect(() => {
-    fetch("/api/profiles")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((list: { isDefault: boolean; sensitivity: number }[]) => {
-        const p = list.find((x) => x.isDefault) ?? list[0];
-        if (p && !sensTouched.current) setSensitivity(p.sensitivity);
-      })
-      .catch(() => undefined);
-  }, []);
 
   // se a lista não carregar, mantém a que já estava na tela e avisa (nunca some em silêncio)
   const load = useCallback(async () => {
@@ -75,7 +63,7 @@ export function MonitoresPanel() {
   async function start(e?: React.FormEvent) {
     e?.preventDefault();
     setErr(null);
-    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection, sensitivity }) });
+    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
       setErr({ kind: body.code === "link_invalido" || body.code === "canal_inexistente" ? "invalid" : body.code === "limite" ? "limit" : "other", text: body.error ?? "Não foi possível iniciar o monitoramento." });
@@ -124,16 +112,16 @@ export function MonitoresPanel() {
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <label htmlFor="det" className="text-[13px] font-semibold text-text-2">Como detectar os momentos</label>
-          <select id="det" value={detection} onChange={(e) => setDetection(e.target.value as Detection)}
-            className="rounded-[10px] border border-line-2 bg-bg px-3 py-2 text-[13px] font-semibold outline-none focus:border-accent">
-            <option value="chat">Pelo chat</option>
-            <option value="audio">Pelo volume da live</option>
-            <option value="both">Pelo chat e pelo volume</option>
-          </select>
+          <div className="relative">
+            <select id="det" value={detection} onChange={(e) => setDetection(e.target.value as Detection)}
+              className="cursor-pointer appearance-none rounded-[10px] border border-line-2 bg-bg py-2 pl-3 pr-9 text-[13px] font-semibold outline-none transition-colors hover:border-text-3 focus:border-accent">
+              <option value="chat">Pelo chat</option>
+              <option value="audio">Pelo volume da live</option>
+              <option value="both">Pelo chat e pelo volume</option>
+            </select>
+            <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-text-3" />
+          </div>
           <p className="min-w-[260px] flex-1 text-[12.5px] text-text-3">{HELP[detection]}</p>
-        </div>
-        <div className="mt-4 max-w-[420px]">
-          <SensitivitySlider value={sensitivity} onChange={(v) => { sensTouched.current = true; setSensitivity(v); }} />
         </div>
 
         {err?.kind === "invalid" && (
@@ -160,9 +148,15 @@ export function MonitoresPanel() {
         </div>
       )}
 
-      <details className="mt-4 rounded-[14px] border border-line bg-surface px-[18px] py-3 text-[13.5px] text-text-2">
-        <summary className="cursor-pointer font-semibold text-text">Como usar o monitor</summary>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5">
+      <details className="group mt-4 rounded-[14px] border border-line bg-surface px-[18px] py-3 text-[13.5px] text-text-2 transition-colors open:border-line-2">
+        <summary className="flex cursor-pointer list-none items-center gap-2.5 font-semibold text-text [&::-webkit-details-marker]:hidden">
+          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-3 text-text-2" aria-hidden>
+            <ChevronRight size={15} className="transition-transform group-open:rotate-90" />
+          </span>
+          Como usar o monitor
+          <span className="ml-auto text-xs font-normal text-text-3 group-open:hidden">Dicas rápidas</span>
+        </summary>
+        <ul className="mt-3 list-disc space-y-2 border-t border-line pl-5 pt-3.5 marker:text-text-3">
           <li>O monitor assiste à live por você e separa os melhores momentos em <b>Cortes</b>. Você revisa, aprova e edita.</li>
           <li>Nos primeiros 1 a 2 minutos ele só aprende o ritmo normal da live: ainda não gera cortes.</li>
           <li>Aprovar e descartar os cortes ajuda a medir a qualidade do que ele marca.</li>
