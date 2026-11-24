@@ -8,7 +8,7 @@ import { ago, ClipCard, type Moment, sceneOf, scoreOf } from "@/components/corte
 import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
-import { Trash2 } from "lucide-react";
+import { Trash2, Undo2 } from "lucide-react";
 import { Button, Kbd } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
@@ -291,6 +291,20 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     refresh();
   };
 
+  /** Arrependimento: o corte descartado volta para Pendentes. */
+  const restoreCut = async () => {
+    if (!selected) return;
+    const id = selected.id;
+    const r = await fetch(`/api/moments/${id}/restore`, { method: "POST" });
+    if (!r.ok) return toast(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Não foi possível restaurar.");
+    const i = list.findIndex((m) => m.id === id);
+    const next = list[i + 1] ?? list[i - 1] ?? null;
+    setAll((cur) => cur.map((m) => (m.id === id ? { ...m, state: "pending" } : m)));
+    setSelectedId(next?.id ?? null);
+    toast("Corte restaurado. Ele voltou para Pendentes.");
+    refresh();
+  };
+
   const openEditor = async () => {
     if (!selected) return;
     const r = await fetch(`/api/moments/${selected.id}/approve`, { method: "POST" });
@@ -329,7 +343,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   };
 
   const channel = monitorId ? all[0]?.channelLogin : undefined;
-  const canApprove = !!selected && selected.state !== "expired" && selected.state !== "approved" && !!selected.assetId;
+  const canApprove = !!selected && selected.state === "pending" && !!selected.assetId;
+  const canRestore = !!selected && selected.state === "discarded" && !!selected.assetId;
   const changed = s !== 0 || e !== dur;
 
   return (
@@ -364,6 +379,9 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
             [0, 1, 2, 3].map((i) => (
               <div key={i} className="h-[123px] animate-alx-shim rounded-[14px] bg-[linear-gradient(90deg,#17171a_0,#232328_150px,#17171a_300px)] bg-[length:600px_100%]" aria-hidden />
             ))}
+          {!loading && tab === "discarded" && list.length > 0 && (
+            <p className="px-1 text-[12.5px] leading-snug text-text-3">Descartou sem querer? Abra o corte e clique em <b className="text-text-2">Restaurar</b>. Os descartados ficam guardados por alguns dias e depois somem sozinhos.</p>
+          )}
           {!loading && list.map((m) => <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)} onPick={() => select(m.id)} />)}
           {!loading && list.length === 0 && (
             <div className="mx-2.5 mt-[60px] text-center text-text-2">
@@ -394,6 +412,11 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               <button onClick={() => setConfirmDel(true)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 font-semibold text-text-2 hover:bg-danger/10 hover:text-danger-text" title="Excluir este corte de vez">
                 <Trash2 size={16} aria-hidden /> Excluir
               </button>
+              {canRestore && (
+                <button onClick={() => void restoreCut()} className="flex items-center gap-2 rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px">
+                  <Undo2 size={16} aria-hidden /> Restaurar
+                </button>
+              )}
               {(selected.state === "pending" || selected.state === "expired") && (
                 <button onClick={() => decide("discard")} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
                   Descartar <Kbd>D</Kbd>

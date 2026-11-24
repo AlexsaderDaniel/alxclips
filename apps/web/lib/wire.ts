@@ -25,7 +25,12 @@ export function getS3(): S3Like {
 }
 
 export function momentDeps() {
-  return { pool: getPool(), s3: getS3(), adjustMarginMs: Number(process.env.ADJUST_MARGIN_MS ?? 5000) };
+  const keep = Number(process.env.DISCARDED_TTL_DAYS ?? 7);
+  return {
+    pool: getPool(), s3: getS3(), adjustMarginMs: Number(process.env.ADJUST_MARGIN_MS ?? 5000),
+    discardKeepDays: keep > 0 ? keep : 7, // 0 desliga a exclusão automática, mas o vídeo não pode ser apagado na hora
+    pendingTtlH: Number(process.env.CUT_PENDING_TTL_H ?? 48),
+  };
 }
 const gq = globalThis as unknown as { __alxQueue?: ReturnType<typeof createRenderQueue> };
 export function exportDeps() {

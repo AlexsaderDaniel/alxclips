@@ -4,7 +4,13 @@ import { thumbKey, type S3Like } from "@alx/storage";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
 
-export type MomentDeps = { pool: Pool; secret?: string; s3: S3Like; adjustMarginMs: number };
+export type MomentDeps = {
+  pool: Pool; secret?: string; s3: S3Like; adjustMarginMs: number;
+  /** Dias que o vídeo de um corte descartado fica guardado (padrão 7). */
+  discardKeepDays?: number;
+  /** Horas de validade de um corte pendente, devolvidas ao restaurar (padrão 48). */
+  pendingTtlH?: number;
+};
 
 const STATES = ["pending", "approved", "discarded", "expired"];
 const NOT_FOUND = () => json(404, { error: "Corte não encontrado." });
@@ -97,8 +103,35 @@ export function handleDiscard(req: Request, momentId: string, d: MomentDeps): Pr
     try {
       await client.query("BEGIN");
       await client.query("UPDATE moments SET state = 'discarded', decided_at = now() WHERE id = $1", [momentId]);
-      if (m.asset_id) await client.query("UPDATE assets SET expires_at = now() WHERE id = $1 AND deleted_at IS NULL", [m.asset_id]);
+      // o vídeo fica guardado alguns dias para a pessoa poder se arrepender (Restaurar); depois a faxina apaga
+      if (m.asset_id) await client.query("UPDATE assets SET expires_at = now() + make_interval(days => $2) WHERE id = $1 AND deleted_at IS NULL", [m.asset_id, d.discardKeepDays ?? 7]);
       await client.query("INSERT INTO moment_feedback (moment_id, user_id, decision) VALUES ($1,$2,'discarded')", [momentId, s.userId]);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+    return json(200, { ok: true });
+  });
+}
+
+/** Arrependeu-se: o corte descartado volta para Pendentes (o vídeo ainda precisa existir). */
+export function handleRestoreMoment(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    const m = await loadOwned(d.pool, s.userId, momentId);
+    if (!m) return NOT_FOUND();
+    if (m.state !== "discarded") return json(409, { error: "Só dá para restaurar um corte descartado." });
+    if (!m.project_id || !m.asset_id || m.asset_deleted) return json(410, { error: "O vídeo desse corte já foi apagado, então não dá mais para restaurar." });
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("UPDATE moments SET state = 'pending', decided_at = NULL WHERE id = $1", [momentId]);
+      await client.query("UPDATE assets SET expires_at = now() + make_interval(hours => $2) WHERE id = $1 AND deleted_at IS NULL", [m.asset_id, d.pendingTtlH ?? 48]);
+      // o descarte foi engano: não conta como voto contra a IA
+      await client.query("DELETE FROM moment_feedback WHERE moment_id = $1 AND decision = 'discarded'", [momentId]);
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK").catch(() => undefined);

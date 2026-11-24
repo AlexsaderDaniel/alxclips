@@ -5,7 +5,7 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { MemoryS3, thumbKey } from "@alx/storage";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleAdjust, handleApprove, handleAssetFile, handleAssetThumb, handleDeleteMoment, handleAssetUrl, handleDiscard, handleListMoments, handleMomentDetail } from "../lib/moments";
+import { handleAdjust, handleApprove, handleAssetFile, handleAssetThumb, handleDeleteMoment, handleAssetUrl, handleDiscard, handleListMoments, handleRestoreMoment, handleMomentDetail } from "../lib/moments";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -111,12 +111,14 @@ describe("aprovar, descartar e ajustar", () => {
     expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
   });
 
-  it("descartar marca descartado, vence o asset para a faxina e é idempotente", async () => {
+  it("descartar marca descartado, guarda o vídeo por 7 dias (dá para restaurar) e é idempotente", async () => {
     const a = await seedUser(pool);
     const c = await seedCut(a);
     for (let i = 0; i < 2; i++) expect((await handleDiscard(await as(a, `http://x/api/moments/${c.momentId}/discard`, post()), c.momentId, d())).status).toBe(200);
     expect((await pool.query("SELECT state FROM moments WHERE id = $1", [c.momentId])).rows[0].state).toBe("discarded");
-    expect((await pool.query("SELECT expires_at <= now() AS vencido FROM assets WHERE id = $1", [c.assetId])).rows[0].vencido).toBe(true);
+    const keep = (await pool.query("SELECT extract(epoch FROM (expires_at - now())) / 86400 AS dias FROM assets WHERE id = $1", [c.assetId])).rows[0].dias;
+    expect(Number(keep)).toBeGreaterThan(6.9);
+    expect(Number(keep)).toBeLessThanOrEqual(7);
     expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
   });
 
@@ -253,6 +255,45 @@ describe("detalhe do corte", () => {
     expect(ok.adjust).toEqual({ startAdjustMs: 0, endAdjustMs: 0 });
     expect((await handleMomentDetail(await as(b, "http://x/"), c.momentId, d())).status).toBe(404);
     expect((await handleMomentDetail(new Request("http://x/"), c.momentId, d())).status).toBe(401);
+  });
+});
+
+describe("restaurar corte descartado", () => {
+  const restore = async (u: string, id: string) => handleRestoreMoment(await as(u, "http://x/", post()), id, d());
+  const discard = async (u: string, id: string) => handleDiscard(await as(u, "http://x/", post()), id, d());
+
+  it("volta para Pendentes, devolve 48 h de validade ao vídeo e apaga o voto de descarte", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await discard(a, c.momentId);
+    expect((await restore(a, c.momentId)).status).toBe(200);
+    const m = (await pool.query("SELECT state, decided_at FROM moments WHERE id = $1", [c.momentId])).rows[0];
+    expect(m).toEqual({ state: "pending", decided_at: null });
+    const h = (await pool.query("SELECT extract(epoch FROM (expires_at - now())) / 3600 AS horas FROM assets WHERE id = $1", [c.assetId])).rows[0].horas;
+    expect(Number(h)).toBeGreaterThan(47.9);
+    expect(Number(h)).toBeLessThanOrEqual(48);
+    expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(0);
+    const pend = (await (await handleListMoments(await as(a, "http://x/api/moments?state=pending"), d())).json()) as { id: string }[];
+    expect(pend.map((x) => x.id)).toEqual([c.momentId]);
+  });
+
+  it("só vale para descartado: pendente/aprovado => 409; vídeo já apagado => 410; excluído ou de outro usuário => 404; sem sessão => 401", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const pend = await seedCut(a);
+    const appr = await seedCut(a, { state: "approved" });
+    expect((await restore(a, pend.momentId)).status).toBe(409);
+    expect((await restore(a, appr.momentId)).status).toBe(409);
+    const gone = await seedCut(a);
+    await discard(a, gone.momentId);
+    await pool.query("UPDATE assets SET deleted_at = now() WHERE id = $1", [gone.assetId]);
+    expect((await restore(a, gone.momentId)).status).toBe(410);
+    const other = await seedCut(a);
+    await discard(a, other.momentId);
+    expect((await restore(b, other.momentId)).status).toBe(404);
+    await handleDeleteMoment(await as(a, "http://x/", { method: "DELETE" }), other.momentId, d());
+    expect((await restore(a, other.momentId)).status).toBe(404);
+    expect((await handleRestoreMoment(new Request("http://x/", { method: "POST" }), other.momentId, d())).status).toBe(401);
   });
 });
 
