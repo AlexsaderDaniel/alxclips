@@ -14,7 +14,7 @@ afterAll(async () => {
 describe("migrate", () => {
   it("cria as 23 tabelas (22 do schema + pauses) mais schema_migrations", async () => {
     const applied = await migrate(pool);
-    expect(applied).toEqual(["001_init.sql", "002_chat_only.sql", "003_pauses.sql", "004_detection_mode.sql", "005_max_volume.sql"]);
+    expect(applied).toEqual(["001_init.sql", "002_chat_only.sql", "003_pauses.sql", "004_detection_mode.sql", "005_max_volume.sql", "006_monitor_hidden.sql"]);
     const { rows } = await pool.query(
       "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'",
     );

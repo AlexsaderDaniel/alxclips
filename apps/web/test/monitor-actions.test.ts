@@ -1,0 +1,119 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { migrate } from "@alx/db";
+import { resetTestDb, seedUser } from "@alx/db/testing";
+import { handleDeleteMonitor, handleListMonitors, handleResumeMonitor } from "../lib/monitors";
+import { sealSession, SESSION_COOKIE } from "../lib/session";
+
+const SECRET = "s".repeat(40);
+let pool: Pool;
+beforeAll(async () => {
+  pool = await resetTestDb();
+  await migrate(pool);
+});
+afterAll(async () => {
+  await pool.end();
+});
+beforeEach(async () => {
+  await pool.query("TRUNCATE users CASCADE");
+});
+
+async function as(userId: string, init: RequestInit = {}) {
+  const c = await sealSession({ userId, role: "user" }, SECRET);
+  return new Request("http://x/", { ...init, headers: { cookie: `${SESSION_COOKIE}=${c}`, "content-type": "application/json" } });
+}
+async function monitor(userId: string, o: { status?: string; login?: string; detection?: string; mode?: string } = {}) {
+  const prof = (await pool.query("INSERT INTO cut_profiles (user_id, name) VALUES ($1,'p') RETURNING id", [userId])).rows[0].id;
+  return (
+    await pool.query(
+      `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [userId, randomUUID().slice(0, 8), o.login ?? "canal_x", o.mode ?? "buffer", prof, o.status ?? "stopped", o.detection ?? "chat"],
+    )
+  ).rows[0].id as string;
+}
+const d = () => ({ pool, secret: SECRET });
+
+describe("plano beta: até 5 lives ao mesmo tempo", () => {
+  it("o plano beta permite 5 monitores simultâneos", async () => {
+    expect((await pool.query("SELECT max_concurrent_monitors m FROM plans WHERE id = 'beta'")).rows[0].m).toBe(5);
+  });
+});
+
+describe("excluir da lista", () => {
+  it("monitor parado some da lista; o histórico continua no banco", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, { status: "stopped" });
+    const keep = await monitor(u, { status: "stopped", login: "outro" });
+    expect((await handleDeleteMonitor(await as(u, { method: "DELETE" }), m, d())).status).toBe(200);
+    const list = (await (await handleListMonitors(await as(u), d())).json()) as { id: string }[];
+    expect(list.map((x) => x.id)).toEqual([keep]);
+    expect((await pool.query("SELECT hidden_at IS NOT NULL AS h FROM monitors WHERE id = $1", [m])).rows[0].h).toBe(true);
+  });
+
+  it("monitor ativo => 409 (pare antes); erro também pode ser excluído; repetir é idempotente", async () => {
+    const u = await seedUser(pool);
+    for (const s of ["pending", "waiting_live", "running", "paused"]) {
+      expect((await handleDeleteMonitor(await as(u, { method: "DELETE" }), await monitor(u, { status: s, login: `c_${s}` }), d())).status).toBe(409);
+    }
+    const err = await monitor(u, { status: "error" });
+    expect((await handleDeleteMonitor(await as(u, { method: "DELETE" }), err, d())).status).toBe(200);
+    expect((await handleDeleteMonitor(await as(u, { method: "DELETE" }), err, d())).status).toBe(200);
+  });
+
+  it("monitor de outro usuário => 404 e nada muda; id ruim => 404; sem sessão => 401", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const mb = await monitor(b);
+    expect((await handleDeleteMonitor(await as(a, { method: "DELETE" }), mb, d())).status).toBe(404);
+    expect((await handleDeleteMonitor(await as(a, { method: "DELETE" }), "xx", d())).status).toBe(404);
+    expect((await pool.query("SELECT hidden_at FROM monitors WHERE id = $1", [mb])).rows[0].hidden_at).toBeNull();
+    expect((await handleDeleteMonitor(new Request("http://x/", { method: "DELETE" }), mb, d())).status).toBe(401);
+  });
+});
+
+describe("retomar", () => {
+  const start = (calls: unknown[], result: unknown = { monitorId: "novo", status: "waiting_live" }) =>
+    async (userId: string, link: string, opts?: unknown) => (calls.push({ userId, link, opts }), result as never);
+
+  it("cria um monitor novo do mesmo canal, com a mesma detecção e captura, e tira o antigo da lista", async () => {
+    const u = await seedUser(pool);
+    const old = await monitor(u, { login: "Canal_X", detection: "both", mode: "buffer" });
+    const calls: unknown[] = [];
+    const res = await handleResumeMonitor(await as(u, { method: "POST" }), old, { ...d(), start: start(calls) });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ monitorId: "novo", status: "waiting_live" });
+    expect(calls).toEqual([{ userId: u, link: "https://www.twitch.tv/Canal_X", opts: { detection: "both", mode: "buffer" } }]);
+    expect((await pool.query("SELECT hidden_at IS NOT NULL AS h FROM monitors WHERE id = $1", [old])).rows[0].h).toBe(true);
+  });
+
+  it("se não dá para iniciar (limite, canal sumiu), devolve o erro e o antigo continua na lista", async () => {
+    const u = await seedUser(pool);
+    const old = await monitor(u);
+    const res = await handleResumeMonitor(await as(u, { method: "POST" }), old, { ...d(), start: start([], { error: "limite", detail: "max_concurrent" }) });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toMatch(/todos os monitores/);
+    expect((await pool.query("SELECT hidden_at FROM monitors WHERE id = $1", [old])).rows[0].hidden_at).toBeNull();
+  });
+
+  it("monitor ativo => 409; de outro usuário => 404; já excluído => 404", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const calls: unknown[] = [];
+    const deps = { ...d(), start: start(calls) };
+    expect((await handleResumeMonitor(await as(a, { method: "POST" }), await monitor(a, { status: "running" }), deps)).status).toBe(409);
+    expect((await handleResumeMonitor(await as(a, { method: "POST" }), await monitor(b), deps)).status).toBe(404);
+    const gone = await monitor(a);
+    await pool.query("UPDATE monitors SET hidden_at = now() WHERE id = $1", [gone]);
+    expect((await handleResumeMonitor(await as(a, { method: "POST" }), gone, deps)).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it("a lista informa a detecção e a captura de cada monitor (a tela usa para retomar)", async () => {
+    const u = await seedUser(pool);
+    await monitor(u, { detection: "audio" });
+    const list = (await (await handleListMonitors(await as(u), d())).json()) as { detectionMode: string; captureMode: string }[];
+    expect(list[0]).toMatchObject({ detectionMode: "audio", captureMode: "buffer" });
+  });
+});

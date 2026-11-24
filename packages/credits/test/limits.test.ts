@@ -35,11 +35,13 @@ describe("checkMonitorStart", () => {
     expect(await checkMonitorStart(pool, u, NOW)).toEqual({ ok: false, reason: "suspended" });
   });
 
-  it("dois monitores ativos no plano beta bloqueiam o terceiro (max_concurrent)", async () => {
+  it("monitores ativos no limite do plano bloqueiam o próximo (max_concurrent)", async () => {
+    await pool.query("UPDATE plans SET max_concurrent_monitors = 2 WHERE id = 'beta'"); // fixa o limite do teste
     const u = await seedUser(pool);
     await monitor(u, { status: "running" });
     await monitor(u, { status: "waiting_live" });
     expect(await checkMonitorStart(pool, u, NOW)).toEqual({ ok: false, reason: "max_concurrent" });
+    await pool.query("UPDATE plans SET max_concurrent_monitors = 5 WHERE id = 'beta'");
   });
 
   it("monitor parado não conta como ativo", async () => {

@@ -28,7 +28,7 @@ async function getAppToken(): Promise<string> {
 const supervisor = new Supervisor({
   pool,
   now: Date.now,
-  maxConcurrent: Number(process.env.MAX_CONCURRENT_MONITORS ?? 4),
+  maxConcurrent: Number(process.env.MAX_CONCURRENT_MONITORS ?? 5),
   bucketMs: process.env.MONITOR_BUCKET_MS ? Number(process.env.MONITOR_BUCKET_MS) : undefined,
   spawn: (id) => spawnChild(id),
   liveChannels: (ids) =>

@@ -80,10 +80,12 @@ describe("startMonitor", () => {
   });
 
   it("limite de monitores simult�neos => limite", async () => {
+    await pool.query("UPDATE plans SET max_concurrent_monitors = 2 WHERE id = 'beta'"); // fixa o limite do teste
     const u = await seedUser(pool);
     await startMonitor(deps(), u, "canal_x");
     await startMonitor(deps(), u, "canal_y");
     expect(await startMonitor(deps(), u, "canal_z")).toMatchObject({ error: "limite" });
+    await pool.query("UPDATE plans SET max_concurrent_monitors = 5 WHERE id = 'beta'");
   });
 
   it("mesmo canal ativo duas vezes => limite (�ndice �nico)", async () => {

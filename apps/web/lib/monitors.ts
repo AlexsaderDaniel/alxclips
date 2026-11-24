@@ -5,7 +5,7 @@ import { requireUser } from "./session";
 
 export type MonitorDeps = { pool: Pool; secret?: string };
 export type Detection = "chat" | "audio" | "both";
-export type StartMonitorDeps = MonitorDeps & { start: (userId: string, link: string, opts?: { detection?: Detection }) => Promise<StartResult> };
+export type StartMonitorDeps = MonitorDeps & { start: (userId: string, link: string, opts?: { detection?: Detection; mode?: "buffer" | "official_clip" }) => Promise<StartResult> };
 
 const MESSAGES: Record<string, { status: number; text: string }> = {
   link_invalido: { status: 422, text: "Esse link não é de um canal da Twitch." },
@@ -24,6 +24,12 @@ const LIMIT_DETAIL: Record<string, string> = {
   paused: "Monitoramento pausado por limite de custo. Fale com o administrador.",
 };
 
+function startError(r: Extract<StartResult, { error: string }>): Response {
+  const m = MESSAGES[r.error] ?? { status: 400, text: "Não foi possível iniciar o monitoramento." };
+  const text = r.error === "limite" && r.detail && LIMIT_DETAIL[r.detail] ? LIMIT_DETAIL[r.detail] : m.text;
+  return json(m.status, { error: text, code: r.error, detail: r.detail });
+}
+
 export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d.secret);
@@ -35,12 +41,7 @@ export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<R
       return json(422, { error: "Escolha a detecção: chat, volume ou os dois." });
     }
     const r = await d.start(s.userId, link, { detection });
-    if ("error" in r) {
-      const m = MESSAGES[r.error] ?? { status: 400, text: "Não foi possível iniciar o monitoramento." };
-      const text = r.error === "limite" && r.detail && LIMIT_DETAIL[r.detail] ? LIMIT_DETAIL[r.detail] : m.text;
-      return json(m.status, { error: text, code: r.error, detail: r.detail });
-    }
-    return json(201, r);
+    return "error" in r ? startError(r) : json(201, r);
   });
 }
 
@@ -49,10 +50,10 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
     const s = await requireUser(req, d.secret);
     const rows = (
       await d.pool.query(
-        `SELECT m.id, m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode",
+        `SELECT m.id, m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode", m.detection_mode AS "detectionMode",
                 m.minutes_monitored AS "minutesMonitored", m.started_at AS "startedAt", m.error_message AS "errorMessage",
                 (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id) AS "moments"
-         FROM monitors m WHERE m.user_id = $1 ORDER BY m.started_at DESC LIMIT 100`,
+         FROM monitors m WHERE m.user_id = $1 AND m.hidden_at IS NULL ORDER BY m.started_at DESC LIMIT 100`,
         [s.userId],
       )
     ).rows;
@@ -101,5 +102,43 @@ export function handleClipNow(req: Request, monitorId: string, d: MonitorDeps): 
       [monitorId, seconds, JSON.stringify({ manual: true, seconds })],
     );
     return json(201, { momentId: r.rows[0].id });
+  });
+}
+
+const ACTIVE = ["pending", "waiting_live", "running", "paused"];
+
+/** Tira um monitor parado da lista. O histórico (custos, cortes aprovados) continua no banco. */
+export function handleDeleteMonitor(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
+    const m = (await d.pool.query("SELECT status FROM monitors WHERE id = $1 AND user_id = $2", [monitorId, s.userId])).rows[0];
+    if (!m) return json(404, { error: "Monitor não encontrado." });
+    if (ACTIVE.includes(m.status)) return json(409, { error: "Pare o monitor antes de excluir." });
+    await d.pool.query("UPDATE monitors SET hidden_at = COALESCE(hidden_at, now()) WHERE id = $1", [monitorId]);
+    return json(200, { ok: true });
+  });
+}
+
+/**
+ * Volta a monitorar um canal parado: cria um monitor novo (mesma detecção e mesmo modo de captura), com as mesmas
+ * regras de limite de um monitor novo, e só então tira o antigo da lista.
+ */
+export function handleResumeMonitor(req: Request, monitorId: string, d: StartMonitorDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
+    const m = (
+      await d.pool.query(
+        "SELECT channel_login, status, detection_mode, capture_mode FROM monitors WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL",
+        [monitorId, s.userId],
+      )
+    ).rows[0];
+    if (!m) return json(404, { error: "Monitor não encontrado." });
+    if (ACTIVE.includes(m.status)) return json(409, { error: "Esse monitor já está ativo." });
+    const r = await d.start(s.userId, `https://www.twitch.tv/${m.channel_login}`, { detection: m.detection_mode, mode: m.capture_mode });
+    if ("error" in r) return startError(r);
+    await d.pool.query("UPDATE monitors SET hidden_at = now() WHERE id = $1", [monitorId]);
+    return json(201, r);
   });
 }

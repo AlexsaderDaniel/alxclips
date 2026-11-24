@@ -53,6 +53,23 @@ export function MonitoresPanel() {
     setMsg(r.ok ? "Corte pedido: ele aparece em Cortes em cerca de 20 segundos." : (body.error ?? "Não foi possível cortar agora."));
   }
 
+  async function resume(id: string) {
+    setMsg(null);
+    const r = await fetch(`/api/monitors/${id}/resume`, { method: "POST" });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) setMsg(body.error ?? "Não foi possível retomar.");
+    load();
+  }
+
+  async function remove(id: string, channel: string) {
+    if (!window.confirm(`Excluir ${channel} da lista? Os cortes já aprovados continuam disponíveis.`)) return;
+    setMsg(null);
+    const r = await fetch(`/api/monitors/${id}`, { method: "DELETE" });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) setMsg(body.error ?? "Não foi possível excluir.");
+    load();
+  }
+
   async function stop(id: string) {
     await fetch(`/api/monitors/${id}/stop`, { method: "POST" });
     load();
@@ -87,6 +104,12 @@ export function MonitoresPanel() {
             {m.channelLogin} — {STATUS[m.status] ?? m.status} — {m.moments} cortes
             {m.status === "running" && m.captureMode === "buffer" && <button onClick={() => clipNow(m.id)}>Cortar agora (últimos 45 s)</button>}
             {["pending", "waiting_live", "running", "paused"].includes(m.status) && <button onClick={() => stop(m.id)}>Parar</button>}
+            {(m.status === "stopped" || m.status === "error") && (
+              <>
+                <button onClick={() => resume(m.id)}>Retomar</button>
+                <button onClick={() => remove(m.id, m.channelLogin)}>Excluir</button>
+              </>
+            )}
           </li>
         ))}
       </ul>
