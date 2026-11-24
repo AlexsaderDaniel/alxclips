@@ -426,29 +426,29 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               )}
             </div>
 
-            <div className={cn("items-start gap-6", aspect === "9:16" ? "grid grid-cols-[268px_minmax(0,1fr)]" : "flex max-w-[780px] flex-col gap-4")}>
+            {/* prévia à esquerda; à direita o ajuste de início e fim (em cima) e o motivo da IA com os atalhos */}
+            <div className={cn("grid items-start gap-6", aspect === "9:16" ? "grid-cols-[268px_minmax(0,1fr)]" : "grid-cols-[minmax(0,1.1fr)_minmax(320px,1fr)]")}>
               <ClipPlayer
                 ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
               />
               <div className="flex w-full min-w-0 flex-col gap-4">
+                {playerStatus === "ok" && (
+                  <TrimStrip
+                    series={series.length ? series : new Array(dur + 10).fill(0)} dur={dur} s={s} e={e} t={playT} minS={minS} maxE={maxE}
+                    onChange={(ns, ne) => setTrim({ id: selected.id, s: ns, e: ne })}
+                    onCommit={(ns, ne) => saveTrim(selected.id, ns, ne, dur)}
+                    onSeek={(t) => player.current?.seekTo(inS + t)}
+                    onReset={() => { setTrim({ id: selected.id, s: 0, e: dur }); saveTrim(selected.id, 0, dur, dur); }}
+                    hasChat={!!stats}
+                    noChatNote={selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
+                      ? "Este momento não veio do chat, então não há mensagens para mostrar."
+                      : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
+                  />
+                )}
                 <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
               </div>
             </div>
-
-            {playerStatus === "ok" && (
-              <TrimStrip
-                series={series.length ? series : new Array(dur + 10).fill(0)} dur={dur} s={s} e={e} t={playT} minS={minS} maxE={maxE}
-                onChange={(ns, ne) => setTrim({ id: selected.id, s: ns, e: ne })}
-                onCommit={(ns, ne) => saveTrim(selected.id, ns, ne, dur)}
-                onSeek={(t) => player.current?.seekTo(inS + t)}
-                onReset={() => { setTrim({ id: selected.id, s: 0, e: dur }); saveTrim(selected.id, 0, dur, dur); }}
-                hasChat={!!stats}
-                noChatNote={selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
-                  ? "Este momento não veio do chat, então não há mensagens para mostrar."
-                  : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
-              />
-            )}
           </>
         )}
       </section>
