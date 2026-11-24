@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { mmss } from "@/lib/gradient";
 
-export type PlayerHandle = { toggle: () => void };
+export type PlayerHandle = { toggle: () => void; seekBy: (seconds: number) => void; seekTo: (fileSeconds: number) => void };
 export type PlayerStatus = "loading" | "cutting" | "expired" | "gone" | "ok";
 
 /** Prévia do corte no formato escolhido (9:16 vertical ou 16:9 horizontal). Toca só a janela [start, end] (segundos do arquivo), então ajustar início/fim não recarrega o vídeo. */
@@ -33,7 +33,16 @@ export function ClipPlayer({
       void el.play();
     } else el.pause();
   };
-  useImperativeHandle(ref, () => ({ toggle }), []);
+  /** Pula para um ponto (segundos do arquivo), sempre dentro da janela do corte; funciona tocando ou parado. */
+  const seek = (ft: number) => {
+    const el = v.current;
+    if (!el) return;
+    const t = Math.min(win.current.end - 0.05, Math.max(win.current.start, ft));
+    el.currentTime = t;
+    setCur(t);
+    onTime(t);
+  };
+  useImperativeHandle(ref, () => ({ toggle, seekBy: (d: number) => v.current && seek(v.current.currentTime + d), seekTo: seek }));
 
   // parado: mostra o primeiro quadro da janela quando ela muda
   useEffect(() => {
@@ -88,8 +97,38 @@ export function ClipPlayer({
               </span>
             )}
           </button>
-          <div className="pointer-events-none absolute bottom-4 left-3.5 right-3.5 flex flex-col gap-2">
-            <div className="h-1 overflow-hidden rounded-[9px] bg-white/30"><div className="h-full bg-accent" style={{ width: `${(pos / len) * 100}%` }} /></div>
+          <div className="pointer-events-none absolute bottom-2 left-3.5 right-3.5 flex flex-col gap-1">
+            {/* barra clicável e arrastável: escolhe o momento do corte sem assistir tudo */}
+            <div
+              role="slider" tabIndex={0} aria-label="Posição no corte" aria-valuemin={0} aria-valuemax={Math.round(len)} aria-valuenow={Math.round(pos)} aria-valuetext={`${mmss(pos)} de ${mmss(len)}`}
+              className="group pointer-events-auto cursor-pointer touch-none py-2"
+              onPointerDown={(e) => {
+                const bar = e.currentTarget;
+                bar.setPointerCapture(e.pointerId);
+                const go = (x: number) => {
+                  const r = bar.getBoundingClientRect();
+                  seek(win.current.start + Math.min(1, Math.max(0, (x - r.left) / r.width)) * (win.current.end - win.current.start));
+                };
+                go(e.clientX);
+                const move = (m: PointerEvent) => go(m.clientX);
+                const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up); };
+                bar.addEventListener("pointermove", move);
+                bar.addEventListener("pointerup", up);
+                bar.addEventListener("pointercancel", up);
+              }}
+              onKeyDown={(e) => {
+                const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+                if (!d) return;
+                e.preventDefault();
+                e.stopPropagation();
+                seek((v.current?.currentTime ?? win.current.start) + d);
+              }}
+            >
+              <div className="relative h-1 rounded-[9px] bg-white/30 transition-[height] group-hover:h-[6px]">
+                <div className="h-full rounded-[9px] bg-accent" style={{ width: `${(pos / len) * 100}%` }} />
+                <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow" style={{ left: `${(pos / len) * 100}%` }} aria-hidden />
+              </div>
+            </div>
             <div className="flex justify-between font-mono text-[11.5px] [text-shadow:0_1px_2px_#000]"><span>{mmss(pos)}</span><span>{mmss(len)}</span></div>
           </div>
         </>

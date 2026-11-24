@@ -16,6 +16,8 @@ export type TrimStripProps = {
   onChange: (s: number, e: number) => void;
   onCommit: (s: number, e: number) => void;
   onReset: () => void;
+  /** Clique ou arraste no gráfico (fora das alças): pula o player para esse ponto (segundos relativos ao corte original). */
+  onSeek?: (t: number) => void;
 };
 
 const f1 = (x: number) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1).replace(".", ",") + " s";
@@ -23,7 +25,7 @@ const STEP = 0.5;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const snap = (v: number) => Math.round(v / STEP) * STEP;
 
-export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit, onReset }: TrimStripProps) {
+export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit, onReset, onSeek }: TrimStripProps) {
   const box = useRef<HTMLDivElement>(null);
   const n = dur + 10;
   const pc = (x: number) => ((x + 5) / n) * 100;
@@ -42,6 +44,7 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
   };
   const drag = (which: "s" | "e") => (ev: React.PointerEvent<HTMLDivElement>) => {
     ev.preventDefault();
+    ev.stopPropagation(); // não conta como clique de "pular para este ponto"
     const el = ev.currentTarget;
     el.focus(); // o preventDefault acima impede o foco automático, e o teclado (← →) precisa dele
     el.setPointerCapture(ev.pointerId);
@@ -74,7 +77,7 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
     <div className="mt-[22px] rounded-2xl border border-line bg-surface px-[18px] pb-3.5 pt-4">
       <div className="mb-3 flex flex-wrap items-baseline gap-[18px]">
         <div className="font-bold">Ajustar início e fim</div>
-        <div className="text-[12.5px] text-text-3">Arraste as alças até 5 s para fora do corte, ou use ← → com a alça selecionada.</div>
+        <div className="text-[12.5px] text-text-3">Arraste as alças até 5 s para fora do corte. Clique no gráfico para pular para aquele momento.</div>
         <div className="flex-1" />
         <div className="font-mono text-[12.5px] text-text-2">
           início <b className="font-medium text-text">{f1(s)}</b> · fim <b className="font-medium text-text">{f1(e - dur)}</b> · duração <b className="font-medium text-accent-soft">{(e - s).toFixed(1).replace(".", ",")} s</b>
@@ -83,7 +86,21 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
           Restaurar
         </button>
       </div>
-      <div ref={box} className="relative mx-2 h-[66px] touch-none">
+      <div
+        ref={box} className="relative mx-2 h-[66px] touch-none cursor-pointer"
+        onPointerDown={(ev) => {
+          if (!onSeek) return;
+          const el = ev.currentTarget;
+          el.setPointerCapture(ev.pointerId);
+          const go = (x: number) => onSeek(clamp(timeAt(x), s, e));
+          go(ev.clientX);
+          const move = (m: PointerEvent) => go(m.clientX);
+          const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+          el.addEventListener("pointermove", move);
+          el.addEventListener("pointerup", up);
+          el.addEventListener("pointercancel", up);
+        }}
+      >
         <div className="absolute inset-0 flex items-end gap-[1.5px]" aria-hidden>
           {series.slice(0, n).map((v, k) => {
             const x = k - 5;

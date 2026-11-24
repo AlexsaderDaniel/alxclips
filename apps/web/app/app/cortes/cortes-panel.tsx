@@ -37,6 +37,7 @@ const KEYS = [
   { k: "D", l: "Descartar" },
   { k: "J / K", l: "Próximo / anterior" },
   { k: "Espaço", l: "Reproduzir" },
+  { k: "← →", l: "Voltar / avançar 5 s" },
 ];
 
 const tabOf = (m: Moment): Tab => (m.state === "approved" ? "approved" : m.state === "discarded" ? "discarded" : "pending");
@@ -285,6 +286,10 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
       else if (k === "d") decide("discard");
       else if (k === "j") move(1);
       else if (k === "k") move(-1);
+      else if (k === "arrowleft" || k === "arrowright") {
+        ev.preventDefault();
+        player.current?.seekBy(k === "arrowleft" ? -5 : 5);
+      }
       else if (k === " " && t.tagName !== "BUTTON") {
         ev.preventDefault();
         player.current?.toggle();
@@ -413,6 +418,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 series={series.length ? series : new Array(dur + 10).fill(0)} dur={dur} s={s} e={e} t={playT} minS={minS} maxE={maxE}
                 onChange={(ns, ne) => setTrim({ id: selected.id, s: ns, e: ne })}
                 onCommit={(ns, ne) => saveTrim(selected.id, ns, ne, dur)}
+                onSeek={(t) => player.current?.seekTo(inS + t)}
                 onReset={() => { setTrim({ id: selected.id, s: 0, e: dur }); saveTrim(selected.id, 0, dur, dur); }}
               />
             )}
