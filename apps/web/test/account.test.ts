@@ -67,6 +67,17 @@ describe("lista de projetos", () => {
     expect(typeof list[0].updatedAt).toBe("number");
   });
 
+  it("projeto de um corte descartado não aparece (volta ao restaurar)", async () => {
+    const a = await seedUser(pool);
+    const p = await seedProject(a, { title: "Do descartado", channel: "cellbit" });
+    const ids = async () => ((await (await handleListProjects(await as(a), d())).json()) as { id: string }[]).map((x) => x.id);
+    expect(await ids()).toEqual([p]);
+    await pool.query("UPDATE moments SET state = 'discarded' WHERE id = (SELECT moment_id FROM projects WHERE id = $1)", [p]);
+    expect(await ids()).toEqual([]);
+    await pool.query("UPDATE moments SET state = 'pending' WHERE id = (SELECT moment_id FROM projects WHERE id = $1)", [p]);
+    expect(await ids()).toEqual([p]);
+  });
+
   it("export que falhou não conta como exportado; sem sessão => 401", async () => {
     const a = await seedUser(pool);
     const p = await seedProject(a, { title: "X" });

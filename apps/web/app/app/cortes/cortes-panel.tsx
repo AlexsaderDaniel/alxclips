@@ -233,8 +233,9 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const decide = useCallback(
     (kind: "approve" | "discard") => {
       if (!selected || queue.current.has(selected.id)) return;
+      if (kind === "approve" && (selected.state === "approved" || selected.state === "discarded")) return; // descartado: use Restaurar
       if (kind === "approve" && (selected.state === "expired" || !selected.assetId)) return toast("Esse corte ainda não está pronto para aprovar.");
-      if (kind === "discard" && selected.state === "approved") return;
+      if (kind === "discard" && selected.state === "discarded") return;
       const id = selected.id;
       const prev = selected.state;
       const i = list.findIndex((m) => m.id === id);
@@ -417,7 +418,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                   <Undo2 size={16} aria-hidden /> Restaurar
                 </button>
               )}
-              {(selected.state === "pending" || selected.state === "expired") && (
+              {(selected.state === "pending" || selected.state === "expired" || selected.state === "approved") && (
                 <button onClick={() => decide("discard")} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
                   Descartar <Kbd>D</Kbd>
                 </button>

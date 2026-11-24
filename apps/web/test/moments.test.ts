@@ -122,10 +122,21 @@ describe("aprovar, descartar e ajustar", () => {
     expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
   });
 
-  it("descartar um corte já aprovado => 409; aprovar um expirado => 410", async () => {
+  it("descartar um corte já aprovado vale (mudou de ideia): vira descartado, o voto de aprovação sai, o projeto é preservado e o vídeo guardado 7 dias", async () => {
     const a = await seedUser(pool);
-    const ap = await seedCut(a, { state: "approved" });
-    expect((await handleDiscard(await as(a, `http://x/api/moments/${ap.momentId}/discard`, post()), ap.momentId, d())).status).toBe(409);
+    const ap = await seedCut(a);
+    await handleApprove(await as(a, "http://x/", post()), ap.momentId, d()); // aprova de verdade e grava o voto
+    expect((await pool.query("SELECT decision FROM moment_feedback WHERE moment_id = $1", [ap.momentId])).rows).toEqual([{ decision: "approved" }]);
+    expect((await handleDiscard(await as(a, `http://x/api/moments/${ap.momentId}/discard`, post()), ap.momentId, d())).status).toBe(200);
+    expect((await pool.query("SELECT state FROM moments WHERE id = $1", [ap.momentId])).rows[0].state).toBe("discarded");
+    expect((await pool.query("SELECT decision FROM moment_feedback WHERE moment_id = $1", [ap.momentId])).rows).toEqual([{ decision: "discarded" }]);
+    expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [ap.projectId])).rows[0].deleted_at).toBeNull();
+    const dias = (await pool.query("SELECT extract(epoch FROM (expires_at - now())) / 86400 AS d FROM assets WHERE id = $1", [ap.assetId])).rows[0].d;
+    expect(Number(dias)).toBeGreaterThan(6.9);
+  });
+
+  it("aprovar um expirado => 410", async () => {
+    const a = await seedUser(pool);
     const ex = await seedCut(a, { state: "expired" });
     expect((await handleApprove(await as(a, `http://x/api/moments/${ex.momentId}/approve`, post()), ex.momentId, d())).status).toBe(410);
   });

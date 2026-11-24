@@ -97,7 +97,6 @@ export function handleDiscard(req: Request, momentId: string, d: MomentDeps): Pr
     const s = await requireUser(req, d.secret);
     const m = await loadOwned(d.pool, s.userId, momentId);
     if (!m) return NOT_FOUND();
-    if (m.state === "approved") return json(409, { error: "Esse corte já foi aprovado." });
     if (m.state === "discarded") return json(200, { ok: true });
     const client = await d.pool.connect();
     try {
@@ -105,6 +104,8 @@ export function handleDiscard(req: Request, momentId: string, d: MomentDeps): Pr
       await client.query("UPDATE moments SET state = 'discarded', decided_at = now() WHERE id = $1", [momentId]);
       // o vídeo fica guardado alguns dias para a pessoa poder se arrepender (Restaurar); depois a faxina apaga
       if (m.asset_id) await client.query("UPDATE assets SET expires_at = now() + make_interval(days => $2) WHERE id = $1 AND deleted_at IS NULL", [m.asset_id, d.discardKeepDays ?? 7]);
+      // quem aprovou e depois descartou mudou de ideia: vale a última decisão
+      await client.query("DELETE FROM moment_feedback WHERE moment_id = $1 AND decision = 'approved'", [momentId]);
       await client.query("INSERT INTO moment_feedback (moment_id, user_id, decision) VALUES ($1,$2,'discarded')", [momentId, s.userId]);
       await client.query("COMMIT");
     } catch (err) {

@@ -18,7 +18,7 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
          FROM projects p
          LEFT JOIN moments m ON m.id = p.moment_id
          LEFT JOIN monitors mo ON mo.id = m.monitor_id
-         WHERE p.user_id = $1 AND p.deleted_at IS NULL
+         WHERE p.user_id = $1 AND p.deleted_at IS NULL AND m.state IS DISTINCT FROM 'discarded'
          ORDER BY p.updated_at DESC, p.id LIMIT 200`,
         [s.userId],
       )
