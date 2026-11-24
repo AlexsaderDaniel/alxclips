@@ -1,0 +1,35 @@
+# ALXclips: instruções para o Claude
+
+SaaS em pt-BR em que o clipador cola o link de uma live da Twitch, a IA detecta momentos (chat, volume ou manual), corta o vídeo numa aba de revisão, abre o corte num editor (OpenReel em iframe) e exporta MP4. Monorepo pnpm; web em Next.js, worker e realtime em Node.
+
+## Fluxo de git (regra do dono do projeto)
+
+**Toda alteração do app é commitada e enviada ao GitHub (`git push origin main`) assim que o ajuste é aprovado.**
+
+- Depois de terminar e verificar um ajuste (tsc e testes passando), faça `git add`, `git commit` e `git push` sem perguntar de novo.
+- Mensagem de commit curta, em português, no estilo `feat:`, `fix:`, `docs:`.
+- Se o dono pedir para desfazer ou mudar algo, faça um commit novo; não reescreva a história nem use `--force`.
+- Nunca commite `.env`, chaves, tokens, nem o ID/e-mail pessoal do dono. O `.env` é local e está no `.gitignore`; só o `.env.example` vai para o repositório.
+- O repositório é público: https://github.com/AlexsaderDaniel/alxclips
+
+## Regras do produto
+
+- Sem APIs de IA pagas. Toda chamada paga grava `cost_events`.
+- O JSON do projeto (`packages/project`) é a única fonte de verdade do corte/edição.
+- Tudo local primeiro (sem VPS no MVP). Remoção de conteúdo (T22) e VPS (T23) estão adiados.
+- Antes de código novo, escreva o teste que falha (TDD).
+
+## Comandos
+
+- `pnpm --filter @alx/web dev` (site em localhost:3000), `pnpm worker`, `pnpm realtime`
+- `npx --no-install tsc --noEmit -p tsconfig.json` e `-p apps/web/tsconfig.json`
+- `npx --no-install vitest run` (suíte inteira; o banco de teste é `alx_test`)
+- `pnpm e2e:full` (fluxo completo com Twitch falsa; feche o `next dev` antes)
+- `tsx --env-file=.env scripts/seed-cortes.ts` (cortes de exemplo, depois de `pnpm seed:dev`) e `scripts/backfill-thumbs.ts`
+
+## Cuidados no ambiente (Windows)
+
+- Grave arquivos como UTF-8 **sem BOM**; heredocs grandes no shell falham, prefira a ferramenta Write.
+- `next dev` só roda uma instância por pasta. Depois de mudar `packages/*` ou o worker, reinicie o processo correspondente (o worker não recarrega sozinho).
+- Docker Desktop precisa estar aberto (Postgres 5433, Redis 6380, S3 RustFS 9000).
+- O design de referência está em `Design/ALXclips.dc.html`; os tokens ficam em `apps/web/app/globals.css`.
