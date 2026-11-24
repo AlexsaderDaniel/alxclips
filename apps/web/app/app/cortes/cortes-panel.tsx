@@ -427,13 +427,13 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
             </div>
 
             {/* prévia grande à esquerda; à direita o motivo da IA (cartão vertical); o ajuste de início e fim fica embaixo */}
-            <div className={cn("grid min-h-[340px] items-start gap-6", aspect === "9:16" ? "grid-cols-[auto_minmax(250px,300px)]" : "grid-cols-[minmax(0,1fr)_minmax(250px,290px)]")}>
+            <div className={cn("grid min-h-[340px] items-start justify-start gap-5", aspect === "9:16" ? "grid-cols-[auto_minmax(280px,340px)]" : "grid-cols-[minmax(0,1fr)_minmax(280px,340px)]")}>
               <ClipPlayer
                 ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
               />
-              {/* o cartão tem a altura do próprio conteúdo; só rola por dentro se passar da altura da prévia */}
-              <div className="self-start">
+              {/* o cartão tem a mesma altura da prévia e reparte o conteúdo (motivo, pontuação, atalhos); rola por dentro só se faltar altura */}
+              <div className="flex self-stretch">
                 <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
               </div>
             </div>
