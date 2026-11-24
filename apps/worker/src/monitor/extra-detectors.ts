@@ -13,12 +13,18 @@ export function makeAudioPipeline(o: {
   source: "buffer" | "official_clip" | "chat_only";
   profile: DetectorProfile;
   onMoment: MomentNotifier;
+  /** Antes de criar cada momento: false = limite de cortes por hora do plano atingido. */
+  allow?: () => Promise<boolean>;
   log?: (line: string) => void;
 }) {
   const detector = new AudioPeakDetector(o.profile);
   let chain: Promise<void> = Promise.resolve();
 
   const save = async (m: DetectedMoment) => {
+    if (o.allow && !(await o.allow())) {
+      o.log?.("momento por volume descartado: limite de cortes por hora do plano");
+      return;
+    }
     const r = await o.pool.query(
       `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, signals, source)
        VALUES ($1, to_timestamp($2::double precision / 1000), to_timestamp($3::double precision / 1000),

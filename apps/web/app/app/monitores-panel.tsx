@@ -94,6 +94,7 @@ export function MonitoresPanel() {
           <li>Nos primeiros 1 a 2 minutos ele só está aprendendo o ritmo normal da live: ainda não gera cortes.</li>
           <li>Quanto mais ele observa, mais certeiro fica. Para o resultado melhorar, aprove e descarte os cortes que aparecem.</li>
           <li>Quando a live acaba, o monitor fica em "Aguardando entrar no ar" e volta a monitorar sozinho quando o canal abrir de novo. Para encerrar de vez, clique em <strong>Parar</strong>.</li>
+          <li>Seu plano gera até 10 cortes automáticos por hora em cada live, para a lista de revisão não encher. O <strong>Cortar agora</strong> não conta nesse limite.</li>
           <li>Aconteceu algo e o monitor não marcou? Clique em <strong>Cortar agora</strong> logo depois: ele guarda os últimos 45 segundos.</li>
           <li>O vídeo fica guardado poucos minutos. Cortes não aprovados em 48 horas são apagados.</li>
         </ul>

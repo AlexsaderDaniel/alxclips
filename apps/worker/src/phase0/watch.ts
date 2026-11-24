@@ -45,6 +45,8 @@ export type WatchOptions = {
   monitorId?: string;
   /** false: grava as janelas do chat mas não detecta momentos por chat (monitor só por volume). Padrão true. */
   detectChat?: boolean;
+  /** Antes de gravar cada momento por chat: false = limite de cortes por hora do plano atingido (o momento é descartado). */
+  allowMoment?: () => Promise<boolean>;
   /** Origem gravada nos momentos (padrão 'chat_only', como na Fase 0). */
   source?: "chat_only" | "buffer" | "official_clip";
   /** Chamado depois de cada momento gravado (o id é o de moments.id). */
@@ -115,6 +117,10 @@ export async function runWatch(o: WatchOptions): Promise<WatchSummary> {
   let finishing = false;
 
   const insertMoment = async (m: DetectedMoment) => {
+    if (o.allowMoment && !(await o.allowMoment())) {
+      log("momento descartado: limite de cortes por hora do plano");
+      return;
+    }
     const ins = await pool.query(
       `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, signals, source)
        VALUES ($1, to_timestamp($2::double precision / 1000), to_timestamp($3::double precision / 1000),

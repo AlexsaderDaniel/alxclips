@@ -9,6 +9,7 @@ import { cutOfficial } from "../capture/official-clip";
 import { streamlinkSource } from "../capture/source";
 import { cutMoment } from "../cutter/cut";
 import { ensureProfile, runWatch } from "../phase0/watch";
+import { autoCutAllowed } from "./cut-limit";
 import { makeAudioPipeline, makeManualClipPoller } from "./extra-detectors";
 import { makeMomentHook } from "./moment-hook";
 
@@ -72,7 +73,7 @@ export async function runMonitor(
     const detection = m.detection_mode as "chat" | "audio" | "both";
     const useAudio = mode === "buffer" && detection !== "chat";
     const audio = useAudio
-      ? makeAudioPipeline({ pool, monitorId, source: mode, profile: (await ensureProfile(pool, m.user_id, monitorId)).detector, onMoment: notify, log })
+      ? makeAudioPipeline({ pool, monitorId, source: mode, profile: (await ensureProfile(pool, m.user_id, monitorId)).detector, onMoment: notify, allow: () => autoCutAllowed(pool, monitorId), log })
       : null;
     // "Cortar agora": o site grava o momento e este processo corta (só no modo B, que tem buffer)
     const pollManual = mode === "buffer" ? makeManualClipPoller({ pool, monitorId, onMoment: notify, log }) : null;
@@ -111,6 +112,7 @@ export async function runMonitor(
         monitorId,
         source: m.capture_mode,
         detectChat: detection !== "audio",
+        allowMoment: () => autoCutAllowed(pool, monitorId),
         signal,
         log,
         onMoment: notify,

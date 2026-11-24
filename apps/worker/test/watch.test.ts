@@ -198,4 +198,12 @@ describe("runWatch em monitor existente (Fase 1)", () => {
     expect(r.moments).toBe(0);
     expect((await pool.query("SELECT count(*)::int n FROM moments")).rows[0].n).toBe(0);
   });
+
+  it("com allowMoment=false (limite do plano) as janelas são gravadas e nenhum momento é criado", async () => {
+    const monitorId = await seedMonitor();
+    const w = world({ events: twentyMinutes(), endsAt: START + 20 * MIN });
+    const r = await runWatch({ ...base(w), monitorId, source: "buffer", allowMoment: async () => false });
+    expect(r.windows).toBeGreaterThanOrEqual(240);
+    expect(r.moments).toBe(0);
+  });
 });
