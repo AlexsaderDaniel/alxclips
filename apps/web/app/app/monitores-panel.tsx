@@ -20,7 +20,7 @@ const ACTIVE: MonitorStatus[] = ["pending", "waiting_live", "running", "paused"]
 const DETECTION_LABEL: Record<Detection, string> = { chat: "Detecção pelo chat", audio: "Detecção pelo volume", both: "Detecção pelo chat e pelo volume" };
 const HELP: Record<Detection, string> = {
   chat: "Marca o momento quando as pessoas reagem no chat de uma vez (muitas mensagens, risadas, emotes). Se o chat quase não anda, nada é marcado.",
-  audio: "Marca o momento quando o som da live sobe de repente (grito, risada, reação forte). Não depende do chat. Funciona melhor com a voz do streamer como som principal; música ou jogo muito alto o tempo todo atrapalham.",
+  audio: "Marca o momento quando o som passa bem do volume em que o streamer costuma falar (grito, risada alta, reação forte). Falar algo normal depois de ficar calado não conta. Não depende do chat, mas num streamer que fala sempre baixo quase nunca marca nada: nesse caso use também o chat ou o Cortar agora. Música ou jogo muito alto o tempo todo atrapalham.",
   both: "Usa os dois sinais: marca quando o chat dispara e também quando o som da live sobe. Gera mais cortes, e alguns serão descartados na revisão.",
 };
 

@@ -19,16 +19,19 @@ export type AudioConfig = {
   maxCrestDb: number;
   /** Segmentos seguidos acima do limite para valer (2 segmentos = 8 s; tosse e estalo duram menos). */
   minRunSegments: number;
+  /** Fração do histórico usada como "volume em que ele costuma falar" (0,9 = os 10% mais altos). A mediana pegava o silêncio de fundo. */
+  baselinePercentile: number;
+  /** Volume (dB) abaixo do qual a linha de base nunca desce: fala normal de streamer quieto não é pico em relação ao silêncio. */
+  speechFloorDb: number;
 };
 /** Valores iniciais: a calibrar com lives reais. */
-export const DEFAULT_AUDIO: AudioConfig = { baselineSegments: 60, warmupSegments: 15, silenceDb: -60, minLevelDb: -40, maxCrestDb: 22, minRunSegments: 2 };
+export const DEFAULT_AUDIO: AudioConfig = { baselineSegments: 60, warmupSegments: 15, silenceDb: -60, minLevelDb: -40, maxCrestDb: 22, minRunSegments: 2, baselinePercentile: 0.9, speechFloorDb: -34 };
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
-function median(xs: number[]): number {
+function percentile(xs: number[], q: number): number {
   const s = [...xs].sort((a, b) => a - b);
-  const mid = s.length >> 1;
-  return s.length % 2 ? (s[mid] as number) : ((s[mid - 1] as number) + (s[mid] as number)) / 2;
+  return s[Math.min(s.length - 1, Math.floor(clamp(q, 0, 1) * (s.length - 1) + 0.5))] as number;
 }
 
 /** Salto de volume (dB) que conta como pico: 12 dB na menor sensibilidade, 4 dB na maior. A calibrar com lives reais. */
@@ -39,7 +42,7 @@ const INTERNAL_SENSITIVITY = 0.78; // limite do detector (score.ts: 0,85 - 0,45 
 
 /**
  * Detecta picos de volume (grito, risada, reação forte) sem depender do chat: compara o volume de cada segmento
- * com a mediana dos anteriores. Funciona para canais pequenos. A fusão de picos próximos e os limites de duração
+ * com o volume em que o streamer costuma falar (percentil alto dos anteriores, com um piso). Funciona para canais pequenos. A fusão de picos próximos e os limites de duração
  * são os mesmos do detector por chat.
  */
 export class AudioPeakDetector {
@@ -57,7 +60,11 @@ export class AudioPeakDetector {
 
   push(seg: AudioSegment): DetectedMoment[] {
     const silent = seg.meanDb <= this.cfg.silenceDb;
-    const baselineDb = this.history.length ? median(this.history.slice(-this.cfg.baselineSegments)) : seg.meanDb;
+    // "normal" = o volume em que ele costuma falar (percentil alto), nunca abaixo do piso de fala: assim, quem fica calado
+    // e depois fala algo comum não gera corte; só o que passa bem da fala habitual dele conta como pico
+    const baselineDb = this.history.length
+      ? Math.max(percentile(this.history.slice(-this.cfg.baselineSegments), this.cfg.baselinePercentile), this.cfg.speechFloorDb)
+      : seg.meanDb;
     const delta = seg.meanDb - baselineDb;
     const thr = thresholdDbFor(this.p.sensitivity);
     const warm = this.history.length >= this.cfg.warmupSegments;

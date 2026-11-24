@@ -44,6 +44,31 @@ describe("AudioPeakDetector: o que conta como pico", () => {
     expect(run([...flat(30, -55), -22, -22, -22, ...flat(10, -55)])).toHaveLength(1);
   });
 
+  describe("streamer quieto que só fala (falso positivo relatado)", () => {
+    // 4 min de live: ruído de fundo (-45 dB) com blocos de fala normal (-30 dB) em 30% do tempo
+    const quieto = Array.from({ length: 60 }, (_, i) => (i % 10 < 7 ? -45 : -30));
+
+    it("fala normal depois de um silêncio NÃO é pico: o normal dele é falar, não o silêncio", () => {
+      expect(run([...quieto, -30, -30, -30, ...flat(10, -45)])).toEqual([]);
+      expect(run([...quieto, -28, -28, -28, ...flat(10, -45)])).toEqual([]);
+    });
+
+    it("mas um grito de verdade, bem acima da fala normal dele, ainda vira corte", () => {
+      expect(run([...quieto, -17, -17, -17, ...flat(10, -45)])).toHaveLength(1);
+    });
+
+    it("quem nunca fala alto: ruído de fundo constante e uma fala comum não passam do piso de fala", () => {
+      expect(run([...flat(40, -50), -30, -30, -30, ...flat(10, -50)])).toEqual([]);
+      expect(run([...flat(40, -50), -20, -20, -20, ...flat(10, -50)])).toHaveLength(1);
+    });
+
+    it("streamer falante: o pico é medido contra o volume em que ele costuma falar", () => {
+      const falante = Array.from({ length: 60 }, (_, i) => (i % 4 === 0 ? -35 : -22));
+      expect(run([...falante, -20, -20, -20, ...flat(10, -22)])).toEqual([]);
+      expect(run([...falante, -8, -8, -8, ...flat(10, -22)])).toHaveLength(1);
+    });
+  });
+
   it("não dispara durante o aquecimento", () => {
     expect(run([...flat(5), -10, -10, -10])).toEqual([]);
   });
