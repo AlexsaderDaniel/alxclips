@@ -126,7 +126,7 @@ export function PlanosPanel() {
         <div className="border-b border-line px-[22px] py-[18px] text-base font-bold">Compare os planos</div>
         <div role="table" aria-label="Comparação dos planos">
           <div role="row" className="grid grid-cols-[190px_repeat(6,minmax(0,1fr))] px-[22px] text-[13.5px] font-extrabold">
-            <span role="columnheader" className="sr-only">Recurso</span>
+            <span role="columnheader" aria-label="Recurso" />
             {MOCK_PLANS.map((p, i) => <span key={p.id} role="columnheader" className={cn("px-2 py-3 text-center", i === ci ? "bg-accent/10 text-accent-soft" : "")}>{p.name}</span>)}
           </div>
           {ROWS.map(([label, f]) => (
