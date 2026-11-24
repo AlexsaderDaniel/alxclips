@@ -378,7 +378,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               )}
             </div>
 
-            <div className={cn("items-start gap-6", aspect === "9:16" ? "grid grid-cols-[268px_minmax(0,1fr)]" : "flex flex-col")}>
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-6">
               <ClipPlayer
                 ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
