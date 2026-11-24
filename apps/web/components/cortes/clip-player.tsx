@@ -148,7 +148,7 @@ export function ClipPlayer({
             {status === "expired"
               ? "Guardamos só os últimos 30 min da live. Dá para descartar este corte."
               : status === "discarded"
-                ? "O vídeo é apagado ao descartar, para liberar espaço. Use Excluir para tirá-lo da lista."
+                ? "O vídeo é apagado ao descartar, para liberar espaço. Ele some da lista sozinho depois de alguns dias, ou use Excluir para tirá-lo agora."
                 : "Cortes antigos são removidos para liberar espaço."}
           </div>
         </div>

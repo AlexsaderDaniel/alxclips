@@ -3,7 +3,7 @@ import { startRenderWorker } from "@alx/exports";
 import { startLimitsJob } from "./limits/job";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds } from "@alx/twitch";
-import { sweepExpired } from "./sweeper/sweep";
+import { purgeDiscarded, sweepExpired } from "./sweeper/sweep";
 import { spawnChild } from "./monitor/child";
 import { Supervisor } from "./monitor/supervisor";
 
@@ -42,6 +42,10 @@ const sweeper = setInterval(() => {
   sweepExpired(pool, s3, Date.now(), (l) => console.log(`[sweeper] ${l}`))
     .then((r) => (r.segments || r.assets) && console.log(`[sweeper] apagados: ${r.segments} segmentos, ${r.assets} arquivos`))
     .catch((err) => console.error("[sweeper] erro:", err));
+  // cortes descartados somem sozinhos depois de DISCARDED_TTL_DAYS dias (padrão 7; 0 desliga)
+  purgeDiscarded(pool, Date.now(), Number(process.env.DISCARDED_TTL_DAYS ?? 7))
+    .then((n) => n && console.log(`[sweeper] cortes descartados excluídos: ${n}`))
+    .catch((err) => console.error("[sweeper] erro ao excluir descartados:", err));
 }, 60_000);
 
 const renderWorker = startRenderWorker({ pool, s3, now: Date.now }, process.env.REDIS_URL ?? "redis://localhost:6380", { log: (l) => console.log(`[render] ${l}`) });

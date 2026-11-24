@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { MemoryS3 } from "@alx/storage";
-import { sweepExpired } from "../src/sweeper/sweep";
+import { purgeDiscarded, sweepExpired } from "../src/sweeper/sweep";
 
 let pool: Pool;
 beforeAll(async () => {
@@ -90,5 +90,41 @@ describe("sweepExpired", () => {
     const r = await sweepExpired(pool, flaky, NOW);
     expect(r.segments).toBe(1);
     expect((await pool.query("SELECT deleted_at IS NULL AS pending FROM buffer_segments WHERE storage_key = 'seg/ruim'")).rows[0].pending).toBe(true);
+  });
+});
+describe("purgeDiscarded", () => {
+  const DAY = 86_400_000;
+  async function cut(s: { m: string; u: string }, state: string, decidedAgoMs: number | null) {
+    const id = (
+      await pool.query(
+        `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, state, decided_at)
+         VALUES ($1, $2, $3, $2, 0.7, 'chat_spike', 'buffer', $4, $5) RETURNING id`,
+        [s.m, at(-DAY * 20), at(-DAY * 20 + 20_000), state, decidedAgoMs === null ? null : at(-decidedAgoMs)],
+      )
+    ).rows[0].id as string;
+    const p = (await pool.query("INSERT INTO projects (user_id, moment_id, title, schema_version, doc) VALUES ($1,$2,'t','1.0.0','{}') RETURNING id", [s.u, id])).rows[0].id;
+    await pool.query("INSERT INTO assets (project_id, user_id, kind, origin, storage_key) VALUES ($1,$2,'video','live_buffer',$3)", [p, s.u, `k/${id}`]);
+    return { id, p };
+  }
+  const deleted = async (id: string) => (await pool.query("SELECT deleted_at FROM moments WHERE id = $1", [id])).rows[0].deleted_at !== null;
+
+  it("exclui só os descartados há mais de N dias (projeto junto); aprovados, pendentes e recentes ficam", async () => {
+    const s = await seed();
+    const old = await cut(s, "discarded", 8 * DAY);
+    const recent = await cut(s, "discarded", 1 * DAY);
+    const approved = await cut(s, "approved", 30 * DAY);
+    const pending = await cut(s, "pending", 30 * DAY);
+    expect(await purgeDiscarded(pool, NOW, 7)).toBe(1);
+    expect(await deleted(old.id)).toBe(true);
+    expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [old.p])).rows[0].deleted_at).not.toBeNull();
+    for (const c of [recent, approved, pending]) expect(await deleted(c.id)).toBe(false);
+  });
+
+  it("rodar de novo não conta duas vezes; prazo 0 desliga a limpeza", async () => {
+    const s = await seed();
+    await cut(s, "discarded", 40 * DAY);
+    expect(await purgeDiscarded(pool, NOW, 0)).toBe(0);
+    expect(await purgeDiscarded(pool, NOW, 7)).toBeGreaterThanOrEqual(1);
+    expect(await purgeDiscarded(pool, NOW, 7)).toBe(0);
   });
 });

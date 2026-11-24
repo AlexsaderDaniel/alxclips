@@ -34,3 +34,37 @@ export async function sweepExpired(
   }
   return out;
 }
+/**
+ * Exclui sozinho os cortes descartados há mais de `ttlDays` dias (mesmo efeito de "Excluir" na tela: some da lista
+ * e o projeto é apagado; o vídeo já foi para a faxina ao descartar). `ttlDays` 0 desliga. Devolve quantos excluiu.
+ */
+export async function purgeDiscarded(pool: Pool, now: number, ttlDays: number): Promise<number> {
+  if (!(ttlDays > 0)) return 0;
+  const cutoff = now - ttlDays * 86_400_000;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ids = (
+      await client.query(
+        `UPDATE moments SET deleted_at = to_timestamp($2::double precision / 1000)
+         WHERE state = 'discarded' AND deleted_at IS NULL AND decided_at <= to_timestamp($1::double precision / 1000) RETURNING id`,
+        [cutoff, now],
+      )
+    ).rows.map((r) => r.id as string);
+    if (ids.length) {
+      await client.query("UPDATE projects SET deleted_at = to_timestamp($2::double precision / 1000) WHERE moment_id = ANY($1::uuid[]) AND deleted_at IS NULL", [ids, now]);
+      await client.query(
+        `UPDATE assets SET expires_at = LEAST(COALESCE(expires_at, to_timestamp($2::double precision / 1000)), to_timestamp($2::double precision / 1000))
+         WHERE deleted_at IS NULL AND project_id IN (SELECT id FROM projects WHERE moment_id = ANY($1::uuid[]))`,
+        [ids, now],
+      );
+    }
+    await client.query("COMMIT");
+    return ids.length;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
