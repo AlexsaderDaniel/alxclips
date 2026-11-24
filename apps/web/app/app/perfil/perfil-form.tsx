@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Panel, Segmented, Stepper, Switch } from "@/components/ui/controls";
+import { Panel, Segmented, Stepper } from "@/components/ui/controls";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 
@@ -11,13 +11,7 @@ type Profile = {
   padBeforeMs: number; padAfterMs: number; minGapMs: number; aspect: "9:16" | "16:9"; isDefault: boolean;
 };
 
-const DEFAULTS = { momentTypes: ["chat_spike"], sensitivity: 0.4, minDurationMs: 15000, maxDurationMs: 45000, padBeforeMs: 8000, padAfterMs: 4000, minGapMs: 60000, aspect: "9:16" as const };
-// Os dois tipos que o sistema detecta de verdade. Risada já vem do detector de chat (o corte sai rotulado "Risada").
-const KINDS = [
-  { key: "chat_spike", label: "Pico de chat", desc: "O chat acelera de repente, inclusive com risadas (“kkkkk” e emotes)." },
-  { key: "hype", label: "Pico de volume", desc: "O som da live sobe de repente: grito, explosão, reação." },
-];
-
+const DEFAULTS = { sensitivity: 0.4, minDurationMs: 15000, maxDurationMs: 45000, padBeforeMs: 8000, padAfterMs: 4000, minGapMs: 60000, aspect: "9:16" as const };
 export function PerfilForm() {
   const toast = useToast();
   const [p, setP] = useState<Profile | null>(null);
@@ -53,31 +47,8 @@ export function PerfilForm() {
       <div className="flex flex-col gap-[18px]">
         <div>
           <h1 className="mb-1.5 font-display text-[32px] font-extrabold tracking-[-0.025em]">Perfil de corte</h1>
-          <div className="text-text-2">Define o que a IA considera um bom momento. Vale para todos os monitores novos.</div>
+          <div className="text-text-2">Define o tamanho e o ritmo dos cortes. Se a IA olha o chat, o volume ou os dois, você escolhe em Monitores, ao colocar o canal.</div>
         </div>
-
-        <Panel>
-          <div className="mb-3.5 text-base font-bold">Tipos de momento</div>
-          <div className="flex flex-col gap-2">
-            {KINDS.map((k) => (
-              <div key={k.key} className="flex items-center gap-3.5 rounded-xl bg-surface-2 px-3.5 py-3">
-                <div className="flex-1">
-                  <div className="font-semibold">{k.label}</div>
-                  <div className="text-[13px] text-text-3">{k.desc}</div>
-                </div>
-                <Switch
-                  label={k.label} checked={p.momentTypes.includes(k.key)}
-                  onChange={(on) => {
-                    const next = on ? [...new Set([...p.momentTypes, k.key])] : p.momentTypes.filter((t) => t !== k.key);
-                    if (!KINDS.some((x) => next.includes(x.key))) return toast("Deixe pelo menos um tipo ligado.");
-                    set({ momentTypes: next });
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-[12.5px] text-text-3">Isso define a detecção que já vem escolhida ao iniciar um monitor. Em Monitores você ainda pode trocar para cada live.</p>
-        </Panel>
 
         <Panel>
           <div className="mb-1 text-base font-bold">Sensibilidade</div>
