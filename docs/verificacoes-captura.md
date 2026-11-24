@@ -35,3 +35,6 @@ Etapa 2: `ffmpeg -c copy -f segment -segment_time 4 -segment_format mpegts`, **s
 - O horário de cada segmento vem da linha do tempo do próprio vídeo, ancorada no instante em que a gravação começou; erro esperado de alguns segundos, coberto pela margem de ajuste de 5 s do corte.
 - Segmentos em `buffer/<monitor>/<n>-<início>.ts`; o objeto some do S3 e a linha recebe `deleted_at` na faxina.
 - Retenção: `BUFFER_TTL_MIN` (15 por padrão, valor inicial a medir).
+## Tentativa de instalar o streamlink nesta máquina (24/11/2026)
+
+`pip install streamlink` (Python 3.14, venv fora do OneDrive) instalou, mas o streamlink não abre: o Windows bloqueou o módulo nativo `Crypto/Util/_strxor.pyd` (dependência `pycryptodome`) com a mensagem "Uma política de Controle de Aplicativo bloqueou este arquivo". Não contornei o bloqueio (é uma proteção do sistema). Consequência: o modo B de vídeo **não foi testado com uma live real**. Opções, a decidir pelo usuário: liberar a política para esse arquivo, ou usar uma instalação do streamlink com binários assinados (instalador oficial do streamlink para Windows).
