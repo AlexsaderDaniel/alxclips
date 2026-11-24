@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Logo } from "./ui/logo";
 import { ICON } from "./ui/icons";
@@ -60,6 +60,7 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [menu, setMenu] = useState(false);
+  const menuBox = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
     fetch("/api/me")
@@ -72,6 +73,24 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
     const t = setInterval(refresh, 15_000);
     return () => clearInterval(t);
   }, [refresh]);
+
+  // o menu da conta fecha ao clicar fora, ao apertar Esc e ao trocar de página
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: MouseEvent | TouchEvent) => {
+      if (!menuBox.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("touchstart", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("touchstart", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
+  useEffect(() => setMenu(false), [path]);
 
   if (path.startsWith("/app/editor")) return <MeCtx.Provider value={{ me, refresh }}>{children}</MeCtx.Provider>;
 
@@ -126,12 +145,13 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-text text-xs font-extrabold text-bg" aria-hidden>C</span>
             {me ? me.credits : "…"} <span className="font-medium text-text-2">créditos</span>
           </Link>
-          <button onClick={() => setMenu((v) => !v)} aria-label="Menu da conta" aria-expanded={menu}
+          <div ref={menuBox} className="relative">
+          <button onClick={() => setMenu((v) => !v)} aria-label="Menu da conta" aria-expanded={menu} aria-haspopup="menu"
             className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[linear-gradient(140deg,#4067ff,#16246e)] text-[13px] font-extrabold text-white">
             {(me?.login ?? "??").slice(0, 2).toUpperCase()}
           </button>
           {menu && (
-            <div className="absolute right-0 top-[46px] w-[220px] animate-alx-up rounded-xl border border-line-2 bg-surface-2 p-1.5 shadow-popover">
+            <div role="menu" className="absolute right-0 top-[44px] w-[220px] animate-alx-up rounded-xl border border-line-2 bg-surface-2 p-1.5 shadow-popover">
               <div className="mb-1 border-b border-line px-2.5 pb-2.5 pt-2">
                 <div className="font-bold">{me?.login}</div>
                 <div className="text-xs text-text-3">Conta Twitch · plano {me?.plan.name}</div>
@@ -141,6 +161,7 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
                 className="block w-full rounded-lg px-2.5 py-2 text-left text-[#ff8f8f] hover:bg-surface-3">Sair</button>
             </div>
           )}
+          </div>
         </div>
       </header>
       <main className="ml-[216px] min-h-screen pb-[90px] pt-14">{children}</main>
