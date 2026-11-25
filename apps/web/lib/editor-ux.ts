@@ -81,6 +81,8 @@ export function uxCss(): string {
 .alx-preview-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--fg); transition: transform .15s; }
 .alx-preview-toggle[aria-pressed="true"] i { background: var(--accent); }
 .alx-preview-toggle[aria-pressed="true"] i::after { transform: translateX(11px); }
+/* vão do botão "Formato" (a largura é ajustada pela página) */
+.alx-format-slot { flex: none; display: block; width: 150px; height: 28px; margin-right: 6px; }
 /* passo a passo: área destacada */
 .alx-tour-hi { outline: 3px solid var(--accent) !important; outline-offset: -3px; box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 `;
@@ -179,6 +181,13 @@ export function attachUx(doc: Document, getRows: Rows): { stop: () => void; refr
         doc.defaultView?.dispatchEvent(new Event("alx:preview-source")); // o editor (patch) refaz as miniaturas
       });
       lib.querySelector(":scope > .workspace-panel-heading")?.after(b) ?? lib.prepend(b);
+    }
+    // vão no espaço vazio da barra de controles do player: o botão "Formato" (da página, por cima do iframe) fica ali; ele ajusta a largura do vão
+    const icons = doc.querySelector(".workspace-preview-controls > div:last-child")?.lastElementChild; // a última linha (a primeira é a barra de posição)
+    if (icons && !icons.querySelector(":scope > .alx-format-slot")) {
+      const slot = doc.createElement("span");
+      slot.className = "alx-format-slot";
+      icons.prepend(slot);
     }
     const empty = doc.querySelector(".workspace-inspector-empty");
     if (empty && !empty.querySelector(":scope > .alx-details")) {
