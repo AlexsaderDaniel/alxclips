@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "id": "alx-tremor-impacto",
+  "name": "Tremor de impacto",
+  "version": "1.0.0",
+  "category": "Distort",
+  "author": "ALXclips",
+  "description": "Câmera tremendo: desloca e gira o quadro com suavidade, com borrão de movimento. Anime a intensidade com quadros-chave para um impacto que vai diminuindo.",
+  "timeDriven": true,
+  "parameters": [
+    { "key": "amount", "label": "Intensidade", "type": "float", "min": 0, "max": 1, "step": 0.01, "default": 0.5 },
+    { "key": "rate", "label": "Velocidade", "type": "float", "min": 1, "max": 40, "step": 1, "default": 14 },
+    { "key": "zoom", "label": "Aproximar (esconde as bordas)", "type": "float", "min": 0, "max": 0.3, "step": 0.01, "default": 0.08 },
+    { "key": "blur", "label": "Borrão de movimento", "type": "float", "min": 0, "max": 1, "step": 0.01, "default": 0.5 }
+  ],
+  "shader": { "file": "shader.wgsl" }
+}

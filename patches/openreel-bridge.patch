@@ -1,19 +1,21 @@
 diff --git a/apps/web/src/alx-bridge.ts b/apps/web/src/alx-bridge.ts
 new file mode 100644
-index 0000000..457561e
+index 0000000..13ef38c
 --- /dev/null
 +++ b/apps/web/src/alx-bridge.ts
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,157 @@
 +/**
 + * ALXclips: ponte entre o editor (dentro de um iframe) e a página que o hospeda.
 + * Protocolo (origem verificada nos dois lados; a origem do host vem em ?host=):
-+ *   host -> editor  { type: "alx:load", project, media: { [mediaId]: url } } e { type: "alx:trim", trims }
++ *   host -> editor  { type: "alx:load", project, media: { [mediaId]: url } }, { type: "alx:trim", trims } e { type: "alx:plugins", plugins }
 + *   editor -> host  { type: "alx:ready" } e { type: "alx:change", project }  (change com debounce de 1 s)
 + */
 +import { useProjectStore } from "./stores/project-store";
 +import { autoSaveManager } from "./services/auto-save";
 +import { useTimelineStore } from "./stores/timeline-store";
 +import { useUIStore } from "./stores/ui-store";
++import { getPluginRegistry } from "@openreel/core";
++import { initPluginRegistry, installPluginFromFiles } from "./services/plugin-service";
 +
 +const params = new URLSearchParams(window.location.search);
 +const hostOrigin = params.get("host");
@@ -116,10 +118,20 @@ index 0000000..457561e
 +
 +  window.addEventListener("message", async (e) => {
 +    if (e.origin !== hostOrigin || e.source !== window.parent) return;
-+    const data = e.data as { type?: string; project?: any; media?: Record<string, string>; trims?: { clipId: string; inPoint?: number; outPoint?: number }[] };
++    const data = e.data as { type?: string; project?: any; media?: Record<string, string>; trims?: { clipId: string; inPoint?: number; outPoint?: number }[]; plugins?: { id: string; version: string; files: Record<string, string> }[] };
 +    // host -> editor  { type: "alx:trim", trims: [{ clipId, inPoint?, outPoint? }] }: aparar clipes (segundos da fonte), com desfazer
 +    if (data?.type === "alx:trim") {
 +      for (const t of data.trims ?? []) await useProjectStore.getState().trimClip(t.clipId, t.inPoint, t.outPoint);
++      return;
++    }
++    // host -> editor  { type: "alx:plugins", plugins: [{ id, version, files: { "plugin.json": texto, "shader.wgsl": texto } }] }: instala os efeitos do ALXclips (pula os que já estão na versão certa)
++    if (data?.type === "alx:plugins") {
++      await initPluginRegistry();
++      for (const p of data.plugins ?? []) {
++        if (getPluginRegistry().get(p.id)?.manifest.version === p.version) continue;
++        const r = await installPluginFromFiles(Object.entries(p.files).map(([name, text]) => new File([text], name)));
++        if (!r.ok) console.warn(`[alx] efeito ${p.id} não instalado:`, r.errors.join("; "));
++      }
 +      return;
 +    }
 +    if (data?.type !== "alx:load" || !data.project) return;

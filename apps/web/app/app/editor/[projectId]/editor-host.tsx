@@ -13,6 +13,7 @@ import { assetFromUpload, capturePicks, deletedMedia, newMediaItems, takePick } 
 import { attachTheme } from "@/lib/editor-theme";
 import { attachTranslator } from "@/lib/editor-translate";
 import { attachUx, projectDetails } from "@/lib/editor-ux";
+import { fetchPlugin, loadPlugins } from "@/lib/editor-plugins";
 import { EditorTour } from "@/components/editor/editor-tour";
 import { AiCutter } from "@/components/editor/ai-cutter";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
@@ -136,6 +137,10 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
       if (m.type === "alx:ready") {
         const load: LoadMessage = { type: "alx:load", project: orProject, media };
         frame.current?.contentWindow?.postMessage(load, window.location.origin);
+        // efeitos próprios do ALXclips: o editor instala os que faltam (sem eles, só os efeitos do projeto ficam sem desenho; nada se perde)
+        void loadPlugins(fetchPlugin)
+          .then((plugins) => frame.current?.contentWindow?.postMessage({ type: "alx:plugins", plugins }, window.location.origin))
+          .catch(() => undefined);
         setStatus("Salvo");
       } else if (m.type === "alx:change") {
         lastChange.current = m.project;
