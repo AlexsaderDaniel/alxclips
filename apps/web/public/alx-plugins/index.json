@@ -1,1 +1,1 @@
-{ "plugins": ["alx-falha-digital", "alx-ruido-vhs", "alx-tremor-impacto", "alx-flash-dourado"] }
+{ "plugins": ["alx-falha-digital", "alx-ruido-vhs", "alx-tremor-impacto", "alx-flash-dourado", "alx-corte-neon", "alx-pixels-piscando", "alx-distorcao-fluida", "alx-batida-pulsante", "alx-raios-de-luz", "alx-moldura-crt"] }

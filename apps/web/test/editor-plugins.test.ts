@@ -9,7 +9,10 @@ describe("efeitos do ALXclips (plugins do editor)", () => {
   let bundles: PluginBundle[] = [];
   it("carrega todos os efeitos da lista, cada um com manifesto e shader", async () => {
     bundles = await loadPlugins(read);
-    expect(bundles.map((b) => b.id)).toEqual(["alx-falha-digital", "alx-ruido-vhs", "alx-tremor-impacto", "alx-flash-dourado"]);
+    expect(bundles.map((b) => b.id)).toEqual([
+      "alx-falha-digital", "alx-ruido-vhs", "alx-tremor-impacto", "alx-flash-dourado",
+      "alx-corte-neon", "alx-pixels-piscando", "alx-distorcao-fluida", "alx-batida-pulsante", "alx-raios-de-luz", "alx-moldura-crt",
+    ]);
     for (const b of bundles) {
       expect(Object.keys(b.files).sort(), b.id).toEqual(["plugin.json", "shader.wgsl"]);
       expect(b.version, b.id).toMatch(/^\d+\.\d+\.\d+$/);

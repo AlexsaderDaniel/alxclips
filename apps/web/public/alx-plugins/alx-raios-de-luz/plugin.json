@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "id": "alx-raios-de-luz",
+  "name": "Raios de luz",
+  "version": "1.0.1",
+  "category": "Creative",
+  "author": "ALXclips",
+  "description": "As partes mais claras da imagem soltam raios de luz em direção a um ponto. Mova o centro dos raios com quadros-chave.",
+  "parameters": [
+    { "key": "amount", "label": "Intensidade", "type": "float", "min": 0, "max": 1, "step": 0.01, "default": 0.7 },
+    { "key": "center", "label": "Centro dos raios", "type": "point", "default": { "x": 0.5, "y": 0.3 } },
+    { "key": "reach", "label": "Comprimento", "type": "float", "min": 0.1, "max": 1, "step": 0.01, "default": 0.7 },
+    { "key": "threshold", "label": "Só o que passa de (brilho)", "type": "float", "min": 0, "max": 0.95, "step": 0.01, "default": 0.25 },
+    { "key": "tint", "label": "Cor", "type": "color", "default": "#fff0c8" }
+  ],
+  "shader": { "file": "shader.wgsl" }
+}
