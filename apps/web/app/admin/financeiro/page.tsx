@@ -2,8 +2,9 @@ import Link from "next/link";
 import { formatBrl, formatUsd, limitsAndPauses, microUsdToBrlMinor, monthOverview, payablesByProvider, recurringCostsOfMonth } from "@alx/admin";
 import { AdminHead, AdminPage, Card, Chip, DataTable, FX_NOTE, KpiCard, Td, Tr, type Tone } from "@/components/admin/ui";
 import { getPool } from "@/lib/db";
-import { currentMonth, lastMonths, monthLabel, shiftMonth } from "../month";
+import { currentMonth, lastMonths, monthLabel, monthShort, shiftMonth } from "../month";
 import { Despesas } from "./despesas";
+import { MonthsChart } from "./months-chart";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,11 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
 
       <div>
         <h2 className="mb-3 font-display text-[19px] font-bold">Últimos 6 meses</h2>
+        <MonthsChart
+          current={month}
+          months={history.map((m, i) => ({ month: m, short: monthShort(m), full: monthLabel(m), revenueBrl: past[i]!.revenueMinor / 100, costBrl: microUsdToBrlMinor(past[i]!.costMicroUsd) / 100, marginBrl: past[i]!.marginMinor / 100 })).reverse()}
+        />
+        <div className="mt-4" />
         <DataTable columns={[{ label: "Mês" }, { label: "Receita", numeric: true }, { label: "Custo (est.)", numeric: true }, { label: "Margem (est.)", numeric: true }]}>
           {history.map((m, i) => {
             const p = past[i]!;
