@@ -17,3 +17,8 @@ apps/web/public/editor
 apps/web/AGENTS.md
 .cache-build.log
 apps/web/public/design-ref
+
+# experimento Whisper: ambiente e modelos ficam fora do git
+tools/whisper/venv/
+tools/whisper/models/
+tools/whisper/samples/

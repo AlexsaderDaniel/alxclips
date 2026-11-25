@@ -1,5 +1,9 @@
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { startRenderWorker } from "@alx/exports";
+import { transcribePending } from "./transcribe/sweep";
+import { whisperCli } from "./transcribe/whisper";
 import { startLimitsJob } from "./limits/job";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds, getUserProfiles } from "@alx/twitch";
@@ -64,6 +68,31 @@ const fetchAvatars = () =>
 void fetchAvatars();
 const avatarTimer = setInterval(() => void fetchAvatars(), 10 * 60_000);
 
+// Experimento Whisper (WHISPER_ENABLED=true): transcreve os cortes prontos, um lote por vez, só como sinal para a detecção.
+// Para desfazer o experimento: desligue a variável e apague tools/whisper, src/transcribe e scripts/whisper-export.ts.
+let whisperTimer: ReturnType<typeof setInterval> | undefined;
+if (process.env.WHISPER_ENABLED === "true") {
+  const dir = fileURLToPath(new URL("../../../tools/whisper/", import.meta.url));
+  const model = process.env.WHISPER_MODEL ?? "small";
+  const transcribe = whisperCli({
+    python: process.env.WHISPER_PYTHON ?? join(dir, "venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python"),
+    script: join(dir, "transcribe.py"),
+    model,
+    device: process.env.WHISPER_DEVICE ?? "cpu",
+  });
+  let busy = false;
+  const rodada = () => {
+    if (busy) return; // um lote por vez: nunca dois Whisper juntos
+    busy = true;
+    transcribePending({ pool, s3, transcribe, model, now: Date.now, limit: Number(process.env.WHISPER_BATCH ?? 3), log: (l) => console.log(`[whisper] ${l}`) })
+      .then((n) => n && console.log(`[whisper] cortes transcritos: ${n}`))
+      .catch((err) => console.error("[whisper] erro:", err))
+      .finally(() => (busy = false));
+  };
+  whisperTimer = setInterval(rodada, 30_000);
+  console.log(`[whisper] ligado (modelo ${model}, ${process.env.WHISPER_DEVICE ?? "cpu"})`);
+}
+
 const renderWorker = startRenderWorker({ pool, s3, now: Date.now }, process.env.REDIS_URL ?? "redis://localhost:6380", { log: (l) => console.log(`[render] ${l}`) });
 
 const stopLimits = startLimitsJob(pool, (l) => console.log(`[limites] ${l}`));
@@ -77,6 +106,7 @@ function stop() {
   clearInterval(timer);
   clearInterval(sweeper);
   clearInterval(avatarTimer);
+  if (whisperTimer) clearInterval(whisperTimer);
   stopLimits();
   void renderWorker.close();
   supervisor.shutdown();
