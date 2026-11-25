@@ -9,7 +9,7 @@ import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { WhyCard } from "@/components/cortes/why-card";
 import { TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
-import { ChevronDown, Radio, Trash2, Undo2 } from "lucide-react";
+import { ChevronDown, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
 import { Button, Kbd } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
@@ -450,7 +450,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 </button>
               )}
               {selected.assetId && selected.state !== "expired" && (selected.state === "pending" || selected.state === "approved") && (
-                <button onClick={openEditor} className="rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Abrir no editor</button>
+                <button
+                  onClick={openEditor} title="Abre o corte no editor. Para baixar o MP4, é lá que você exporta (usa créditos)."
+                  className="flex items-center gap-2 rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px"
+                >
+                  <Pencil size={16} aria-hidden /> Editar e baixar
+                </button>
               )}
             </div>
 
