@@ -162,19 +162,19 @@ index 0000000..13ef38c
 +  post({ type: "alx:ready" });
 +}
 diff --git a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
-index ba9057d..014e202 100644
+index ba9057d..85c0fcf 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 +++ b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 @@ -20,6 +20,14 @@ import { createWindowLoader, previewSizeForDevice } from "./window-loader";
  /** How many frames past the one on screen hover playback keeps rendered. */
  const HOVER_LOOKAHEAD_FRAMES = 6;
  
-+/** ALXclips: "prévia com exemplo", ligada por padrão (a página do editor liga e desliga; guardado no navegador, "0" = desligada). */
++/** ALXclips: "prévia com exemplo", desligada por padrão (os cartões mostram o vídeo do projeto); a página do editor liga e desliga (guardado no navegador, "1" = ligada). */
 +const alxSampleOnly = (): boolean => {
 +  try {
-+    return localStorage.getItem("alx-preview-sample") !== "0";
++    return localStorage.getItem("alx-preview-sample") === "1";
 +  } catch {
-+    return true;
++    return false;
 +  }
 +};
  
@@ -219,15 +219,46 @@ index ba9057d..014e202 100644
        offTimeline();
        offSelection();
 diff --git a/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts b/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
-index 413387d..16241af 100644
+index 413387d..fbaae0d 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
 +++ b/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
-@@ -199,6 +199,8 @@ export class EngineEffectRenderer implements EffectRenderer {
+@@ -38,6 +38,25 @@ interface Lane {
+   echo: EchoCompositor | null;
+ }
+ 
++/**
++ * ALXclips: como cada efeito próprio aparece na miniatura parada: instante em que o efeito está forte (segundos do cartão) e
++ * valores mais fortes que o padrão. Só vale para o cartão; o efeito aplicado ao clipe usa os valores do clipe.
++ */
++const ALX_SHOWCASE: Record<string, { time?: number; params?: Record<string, number> }> = {
++  "alx-falha-digital": { time: 0.4, params: { amount: 1, splitPx: 14, rows: 14 } },
++  "alx-ruido-vhs": { time: 0.3, params: { wobble: 0.9, tracking: 0.8, noise: 0.6, bleed: 5 } },
++  "alx-tremor-impacto": { time: 0.2, params: { amount: 1, blur: 0.9, zoom: 0.1 } },
++  "alx-flash-dourado": { time: 0.04, params: { amount: 1, decay: 2 } },
++  "alx-distorcao-fluida": { time: 0.5, params: { amount: 0.9 } },
++  "alx-batida-pulsante": { time: 0.02, params: { amount: 0.12, splitPx: 8, glow: 0.4 } },
++  "alx-raios-de-luz": { params: { amount: 1, threshold: 0.12 } },
++  "alx-sinal-ruidoso": { time: 0.3, params: { amount: 1, snow: 0.7 } },
++  "alx-tela-com-glitch": { time: 0.3, params: { amount: 1 } },
++  "alx-relampago": { time: 0.15, params: { chance: 1, amount: 1, rate: 1 } },
++  "alx-circulos-de-luz": { time: 0.5, params: { amount: 0.9 } },
++  "alx-redemoinho": { time: 0.785, params: { amount: 0.6 } },
++};
++
+ /** Stabilization crops the frame edges to leave room to steady it: the card shows that crop. */
+ const STABILIZE_CROP = 1.08;
+ 
+@@ -199,6 +218,13 @@ export class EngineEffectRenderer implements EffectRenderer {
        const params = previewParams(def, { ...(modules.withEffectDefaults(def.type, def.params) ?? {}) });
        // Time-driven shaders (scanlines, glitch, ...) animate off their own time uniform.
        if (def.type === "shader") params.time = input.sourceTime;
-+      // ALXclips: os efeitos próprios (plugins) também animam com o tempo do cartão (o editor lê "__time")
-+      if (def.type.startsWith("plugin:")) params.__time = input.sourceTime;
++      // ALXclips: os efeitos próprios (plugins) também animam com o tempo do cartão (o editor lê "__time") e, parados, mostram o efeito forte
++      if (def.type.startsWith("plugin:")) {
++        const show = ALX_SHOWCASE[def.type.slice("plugin:".length)];
++        if (show) Object.assign(params, show.params);
++        const hover = ((input.sourceTime % 2) + 2) % 2; // o vaivém do mouse percorre uns 2 s
++        params.__time = (show?.time ?? 0) + (input.poster ? 0 : hover);
++      }
        const sampled: Effect = { id: "effect-preview", type: def.type, enabled: true, params };
        // Burn-in cards draw the effect's own text for a sample clip (the badge says so), moving with the hover loop.
        const [effect] = modules.withBurnInText([sampled], { id: "effect-preview", mediaId: "sample", startTime: input.sourceTime }, 0, modules.BURN_IN_SAMPLE_SOURCE) as Effect[];

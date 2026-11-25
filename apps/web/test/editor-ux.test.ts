@@ -80,7 +80,7 @@ describe("uxCss", () => {
 
   it("a chave das miniaturas de exemplo usa o mesmo nome que o patch do editor lê", () => {
     expect(PREVIEW_SAMPLE_KEY).toBe("alx-preview-sample");
-    expect(readFileSync(new URL("../../../patches/openreel-bridge.patch", import.meta.url), "utf8")).toContain(`getItem("${PREVIEW_SAMPLE_KEY}") !== "0"`);
+    expect(readFileSync(new URL("../../../patches/openreel-bridge.patch", import.meta.url), "utf8")).toContain(`getItem("${PREVIEW_SAMPLE_KEY}") === "1"`);
     expect(uxCss()).toContain(".alx-preview-toggle");
   });
 

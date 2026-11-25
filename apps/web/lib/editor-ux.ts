@@ -157,9 +157,9 @@ export function attachUx(doc: Document, getRows: Rows): { stop: () => void; refr
     if (lib && !lib.querySelector(":scope > .alx-preview-toggle")) {
       const on = () => {
         try {
-          return localStorage.getItem(PREVIEW_SAMPLE_KEY) !== "0"; // ligada por padrão, como no patch
+          return localStorage.getItem(PREVIEW_SAMPLE_KEY) === "1"; // desligada por padrão, como no patch
         } catch {
-          return true;
+          return false;
         }
       };
       const b = doc.createElement("button");
