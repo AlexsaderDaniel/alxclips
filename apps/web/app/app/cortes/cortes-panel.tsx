@@ -319,9 +319,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     refresh();
   };
 
-  const openEditor = async () => {
-    if (!selected) return;
-    const r = await fetch(`/api/moments/${selected.id}/approve`, { method: "POST" });
+  const openEditor = async (id: string) => {
+    const r = await fetch(`/api/moments/${id}/approve`, { method: "POST" });
     const b = (await r.json().catch(() => ({}))) as { projectId?: string; error?: string };
     if (r.ok && b.projectId) router.push(`/app/editor/${b.projectId}`);
     else toast(b.error ?? "Não foi possível abrir no editor.");
@@ -404,7 +403,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           {!loading && tab === "discarded" && list.length > 0 && (
             <p className="px-1 text-[12.5px] leading-snug text-text-3">Descartou sem querer? Abra o corte e clique em <b className="text-text-2">Restaurar</b>. Os descartados ficam guardados por alguns dias e depois somem sozinhos.</p>
           )}
-          {!loading && list.map((m) => <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)} onPick={() => select(m.id)} />)}
+          {!loading && list.map((m) => (
+            <ClipCard
+              key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)} onPick={() => select(m.id)}
+              onEdit={m.assetId && (m.state === "pending" || m.state === "approved") ? () => void openEditor(m.id) : undefined}
+            />
+          ))}
           {!loading && list.length === 0 && (
             <div className="mx-2.5 mt-[60px] text-center text-text-2">
               <div className="mx-auto mb-[18px] h-[84px] w-[84px] rounded-full bg-[radial-gradient(circle,#2f5bff_0_6%,transparent_7%),repeating-radial-gradient(circle,transparent_0_11px,#2c2c32_12px_13px)]" aria-hidden />
@@ -451,7 +455,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               )}
               {selected.assetId && selected.state !== "expired" && (selected.state === "pending" || selected.state === "approved") && (
                 <button
-                  onClick={openEditor} title="Abre o corte no editor. Para baixar o MP4, é lá que você exporta (usa créditos)."
+                  onClick={() => void openEditor(selected.id)} title="Abre o corte no editor. Para baixar o MP4, é lá que você exporta (usa créditos)."
                   className="flex items-center gap-2 rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px"
                 >
                   <Pencil size={16} aria-hidden /> Editar e baixar
