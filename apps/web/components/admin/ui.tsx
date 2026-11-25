@@ -11,7 +11,7 @@ export function AdminHead({ kicker, question, note }: { kicker: string; question
   );
 }
 
-export const FX_NOTE = "Custos em US$ · receita em R$ · câmbio fixo configurado (FX_USD_BRL) · “est.” marca valores estimados";
+export const FX_NOTE = "Tudo em R$ · o que as APIs cobram em US$ é convertido pelo câmbio configurado (FX_USD_BRL) · “est.” marca valores estimados";
 
 export function AdminPage({ children }: { children: React.ReactNode }) {
   return <div className="mx-auto flex max-w-[1120px] flex-col gap-5 px-10 pt-9">{children}</div>;

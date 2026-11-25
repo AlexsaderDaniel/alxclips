@@ -15,6 +15,9 @@ export const fxUsdBrl = (): number => {
 /** Micro-USD em centavos de real, no câmbio acima. */
 export const microUsdToBrlMinor = (micro: number): number => Math.round((micro / 1_000_000) * fxUsdBrl() * 100);
 
+/** Centavos de real em micro-USD, no câmbio acima (para somar despesas em reais ao custo em dólar). */
+export const brlMinorToMicroUsd = (minor: number): number => Math.round((minor / 100 / fxUsdBrl()) * 1_000_000);
+
 /** 'AAAA-MM' em intervalo [início, fim) em UTC, mais o início do mês anterior e os dias do mês. */
 export function monthRange(month: string): { start: Date; end: Date; prevStart: Date; days: number } {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);

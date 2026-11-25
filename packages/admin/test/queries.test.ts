@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { fixedCostsOfMonth, formatBrl, formatUsd, jobsOverview, liveMonitors, monthOverview, payablesByProvider, usageByUser } from "../src/index";
+import { formatBrl, formatUsd, jobsOverview, liveMonitors, monthOverview, payablesByProvider, recurringCostsOfMonth, usageByUser } from "../src/index";
 
 let pool: Pool;
 beforeAll(async () => {
@@ -14,7 +14,35 @@ afterAll(async () => {
   await pool.end();
 });
 beforeEach(async () => {
-  await pool.query("TRUNCATE cost_events, fixed_costs, payments, jobs, users CASCADE");
+  await pool.query("TRUNCATE cost_events, fixed_costs, recurring_costs, payments, jobs, users CASCADE");
+});
+
+describe("despesas fixas mensais (recurring_costs)", () => {
+  const add = (name: string, minor: number, from: string, until: string | null = null, day: number | null = null, est = false) =>
+    pool.query("INSERT INTO recurring_costs (name, amount_minor, due_day, estimated, from_month, until_month) VALUES ($1,$2,$3,$4,$5,$6)", [name, minor, day, est, `${from}-01`, until ? `${until}-01` : null]);
+
+  it("recurringCostsOfMonth traz só o que vale no mês (começou antes e não terminou), por dia de pagamento", async () => {
+    await add("Claude Code", 11000, "2026-09", null, 23);
+    await add("VPS", 8000, "2026-11", null, null, true);
+    await add("Antigo", 5000, "2026-01", "2026-10");
+    await add("Futuro", 1000, "2026-12");
+    const r = await recurringCostsOfMonth(pool, "2026-11");
+    expect(r.map((x) => [x.name, x.amountMinor, x.dueDay, x.estimated])).toEqual([["Claude Code", 11000, 23, false], ["VPS", 8000, null, true]]);
+    expect(typeof r[0]!.id).toBe("string");
+    expect((await recurringCostsOfMonth(pool, "2026-10")).map((x) => x.name)).toEqual(["Claude Code", "Antigo"]);
+  });
+
+  it("entram no custo do mês, convertidas em dólar pelo câmbio (R$ 110 a 5 = US$ 22), e a margem desconta", async () => {
+    const u = await seedUser(pool);
+    await add("Claude Code", 11000, "2026-09");
+    await cost("vps", 3_000_000, "2026-11-10T12:00:00Z");
+    await pay(u, 20000, "2026-11-12T12:00:00Z");
+    const r = await monthOverview(pool, "2026-11");
+    expect(r.costMicroUsd).toBe(25_000_000);
+    expect(r.marginMinor).toBe(20000 - 12500);
+    expect(r.previous.costMicroUsd).toBe(22_000_000); // outubro também tinha a despesa
+    expect((await monthOverview(pool, "2026-08")).costMicroUsd).toBe(0); // antes de começar, não
+  });
 });
 
 let k = 0;
@@ -28,16 +56,6 @@ async function cost(provider: string, micro: number, at: string, userId?: string
 async function pay(userId: string, minor: number, at: string, currency = "BRL") {
   await pool.query("INSERT INTO payments (user_id, amount_minor, currency, created_at) VALUES ($1,$2,$3,$4)", [userId, minor, currency, at]);
 }
-
-describe("fixedCostsOfMonth", () => {
-  it("lista os custos fixos só do mês pedido, com id, por nome", async () => {
-    await pool.query("INSERT INTO fixed_costs (provider, item, month, amount_micro_usd) VALUES ('vps','mensalidade','2026-11-01',2000000), ('outros','Domínio','2026-11-01',500000), ('s3','plano','2026-10-01',700000)");
-    const rows = await fixedCostsOfMonth(pool, "2026-11");
-    expect(rows.map((r) => [r.provider, r.item, r.amountMicroUsd])).toEqual([["outros", "Domínio", 500000], ["vps", "mensalidade", 2000000]]);
-    expect(typeof rows[0]!.id).toBe("string");
-    expect(await fixedCostsOfMonth(pool, "2026-09")).toEqual([]);
-  });
-});
 
 describe("formatUsd / formatBrl", () => {
   it("formata em pt-BR", () => {

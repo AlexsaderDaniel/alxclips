@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { getBalance, grant } from "@alx/credits";
-import { handleCreateLimit, handleCredits, handleDeleteFixedCost, handleFixedCost, handlePayment, handleReleasePause, handleSuspend, handleUpdateFixedCost } from "../lib/admin";
+import { handleCreateLimit, handleCreateRecurringCost, handleCredits, handleDeleteRecurringCost, handleFixedCost, handleUpdateRecurringCost, handlePayment, handleReleasePause, handleSuspend } from "../lib/admin";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -17,7 +17,7 @@ afterAll(async () => {
   await pool.end();
 });
 beforeEach(async () => {
-  await pool.query("TRUNCATE users, fixed_costs, audit_log, pauses, cost_limits CASCADE");
+  await pool.query("TRUNCATE users, fixed_costs, recurring_costs, audit_log, pauses, cost_limits CASCADE");
 });
 
 const d = () => ({ pool, secret: SECRET });
@@ -114,50 +114,84 @@ describe("pagamentos e custos fixos", () => {
   });
 });
 
-describe("custos fixos editáveis (painel Financeiro)", () => {
-  const send = async (userId: string, role: "user" | "admin", method: string, body?: unknown) => {
+describe("despesas fixas que se repetem todo mês (painel Financeiro)", () => {
+  const send = async (userId: string, role: "user" | "admin", method: string, body?: unknown, url = "http://x/") => {
     const c = await sealSession({ userId, role }, SECRET);
-    return new Request("http://x/", { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { cookie: `${SESSION_COOKIE}=${c}`, "content-type": "application/json" } });
+    return new Request(url, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { cookie: `${SESSION_COOKIE}=${c}`, "content-type": "application/json" } });
   };
-  const add = async (admin: string, body: object) => (await (await handleFixedCost(await send(admin, "admin", "POST", body), d())).json()) as { id: string };
+  const create = async (admin: string, body: object) => (await handleCreateRecurringCost(await send(admin, "admin", "POST", body), d())).json() as Promise<{ id: string }>;
+  const rows = async () => (await pool.query("SELECT name, amount_minor::int AS v, due_day, estimated, from_month::text AS de, until_month::text AS ate FROM recurring_costs ORDER BY from_month, name")).rows;
 
-  it("aceita o valor em dólares e o provedor é opcional (vira outros)", async () => {
+  it("cria com valor em reais, dia de pagamento e 'estimado'; começa no mês informado", async () => {
     const admin = await seedUser(pool, { role: "admin" });
-    const r = await handleFixedCost(await send(admin, "admin", "POST", { item: "Domínio", month: "2026-11", amountUsd: 12.5 }), d());
+    const r = await handleCreateRecurringCost(await send(admin, "admin", "POST", { name: "Claude Code", amountBrl: 110, dueDay: 23, month: "2026-11" }), d());
     expect(r.status).toBe(201);
-    expect((await pool.query("SELECT provider, item, amount_micro_usd::int AS v FROM fixed_costs")).rows).toEqual([{ provider: "outros", item: "Domínio", v: 12_500_000 }]);
-    expect((await handleFixedCost(await send(admin, "admin", "POST", { item: "x", month: "2026-11", amountUsd: -1 }), d())).status).toBe(422);
-    expect((await handleFixedCost(await send(admin, "admin", "POST", { item: "x", month: "2026-11" }), d())).status).toBe(422);
+    await create(admin, { name: "VPS", amountBrl: 80.5, estimated: true, month: "2026-11" });
+    expect(await rows()).toEqual([
+      { name: "Claude Code", v: 11000, due_day: 23, estimated: false, de: "2026-11-01", ate: null },
+      { name: "VPS", v: 8050, due_day: null, estimated: true, de: "2026-11-01", ate: null },
+    ]);
+    expect((await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'recurring_cost_add'")).rows[0].n).toBe(2);
   });
 
-  it("editar muda o nome e/ou o valor, audita; repetido => 409; inexistente => 404; valor ou nome inválido => 422", async () => {
+  it("recusa nome vazio, valor negativo, dia fora de 1 a 31 e mês inválido (422)", async () => {
     const admin = await seedUser(pool, { role: "admin" });
-    const a = await add(admin, { item: "VPS", month: "2026-11", amountUsd: 10 });
-    const b = await add(admin, { item: "Domínio", month: "2026-11", amountUsd: 2 });
-    const patch = async (id: string, body: object) => handleUpdateFixedCost(await send(admin, "admin", "PATCH", body), id, d());
-    expect((await patch(a.id, { item: "Servidor", amountUsd: 25 })).status).toBe(200);
-    expect((await pool.query("SELECT item, amount_micro_usd::int AS v FROM fixed_costs WHERE id = $1", [a.id])).rows[0]).toEqual({ item: "Servidor", v: 25_000_000 });
-    expect((await patch(a.id, { amountUsd: 30 })).status).toBe(200); // só o valor
-    expect((await pool.query("SELECT item, amount_micro_usd::int AS v FROM fixed_costs WHERE id = $1", [a.id])).rows[0]).toEqual({ item: "Servidor", v: 30_000_000 });
-    expect((await patch(b.id, { item: "Servidor" })).status).toBe(409);
-    expect((await patch(randomUUID(), { amountUsd: 1 })).status).toBe(404);
-    expect((await patch(a.id, {})).status).toBe(422);
-    expect((await patch(a.id, { amountUsd: -5 })).status).toBe(422);
-    expect((await patch(a.id, { item: "  " })).status).toBe(422);
-    expect((await pool.query("SELECT action FROM audit_log WHERE action = 'fixed_cost_edit'")).rowCount).toBe(2);
+    const bad = [{ name: " ", amountBrl: 10 }, { name: "x", amountBrl: -1 }, { name: "x" }, { name: "x", amountBrl: 10, dueDay: 32 }, { name: "x", amountBrl: 10, dueDay: 0 }, { name: "x", amountBrl: 10, dueDay: 1.5 }, { name: "x", amountBrl: 10, month: "11/2026" }];
+    for (const b of bad) expect((await handleCreateRecurringCost(await send(admin, "admin", "POST", b), d())).status, JSON.stringify(b)).toBe(422);
+    expect(await rows()).toEqual([]);
   });
 
-  it("excluir tira o custo; repetir => 404; só admin (403) e logado (401)", async () => {
+  it("mudar nome, dia ou 'estimado' vale para o item todo; mudar o valor vale a partir do mês e guarda o histórico", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const a = await create(admin, { name: "VPS", amountBrl: 80, estimated: true, month: "2026-09" });
+    const patch = async (id: string, body: object) => handleUpdateRecurringCost(await send(admin, "admin", "PATCH", body), id, d());
+    expect((await patch(a.id, { month: "2026-11", name: "Servidor", dueDay: 5, estimated: false })).status).toBe(200);
+    expect(await rows()).toEqual([{ name: "Servidor", v: 8000, due_day: 5, estimated: false, de: "2026-09-01", ate: null }]);
+    // valor novo em novembro: setembro e outubro continuam com 80; de novembro em diante vale 95
+    const res = await patch(a.id, { month: "2026-11", amountBrl: 95 });
+    expect(res.status).toBe(200);
+    const novo = (await res.json()) as { id: string };
+    expect(novo.id).not.toBe(a.id);
+    expect(await rows()).toEqual([
+      { name: "Servidor", v: 8000, due_day: 5, estimated: false, de: "2026-09-01", ate: "2026-10-01" },
+      { name: "Servidor", v: 9500, due_day: 5, estimated: false, de: "2026-11-01", ate: null },
+    ]);
+    // no mês em que o item começou, o valor muda no próprio item
+    const b = await create(admin, { name: "Domínio", amountBrl: 10, month: "2026-11" });
+    await patch(b.id, { month: "2026-11", amountBrl: 12 });
+    expect((await rows()).filter((r) => r.name === "Domínio")).toEqual([{ name: "Domínio", v: 1200, due_day: null, estimated: false, de: "2026-11-01", ate: null }]);
+  });
+
+  it("editar: item inexistente => 404; nada para mudar ou valor/dia inválido => 422", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const a = await create(admin, { name: "VPS", amountBrl: 80, month: "2026-11" });
+    const patch = async (id: string, body: object) => handleUpdateRecurringCost(await send(admin, "admin", "PATCH", body), id, d());
+    expect((await patch(randomUUID(), { month: "2026-11", amountBrl: 1 })).status).toBe(404);
+    expect((await patch(a.id, { month: "2026-11" })).status).toBe(422);
+    expect((await patch(a.id, { month: "2026-11", amountBrl: -3 })).status).toBe(422);
+    expect((await patch(a.id, { month: "2026-11", dueDay: 40 })).status).toBe(422);
+    expect((await patch(a.id, { month: "2026-11", name: "  " })).status).toBe(422);
+  });
+
+  it("excluir: no mês em que começou apaga; depois disso só encerra (os meses anteriores continuam com o custo)", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const velho = await create(admin, { name: "Antigo", amountBrl: 50, month: "2026-08" });
+    const novo = await create(admin, { name: "Novo", amountBrl: 20, month: "2026-11" });
+    const del = async (id: string, mes: string) => handleDeleteRecurringCost(await send(admin, "admin", "DELETE", undefined, `http://x/?mes=${mes}`), id, d());
+    expect((await del(novo.id, "2026-11")).status).toBe(200);
+    expect((await del(velho.id, "2026-11")).status).toBe(200);
+    expect(await rows()).toEqual([{ name: "Antigo", v: 5000, due_day: null, estimated: false, de: "2026-08-01", ate: "2026-10-01" }]);
+    expect((await del(novo.id, "2026-11")).status).toBe(404);
+  });
+
+  it("só admin (403) e logado (401)", async () => {
     const admin = await seedUser(pool, { role: "admin" });
     const u = await seedUser(pool);
-    const a = await add(admin, { item: "VPS", month: "2026-11", amountUsd: 10 });
-    expect((await handleDeleteFixedCost(await send(u, "user", "DELETE"), a.id, d())).status).toBe(403);
-    expect((await handleDeleteFixedCost(new Request("http://x/", { method: "DELETE" }), a.id, d())).status).toBe(401);
-    expect((await handleUpdateFixedCost(await send(u, "user", "PATCH", { amountUsd: 1 }), a.id, d())).status).toBe(403);
-    expect((await handleDeleteFixedCost(await send(admin, "admin", "DELETE"), a.id, d())).status).toBe(200);
-    expect((await pool.query("SELECT 1 FROM fixed_costs")).rowCount).toBe(0);
-    expect((await handleDeleteFixedCost(await send(admin, "admin", "DELETE"), a.id, d())).status).toBe(404);
-    expect((await pool.query("SELECT action FROM audit_log WHERE action = 'fixed_cost_delete'")).rowCount).toBe(1);
+    const a = await create(admin, { name: "VPS", amountBrl: 80, month: "2026-11" });
+    expect((await handleCreateRecurringCost(await send(u, "user", "POST", { name: "x", amountBrl: 1 }), d())).status).toBe(403);
+    expect((await handleUpdateRecurringCost(await send(u, "user", "PATCH", { month: "2026-11", amountBrl: 1 }), a.id, d())).status).toBe(403);
+    expect((await handleDeleteRecurringCost(await send(u, "user", "DELETE", undefined, "http://x/?mes=2026-11"), a.id, d())).status).toBe(403);
+    expect((await handleCreateRecurringCost(new Request("http://x/", { method: "POST", body: "{}" }), d())).status).toBe(401);
   });
 });
 

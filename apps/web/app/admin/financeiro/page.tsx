@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { fixedCostsOfMonth, formatBrl, formatUsd, limitsAndPauses, monthOverview, payablesByProvider } from "@alx/admin";
+import { formatBrl, formatUsd, limitsAndPauses, microUsdToBrlMinor, monthOverview, payablesByProvider, recurringCostsOfMonth } from "@alx/admin";
 import { AdminHead, AdminPage, Card, Chip, DataTable, FX_NOTE, KpiCard, Td, Tr, type Tone } from "@/components/admin/ui";
 import { getPool } from "@/lib/db";
 import { currentMonth, lastMonths, monthLabel, shiftMonth } from "../month";
-import { FixedCosts } from "./fixed-costs";
+import { Despesas } from "./despesas";
 
 export const dynamic = "force-dynamic";
 
@@ -22,22 +22,18 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const isCurrent = month === currentMonth();
   const pool = getPool();
   const history = lastMonths(month, 6);
-  const [o, providers, fixed, { limits }, past] = await Promise.all([
+  const [o, usage, recurring, { limits }, past] = await Promise.all([
     monthOverview(pool, month),
     payablesByProvider(pool, month, new Date()),
-    fixedCostsOfMonth(pool, month),
+    recurringCostsOfMonth(pool, month),
     limitsAndPauses(pool),
     Promise.all(history.map((m) => monthOverview(pool, m))),
   ]);
   // limite mensal por provedor, quando existir
   const limitOf = (provider: string) => limits.find((l) => l.scope === "provider" && l.provider === provider && l.period === "month")?.limitMicroUsd;
-  const fixedOf = (provider: string) => fixed.filter((f) => f.provider === provider).reduce((s, f) => s + f.amountMicroUsd, 0);
-  // o que é medido (chamadas dos provedores); a previsão do provedor já traz o custo fixo dele, que aparece na lista de baixo
-  const measured = providers
-    .map((r) => ({ provider: r.provider, spent: r.spentMicroUsd, forecast: r.forecastMicroUsd - fixedOf(r.provider) }))
-    .filter((r) => r.spent > 0 || r.forecast > 0);
-  const fixedTotal = fixed.reduce((s, f) => s + f.amountMicroUsd, 0);
-  const forecastTotal = measured.reduce((s, r) => s + r.forecast, 0) + fixedTotal;
+  const usageRows = usage.filter((r) => r.spentMicroUsd > 0 || r.forecastMicroUsd > 0);
+  const fixedMinor = recurring.reduce((s, r) => s + r.amountMinor, 0);
+  const usageForecastMinor = usageRows.reduce((s, r) => s + microUsdToBrlMinor(r.forecastMicroUsd), 0);
 
   return (
     <AdminPage>
@@ -52,37 +48,39 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
 
       <div className="grid grid-cols-3 gap-4">
         <KpiCard label="Receita" tag="R$" value={formatBrl(o.revenueMinor)} sub="Pagamentos registrados no mês" delta={delta(o.revenueMinor, o.previous.revenueMinor, true)} prev={formatBrl(o.previous.revenueMinor)} />
-        <KpiCard label="Custo" tag="US$ · est." value={formatUsd(o.costMicroUsd)} sub="Provedores + custos fixos" delta={delta(o.costMicroUsd, o.previous.costMicroUsd, false)} prev={formatUsd(o.previous.costMicroUsd)} />
-        <KpiCard label="Margem" tag="R$ · est." value={formatBrl(o.marginMinor)} sub="Receita menos custo convertido" delta={o.marginMinor < 0 ? { text: "no vermelho", tone: "bad" } : { text: "no azul", tone: "good" }} />
+        <KpiCard label="Custo" tag="R$ · est." value={formatBrl(microUsdToBrlMinor(o.costMicroUsd))} sub="Despesas fixas + uso das APIs" delta={delta(o.costMicroUsd, o.previous.costMicroUsd, false)} prev={formatBrl(microUsdToBrlMinor(o.previous.costMicroUsd))} />
+        <KpiCard label="Margem" tag="R$ · est." value={formatBrl(o.marginMinor)} sub="Receita menos custo" delta={o.marginMinor < 0 ? { text: "no vermelho", tone: "bad" } : { text: "no azul", tone: "good" }} />
       </div>
 
       <Card>
-        <div className="mb-4 flex items-baseline justify-between gap-4">
-          <h2 className="font-display text-[19px] font-bold">Para onde vai o dinheiro</h2>
-          <div className="text-[13px] text-text-2">Previsto para o mês <b className="ml-1 font-display text-[22px] text-text">{formatUsd(forecastTotal)}</b></div>
+        <div className="mb-5 flex items-baseline justify-between gap-4">
+          <h2 className="font-display text-[19px] font-bold">Despesas</h2>
+          <div className="text-[13px] text-text-2">Previsto para o mês <b className="ml-1 font-display text-[22px] text-text">{formatBrl(fixedMinor + usageForecastMinor)}</b></div>
         </div>
 
-        <div className="mb-2 text-[13px] font-semibold text-text-2">Medido sozinho <span className="font-normal text-text-3">· chamadas aos provedores, não dá para editar</span></div>
-        <DataTable columns={[{ label: "Nome" }, { label: "Gasto até agora", numeric: true }, { label: "Previsão (est.)", numeric: true }, { label: "Limite do mês", numeric: true }]} empty="Nenhum custo medido neste mês.">
-          {measured.map((r) => {
+        <div className="mb-2 flex items-baseline justify-between text-[13px] font-semibold text-text-2">
+          <span>Todo mês <span className="font-normal text-text-3">· você cadastra (assinaturas, servidor...)</span></span>
+          <span className="text-text-3">{formatBrl(fixedMinor)}</span>
+        </div>
+        <Despesas month={month} rows={recurring.map((r) => ({ id: r.id, name: r.name, amountBrl: r.amountMinor / 100, dueDay: r.dueDay, estimated: r.estimated }))} />
+
+        <div className="mb-2 mt-7 flex items-baseline justify-between text-[13px] font-semibold text-text-2">
+          <span>Por uso <span className="font-normal text-text-3">· calculado sozinho (APIs e processamento)</span></span>
+          <span className="text-text-3">{formatBrl(usageForecastMinor)}</span>
+        </div>
+        <DataTable columns={[{ label: "Nome" }, { label: "Gasto até agora", numeric: true }, { label: "Previsão do mês", numeric: true }]} empty="Nenhum uso registrado neste mês.">
+          {usageRows.map((r) => {
             const limit = limitOf(r.provider);
-            const tone: Tone = !limit ? "neutral" : r.spent >= limit ? "bad" : r.forecast >= limit ? "warn" : "good";
+            const over = limit !== undefined && r.spentMicroUsd >= limit;
             return (
-              <Tr key={r.provider} bad={tone === "bad"}>
-                <Td><b>{r.provider}</b></Td>
-                <Td numeric>{formatUsd(r.spent)}</Td>
-                <Td numeric muted>{formatUsd(r.forecast)}</Td>
-                <Td numeric>{limit ? <span className="inline-flex items-center gap-2">{formatUsd(limit)}<Chip tone={tone}>{tone === "bad" ? "Acima" : tone === "warn" ? "Vai passar" : "Ok"}</Chip></span> : <span className="text-text-3">sem limite</span>}</Td>
+              <Tr key={r.provider} bad={over}>
+                <Td><b>{r.provider}</b> {over && <Chip tone="bad">acima do limite</Chip>}</Td>
+                <Td numeric>{formatBrl(microUsdToBrlMinor(r.spentMicroUsd))} <span className="ml-1 text-[12px] text-text-3">{formatUsd(r.spentMicroUsd)}</span></Td>
+                <Td numeric muted>{formatBrl(microUsdToBrlMinor(r.forecastMicroUsd))} <span className="ml-1 text-[12px] text-text-3">{formatUsd(r.forecastMicroUsd)}</span></Td>
               </Tr>
             );
           })}
         </DataTable>
-
-        <div className="mb-1 mt-6 flex items-baseline justify-between text-[13px] font-semibold text-text-2">
-          <span>Custos fixos <span className="font-normal text-text-3">· você edita (mensalidades, domínio...)</span></span>
-          <span className="text-text-3">{formatUsd(fixedTotal)}</span>
-        </div>
-        <FixedCosts month={month} rows={fixed.map((f) => ({ id: f.id, item: f.item, provider: f.provider, amountUsd: f.amountMicroUsd / 1_000_000 }))} />
       </Card>
 
       <div>
@@ -94,7 +92,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
               <Tr key={m} bad={p.marginMinor < 0}>
                 <Td className="first-letter:uppercase">{m === month ? <b>{monthLabel(m)}</b> : <Link href={`/admin/financeiro?mes=${m}`}>{monthLabel(m)}</Link>}</Td>
                 <Td numeric>{formatBrl(p.revenueMinor)}</Td>
-                <Td numeric muted>{formatUsd(p.costMicroUsd)}</Td>
+                <Td numeric muted>{formatBrl(microUsdToBrlMinor(p.costMicroUsd))}</Td>
                 <Td numeric><b className={p.marginMinor < 0 ? "text-danger-text" : "text-success-text"}>{formatBrl(p.marginMinor)}</b></Td>
               </Tr>
             );

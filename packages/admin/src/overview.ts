@@ -1,5 +1,6 @@
 import type { Queryable } from "@alx/db";
-import { microUsdToBrlMinor, monthRange } from "./format";
+import { brlMinorToMicroUsd, microUsdToBrlMinor, monthRange } from "./format";
+import { recurringCostsOfMonth } from "./recurring";
 
 async function totals(db: Queryable, from: Date, to: Date): Promise<{ revenueMinor: number; costMicroUsd: number }> {
   const range = [from.toISOString(), to.toISOString()];
@@ -10,7 +11,9 @@ async function totals(db: Queryable, from: Date, to: Date): Promise<{ revenueMin
   );
   const variable = await db.query("SELECT COALESCE(SUM(total_cost_micro_usd),0)::bigint AS v FROM cost_events WHERE occurred_at >= $1 AND occurred_at < $2", range);
   const fixed = await db.query("SELECT COALESCE(SUM(amount_micro_usd),0)::bigint AS v FROM fixed_costs WHERE month >= $1::date AND month < $2::date", range);
-  return { revenueMinor: Number(rev.rows[0].v), costMicroUsd: Number(variable.rows[0].v) + Number(fixed.rows[0].v) };
+  // despesas fixas que se repetem todo mês (em reais), convertidas em dólar
+  const recurring = (await recurringCostsOfMonth(db, from.toISOString().slice(0, 7))).reduce((s, r) => s + r.amountMinor, 0);
+  return { revenueMinor: Number(rev.rows[0].v), costMicroUsd: Number(variable.rows[0].v) + Number(fixed.rows[0].v) + brlMinorToMicroUsd(recurring) };
 }
 
 /** Receita (R$), custo (US$), margem (R$, câmbio estimado) do mês e os números do mês anterior. */
