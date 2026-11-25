@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..457561e
 --- /dev/null
 +++ b/apps/web/src/alx-bridge.ts
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,145 @@
 +/**
 + * ALXclips: ponte entre o editor (dentro de um iframe) e a página que o hospeda.
 + * Protocolo (origem verificada nos dois lados; a origem do host vem em ?host=):
@@ -13,6 +13,7 @@ index 0000000..457561e
 +import { useProjectStore } from "./stores/project-store";
 +import { autoSaveManager } from "./services/auto-save";
 +import { useTimelineStore } from "./stores/timeline-store";
++import { useUIStore } from "./stores/ui-store";
 +
 +const params = new URLSearchParams(window.location.search);
 +const hostOrigin = params.get("host");
@@ -52,6 +53,31 @@ index 0000000..457561e
 +      };
 +      window.addEventListener("pointerup", resume, true);
 +      window.addEventListener("pointercancel", resume, true);
++    },
++    true,
++  );
++  // Tecla Delete (ou Backspace) com itens da biblioteca de mídia selecionados: exclui a mídia, como "Excluir" no menu do botão direito.
++  window.addEventListener(
++    "keydown",
++    (e) => {
++      if (e.key !== "Delete" && e.key !== "Backspace") return;
++      const t = e.target as HTMLElement | null;
++      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
++      const store = useProjectStore.getState();
++      const ui = useUIStore.getState();
++      const mediaIds = new Set(store.project.mediaLibrary.items.map((i) => i.id));
++      const sel = ui.selectedItems;
++      if (!sel.length || !sel.every((s) => mediaIds.has(s.id))) return; // seleção de clipes na linha do tempo: o atalho normal cuida
++      e.preventDefault();
++      e.stopPropagation();
++      void (async () => {
++        for (const s of sel) {
++          const clips = useProjectStore.getState().project.timeline.tracks.flatMap((t) => t.clips).filter((c) => c.mediaId === s.id);
++          for (const c of clips) await useProjectStore.getState().removeClip(c.id); // os clipes da mídia saem junto
++          await useProjectStore.getState().deleteMedia(s.id);
++        }
++      })();
++      ui.clearSelection();
 +    },
 +    true,
 +  );

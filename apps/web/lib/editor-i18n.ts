@@ -4,7 +4,9 @@
  * que é da mesma origem (veja editor-translate.ts). Texto que não está aqui continua em inglês; para traduzir mais, é só
  * acrescentar a linha. Chaves: o texto exato do editor (trecho por trecho, sem espaços sobrando).
  */
-export const PT: Record<string, string> = {
+import { EFFECT_KINDS, EXTRA } from "./editor-i18n-extra";
+
+const BASE: Record<string, string> = {
   // barra de menus
   File: "Arquivo", Edit: "Editar", Clip: "Clipe", Sequence: "Sequência", Effects: "Efeitos", View: "Exibir", Window: "Janela", Help: "Ajuda",
   Saved: "Salvo", "Saving…": "Salvando…", Idle: "Em espera", "Sequence 1": "Sequência 1",
@@ -155,8 +157,30 @@ export const PT: Record<string, string> = {
   "Use GPU rendering for the preview when available.": "Usar a placa de vídeo para a prévia quando disponível.",
 };
 
+/** O dicionário todo: o básico (menus, painéis principais) e o restante (efeitos, transições, receitas, áudio...). */
+export const PT: Record<string, string> = { ...BASE, ...EXTRA };
+
+/** Traduz um pedaço (um nome de efeito, de música, de trilha) dentro de uma frase; sem tradução, fica como está. */
+const sub = (s: string) => translate(s) ?? s;
+const TRACK_NAME = "(Vídeo|Legenda|Track \\d+)";
+
 /** Textos com número ou nome de arquivo no meio: o resto é fixo, o variável é preservado. */
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^(.+)\. Drag onto a clip to apply, or double-click to apply to selected clip\.$/, (m) => `${sub(m[1]!)}. Arraste para cima de um clipe para aplicar, ou clique duas vezes para aplicar ao clipe selecionado.`],
+  [/^(.+)\. Drag onto a clip edge, or double-click to apply to the selected cut\.$/, (m) => `${sub(m[1]!)}. Arraste para a ponta de um clipe para aplicar, ou clique duas vezes para aplicar ao corte selecionado.`],
+  [/^Search (\d+) (adjust|blur|stylize|distort|keying|time|immersive|plugin) effects$/, (m) => `Buscar ${m[1]} efeitos de ${EFFECT_KINDS[m[2]!]}`],
+  [/^Preview (.+)$/, (m) => `Ouvir ${sub(m[1]!)}`],
+  [/^Add (.+) to timeline$/, (m) => `Adicionar ${sub(m[1]!)} à linha do tempo`],
+  [/^(.+) audio$/, (m) => `Áudio ${sub(m[1]!)}`],
+  [/^Track (\d+)$/, (m) => `Trilha ${m[1]}`],
+  [new RegExp(`^Track target ${TRACK_NAME}$`), (m) => `Trilha alvo ${sub(m[1]!)}`],
+  [new RegExp(`^Target ${TRACK_NAME}$`), (m) => `Alvo ${sub(m[1]!)}`],
+  [new RegExp(`^Sync lock ${TRACK_NAME}$`), (m) => `Travar sincronia ${sub(m[1]!)}`],
+  [/^Program frame (.+)$/, (m) => `Quadro do programa ${m[1]}`],
+  [/^Background tasks: (.+)$/, (m) => `Tarefas em segundo plano: ${sub(m[1]!)}`],
+  [/^(Left|Right) output: (.+)$/, (m) => `Saída ${m[1] === "Left" ? "esquerda" : "direita"}: ${m[2]}`],
+  [/^Loop (.+) to (.+) • I: mark start • O: mark end • Shift\+L: toggle$/, (m) => `Repetir de ${m[1]} a ${m[2]} • I: marcar início • O: marcar fim • Shift+L: alternar`],
+  [/^Go to a frame · (\d+) fps · HH:MM:SS:FF \(non-drop-frame\)\. You can also enter seconds\.$/, (m) => `Ir a um quadro · ${m[1]} qps · HH:MM:SS:FF (sem pular quadros). Você também pode digitar segundos.`],
   [/^(\d+) clips?$/, (m) => `${m[1]} ${m[1] === "1" ? "clipe" : "clipes"}`],
   [/^(\d+) items?$/, (m) => `${m[1]} ${m[1] === "1" ? "item" : "itens"}`],
   [/^(\d+) items? · (.+)$/, (m) => `${m[1]} ${m[1] === "1" ? "item" : "itens"} · ${m[2]!.replace(".", ",")}`],
@@ -168,7 +192,7 @@ const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Trim end of (.+)$/, (m) => `Aparar o fim de ${m[1]}`],
   [/^From selected clip · (.+)$/, (m) => `Do clipe selecionado · ${m[1]}`],
   [/^(.+): media offline$/, (m) => `${m[1]}: mídia indisponível`],
-  [/^(.+) track$/, (m) => `Trilha ${m[1]}`],
+  [new RegExp(`^${TRACK_NAME} track$`), (m) => `Trilha ${sub(m[1]!)}`],
 ];
 
 /** Texto em português para um texto do editor, ou null se não há tradução (o chamador deixa como está). Os espaços das pontas são mantidos. */

@@ -9,7 +9,7 @@ import { ExportDialog, type ExportDialogHandle } from "@/components/editor/expor
 import { VersionsMenu } from "@/components/editor/versions-menu";
 import { useToast } from "@/components/ui/toast";
 import { audioTrimsToFit, clipIds } from "@/lib/audio-fit";
-import { assetFromUpload, capturePicks, newMediaItems, takePick } from "@/lib/editor-import";
+import { assetFromUpload, capturePicks, deletedMedia, newMediaItems, takePick } from "@/lib/editor-import";
 import { attachTheme } from "@/lib/editor-theme";
 import { attachTranslator } from "@/lib/editor-translate";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
@@ -36,6 +36,8 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
   const lastChange = useRef<unknown>(null);
   const assetsDirty = useRef(false);
   const knownClips = useRef<Set<string> | null>(null); // clipes que já existiam: só os novos podem ser encurtados
+  // mídia que estava na biblioteca na última leitura (para notar o que foi excluído); começa pelo projeto aberto, porque o editor só avisa quando algo muda
+  const libraryIds = useRef(new Set((orProject.mediaLibrary?.items ?? []).map((i) => i.id)));
   const [status, setStatus] = useState("Carregando o editor…");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [src, setSrc] = useState<string | null>(null);
@@ -127,6 +129,15 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
         setStatus("Salvo");
       } else if (m.type === "alx:change") {
         lastChange.current = m.project;
+        // mídia excluída da biblioteca sai também da lista do projeto (senão volta sozinha na próxima abertura)
+        const orp = m.project as OpenReelProject;
+        const items = orp.mediaLibrary?.items ?? [];
+        const gone = deletedMedia(libraryIds.current, items, (orp.timeline?.tracks ?? []).flatMap((t) => t.clips ?? []));
+        libraryIds.current = new Set(items.map((i) => i.id));
+        if (gone.length) {
+          base.current = { ...base.current, assets: base.current.assets.filter((a) => !gone.includes(a.id)) };
+          assetsDirty.current = true;
+        }
         setStatus("Salvando…");
         void save(m.project);
         void importNew(m.project as OpenReelProject);

@@ -21,9 +21,21 @@ export function newMediaItems(items: OrItem[], known: Set<string>): NewItem[] {
  * O editor guarda o arquivo importado só em memória e não o entrega a ninguém. Quem entrega é a página (ela vê o arquivo escolhido).
  * Casa o item novo com o arquivo pelo nome e, quando o item informa o tamanho, também pelo tamanho; o arquivo sai da lista.
  */
-export function takePick<T extends { name: string; size: number }>(picks: T[], item: NewItem): T | undefined {
-  const k = picks.findIndex((f) => f.name === item.name && (item.fileSize === 0 || f.size === item.fileSize));
+export function takePick<T extends { name: string; size: number; type?: string }>(picks: T[], item: NewItem): T | undefined {
+  // o tipo tem de bater (vídeo com vídeo, áudio com áudio...): senão a miniatura JPEG de um vídeo, que tem o mesmo nome, seria enviada no lugar dele
+  const sameKind = (f: T) => !f.type || f.type.split("/")[0] === item.type;
+  const k = picks.findIndex((f) => f.name === item.name && sameKind(f) && (item.fileSize === 0 || f.size === item.fileSize));
   return k < 0 ? undefined : picks.splice(k, 1)[0];
+}
+
+/**
+ * Mídia que a pessoa excluiu da biblioteca do editor: estava nela na leitura anterior, já não está, e nenhum clipe usa.
+ * O projeto (JSON) guarda a lista de arquivos e recria a biblioteca a cada abertura; sem tirar a mídia dessa lista, o item excluído volta sozinho.
+ */
+export function deletedMedia(prev: Set<string>, items: { id?: string }[], clips: { mediaId?: string }[]): string[] {
+  const now = new Set(items.map((i) => i.id));
+  const used = new Set(clips.map((c) => c.mediaId));
+  return [...prev].filter((id) => !now.has(id) && !used.has(id));
 }
 
 /** Asset de upload para entrar no JSON do projeto (a chave de armazenamento vem do servidor). */
@@ -77,8 +89,37 @@ export function capturePicks(doc: Document, onFiles: (files: File[]) => void, on
     e.stopImmediatePropagation();
     void fixAndFeed(files, t);
   };
+  // Arrastar um item da biblioteca para a linha do tempo: o Chrome entrega a miniatura (JPEG de 160x90) como se fosse um arquivo solto,
+  // e o editor a importa como IMAGEM (o "vídeo que vira imagem"). Arrasto que começou dentro do editor nunca é importação de arquivo:
+  // o "soltar" é refeito sem os arquivos, e o editor usa o próprio item da biblioteca.
+  let internalDrag = false;
+  const reissuedDrops = new WeakSet<Event>();
+  const onDragStart = () => (internalDrag = true);
+  const onDragEnd = () => (internalDrag = false);
   const onDrop = (e: DragEvent) => {
-    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (reissuedDrops.has(e)) return;
+    const dt = e.dataTransfer;
+    if (internalDrag) {
+      internalDrag = false;
+      if (!dt?.files?.length) return; // arrasto interno sem arquivo: segue normal
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const clean = new win.DataTransfer();
+      for (const t of Array.from(dt.types)) {
+        if (t === "Files") continue;
+        try {
+          clean.setData(t, dt.getData(t));
+        } catch {
+          /* tipo que não dá para copiar: o editor não precisa dele */
+        }
+      }
+      const ev = new win.DragEvent("drop", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, dataTransfer: clean });
+      reissuedDrops.add(ev);
+      (e.target as Element).dispatchEvent(ev);
+      return;
+    }
+    const files = Array.from(dt?.files ?? []);
     if (!files.length) return;
     const into = input();
     if (!into || files.every((f) => editorAccepts(f.type))) return onFiles(files);
@@ -89,8 +130,12 @@ export function capturePicks(doc: Document, onFiles: (files: File[]) => void, on
   };
   doc.addEventListener("change", onChange, true);
   doc.addEventListener("drop", onDrop, true);
+  doc.addEventListener("dragstart", onDragStart, true);
+  doc.addEventListener("dragend", onDragEnd, true);
   return () => {
     doc.removeEventListener("change", onChange, true);
     doc.removeEventListener("drop", onDrop, true);
+    doc.removeEventListener("dragstart", onDragStart, true);
+    doc.removeEventListener("dragend", onDragEnd, true);
   };
 }
