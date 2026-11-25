@@ -23,7 +23,8 @@ type Spot = { left: number; top: number; height: number };
 function useSpot(getDoc: () => Document | null, btn: React.RefObject<HTMLElement | null>): { mode: "wait" | "slot" | "header"; spot: Spot | null } {
   const [state, setState] = useState<{ mode: "wait" | "slot" | "header"; spot: Spot | null }>({ mode: "wait", spot: null });
   useEffect(() => {
-    let tries = 0;
+    const t0 = Date.now();
+    let raf = 0;
     const tick = () => {
       const doc = getDoc();
       const slot = doc?.querySelector<HTMLElement>(".alx-format-slot");
@@ -35,17 +36,17 @@ function useSpot(getDoc: () => Document | null, btn: React.RefObject<HTMLElement
         const f = fr.getBoundingClientRect();
         const spot = { left: Math.round(f.left + r.left), top: Math.round(f.top + r.top), height: Math.round(r.height) };
         setState((s) => (s.mode === "slot" && s.spot && s.spot.left === spot.left && s.spot.top === spot.top && s.spot.height === spot.height ? s : { mode: "slot", spot }));
-      } else if (++tries > 16) {
+      } else if (Date.now() - t0 > 4000) {
         setState((s) => (s.mode === "header" ? s : { mode: "header", spot: null }));
       }
     };
-    tick();
-    const id = setInterval(tick, 250);
-    window.addEventListener("resize", tick);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("resize", tick);
+    // a cada quadro: o vão se mexe junto com a janela e com o arrasto dos painéis, sem atraso (só atualiza o estado se a posição mudou)
+    const loop = () => {
+      tick();
+      raf = requestAnimationFrame(loop);
     };
+    loop();
+    return () => cancelAnimationFrame(raf);
   }, [getDoc, btn]);
   return state;
 }
