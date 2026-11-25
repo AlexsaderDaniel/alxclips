@@ -55,6 +55,7 @@ export function MonitoresPanel() {
   const [style, setStyle] = useState<CutStyle>("padrao");
   const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
   const [adv, setAdv] = useState<Advanced | null>(null); // null = o do estilo
+  const [help, setHelp] = useState(false); // "Como usar o monitor", no canto do cartão
   const [err, setErr] = useState<Err>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -205,7 +206,29 @@ export function MonitoresPanel() {
           </div>
         )}
         {err?.kind === "other" && <div role="alert" className="mt-3.5 font-medium text-danger-text">{err.text}</div>}
-        {!err && <p className="mt-3 text-[13px] text-text-3">Pode colar o link completo ou só o nome do canal. A IA começa quando a live entrar no ar.</p>}
+        <div className="mt-3 flex items-end justify-between gap-4">
+          <p className="text-[13px] text-text-3">{!err && "Pode colar o link completo ou só o nome do canal. A IA começa quando a live entrar no ar."}</p>
+          <button
+            type="button" onClick={() => setHelp(!help)} aria-expanded={help}
+            className="flex flex-none items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[13px] font-semibold text-text-2 transition-colors hover:bg-surface-3 hover:text-text"
+          >
+            Como usar o monitor
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-surface-3 text-text-2" aria-hidden>
+              <ChevronRight size={14} className={cn("transition-transform", help && "rotate-90")} />
+            </span>
+          </button>
+        </div>
+        {help && (
+          <ul className="mt-3 list-disc space-y-2 border-t border-line pl-5 pt-3.5 text-[13.5px] text-text-2 marker:text-text-3">
+            <li>O monitor assiste à live por você e separa os melhores momentos em <b>Cortes</b>. Você revisa, aprova e edita.</li>
+            <li>Nos primeiros 1 a 2 minutos ele só aprende o ritmo normal da live: ainda não gera cortes.</li>
+            <li>Aprovar e descartar os cortes ajuda a medir a qualidade do que ele marca.</li>
+            <li>Quando a live acaba, o monitor fica em &quot;Aguardando entrar no ar&quot; e volta a monitorar sozinho quando o canal abrir de novo. Para encerrar de vez, clique em <b>Parar</b>.</li>
+            <li>Seu plano gera até {me?.plan.maxAutoCutsPerHour ?? 10} cortes automáticos por hora em cada live, para a lista de revisão não encher. O <b>Cortar agora</b> não conta nesse limite.</li>
+            <li>Aconteceu algo e o monitor não marcou? Clique em <b>Cortar agora</b> logo depois: ele guarda os últimos 45 segundos.</li>
+            <li>O vídeo fica guardado poucos minutos. Cortes não aprovados em 48 horas são apagados.</li>
+          </ul>
+        )}
       </form>
 
       {loadFailed && (
@@ -214,25 +237,6 @@ export function MonitoresPanel() {
           <Button size="sm" onClick={() => void load()}>Tentar agora</Button>
         </div>
       )}
-
-      <details className="group mt-4 rounded-[14px] border border-line bg-surface px-[18px] py-3 text-[13.5px] text-text-2 transition-colors open:border-line-2">
-        <summary className="flex cursor-pointer list-none items-center gap-2.5 font-semibold text-text [&::-webkit-details-marker]:hidden">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-3 text-text-2" aria-hidden>
-            <ChevronRight size={15} className="transition-transform group-open:rotate-90" />
-          </span>
-          Como usar o monitor
-          <span className="ml-auto text-xs font-normal text-text-3 group-open:hidden">Dicas rápidas</span>
-        </summary>
-        <ul className="mt-3 list-disc space-y-2 border-t border-line pl-5 pt-3.5 marker:text-text-3">
-          <li>O monitor assiste à live por você e separa os melhores momentos em <b>Cortes</b>. Você revisa, aprova e edita.</li>
-          <li>Nos primeiros 1 a 2 minutos ele só aprende o ritmo normal da live: ainda não gera cortes.</li>
-          <li>Aprovar e descartar os cortes ajuda a medir a qualidade do que ele marca.</li>
-          <li>Quando a live acaba, o monitor fica em &quot;Aguardando entrar no ar&quot; e volta a monitorar sozinho quando o canal abrir de novo. Para encerrar de vez, clique em <b>Parar</b>.</li>
-          <li>Seu plano gera até {me?.plan.maxAutoCutsPerHour ?? 10} cortes automáticos por hora em cada live, para a lista de revisão não encher. O <b>Cortar agora</b> não conta nesse limite.</li>
-          <li>Aconteceu algo e o monitor não marcou? Clique em <b>Cortar agora</b> logo depois: ele guarda os últimos 45 segundos.</li>
-          <li>O vídeo fica guardado poucos minutos. Cortes não aprovados em 48 horas são apagados.</li>
-        </ul>
-      </details>
 
       {empty && (
         <div className="mt-7 flex items-center gap-11 rounded-[22px] border-[1.5px] border-dashed border-line-2 px-10 py-11">
