@@ -195,7 +195,7 @@ describe("excluir projeto", () => {
   const withAsset = async (u: string, projectId: string) =>
     (await pool.query("INSERT INTO assets (project_id, user_id, kind, origin, storage_key) VALUES ($1,$2,'video','live_buffer',$3) RETURNING id", [projectId, u, `cuts/${randomUUID()}.mp4`])).rows[0].id as string;
 
-  it("some da lista (deleted_at) e o vídeo passa a expirar na hora, para o faxineiro apagar", async () => {
+  it("projeto criado em branco (sem corte): some da lista (deleted_at) e os arquivos enviados passam a expirar na hora, para o faxineiro apagar", async () => {
     const u = await seedUser(pool);
     const p = await seedProject(u);
     const a = await withAsset(u, p.id);
@@ -207,15 +207,30 @@ describe("excluir projeto", () => {
     expect(got.status).toBe(404);
   });
 
-  it("projeto que veio de um corte leva o corte junto (senão ele ficaria aprovado, sem projeto, em Cortes)", async () => {
+  it("projeto que veio de um corte só sai da lista de Projetos: o corte, o vídeo e o projeto continuam (dá para abrir de novo pelo Cortes)", async () => {
     const u = await seedUser(pool);
     const prof = (await pool.query("INSERT INTO cut_profiles (user_id, name) VALUES ($1,'p') RETURNING id", [u])).rows[0].id;
     const mon = (await pool.query("INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status) VALUES ($1,'c1','canal','buffer',$2,'stopped') RETURNING id", [u, prof])).rows[0].id;
     const m = (await pool.query("INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, state) VALUES ($1, now(), now() + interval '30 seconds', now(), 0.8, 'hype', 'buffer', 'approved') RETURNING id", [mon])).rows[0].id;
     const p = await seedProject(u);
-    await pool.query("UPDATE projects SET moment_id = $2 WHERE id = $1", [p.id, m]);
+    await pool.query("UPDATE projects SET moment_id = $2, revision = 4 WHERE id = $1", [p.id, m]);
+    const a = await withAsset(u, p.id);
     expect((await del(u, p.id)).status).toBe(200);
-    expect((await pool.query("SELECT deleted_at FROM moments WHERE id = $1", [m])).rows[0].deleted_at).not.toBeNull();
+    const row = (await pool.query("SELECT deleted_at, shelved_at FROM projects WHERE id = $1", [p.id])).rows[0];
+    expect(row.deleted_at).toBeNull();
+    expect(row.shelved_at).not.toBeNull();
+    expect((await pool.query("SELECT deleted_at FROM moments WHERE id = $1", [m])).rows[0].deleted_at).toBeNull();
+    expect((await pool.query("SELECT deleted_at, expires_at FROM assets WHERE id = $1", [a])).rows[0]).toEqual({ deleted_at: null, expires_at: null });
+    const c = await sealSession({ userId: u, role: "user" }, SECRET);
+    expect((await handleGetProject(new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${c}` } }), p.id, { pool, secret: SECRET })).status).toBe(200);
+  });
+
+  it("editar de novo (salvar) traz o projeto de volta à lista", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    await pool.query("UPDATE projects SET shelved_at = now() WHERE id = $1", [p.id]);
+    await saveProject(pool, u, p.id, trimmed(p.id, 30000), 1);
+    expect((await pool.query("SELECT shelved_at FROM projects WHERE id = $1", [p.id])).rows[0].shelved_at).toBeNull();
   });
 
   it("projeto de outro usuário, já excluído, id inválido => 404 sem mexer em nada; sem sessão => 401", async () => {

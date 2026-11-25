@@ -5,20 +5,25 @@ import { requireUser } from "./session";
 
 type Deps = { pool: Pool; secret?: string };
 
-/** Projetos do usuário (mais recentes primeiro) para a tela Projetos. "Exportado" = tem ao menos uma exportação concluída. */
+/**
+ * Projetos do usuário (mais recentes primeiro) para a tela Projetos. "Exportado" = tem ao menos uma exportação concluída.
+ * Só entra na lista o projeto que foi para o editor: criado em branco, editado (revisão > 1) ou exportado. O corte que só foi aprovado
+ * fica em Cortes; "Excluir" aqui (shelved_at) tira da lista sem apagar o corte, e salvar uma edição nova traz o projeto de volta.
+ */
 export function handleListProjects(req: Request, d: Deps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d.secret);
     const rows = (
       await d.pool.query(
         `SELECT p.id, p.title, floor(extract(epoch FROM p.updated_at)*1000)::bigint AS updated_at, p.doc,
-                mo.channel_login, m.reason,
+                mo.channel_login, m.reason, (p.moment_id IS NOT NULL) AS has_clip,
                 EXISTS (SELECT 1 FROM exports e WHERE e.project_id = p.id AND e.state = 'done') AS exported,
                 (SELECT a.id FROM assets a WHERE a.project_id = p.id AND a.kind = 'video' AND a.deleted_at IS NULL ORDER BY a.created_at LIMIT 1) AS asset_id
          FROM projects p
          LEFT JOIN moments m ON m.id = p.moment_id
          LEFT JOIN monitors mo ON mo.id = m.monitor_id
-         WHERE p.user_id = $1 AND p.deleted_at IS NULL AND m.state IS DISTINCT FROM 'discarded'
+         WHERE p.user_id = $1 AND p.deleted_at IS NULL AND p.shelved_at IS NULL AND m.state IS DISTINCT FROM 'discarded'
+           AND (p.moment_id IS NULL OR p.revision > 1 OR EXISTS (SELECT 1 FROM exports e WHERE e.project_id = p.id AND e.state = 'done'))
          ORDER BY p.updated_at DESC, p.id LIMIT 200`,
         [s.userId],
       )
@@ -33,6 +38,7 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
           updatedAt: Number(r.updated_at),
           channelLogin: r.channel_login ?? null,
           reason: r.reason ?? null,
+          hasClip: r.has_clip,
           assetId: r.asset_id ?? null,
           durationMs: clip ? clip.outMs - clip.inMs : 0,
           state: r.exported ? "exported" : "draft",

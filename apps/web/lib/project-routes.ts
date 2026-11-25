@@ -65,8 +65,8 @@ export function handleRenameProject(req: Request, projectId: string, d: ProjectD
 }
 
 /**
- * Exclui o projeto: some da lista e o vídeo passa a expirar na hora (o faxineiro apaga o arquivo). Se o projeto veio de um corte,
- * o corte vai junto; senão ele ficaria aprovado, sem projeto, em Cortes (mesma regra de "Excluir" na tela de Cortes).
+ * Excluir na aba Projetos. Projeto que veio de um corte só sai da lista (shelved_at): o corte, o vídeo e o projeto continuam,
+ * e dá para abri-lo de novo pelo Cortes. Projeto criado em branco some de vez e os arquivos enviados expiram na hora (o faxineiro apaga).
  */
 export function handleDeleteProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
@@ -75,13 +75,17 @@ export function handleDeleteProject(req: Request, projectId: string, d: ProjectD
     const client = await d.pool.connect();
     try {
       await client.query("BEGIN");
-      const p = (await client.query("UPDATE projects SET deleted_at = now() WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL RETURNING moment_id", [projectId, s.userId])).rows[0];
+      const p = (await client.query("SELECT moment_id FROM projects WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL FOR UPDATE", [projectId, s.userId])).rows[0];
       if (!p) {
         await client.query("ROLLBACK");
         return NOT_FOUND();
       }
-      await client.query("UPDATE assets SET expires_at = now() WHERE project_id = $1 AND deleted_at IS NULL", [projectId]);
-      if (p.moment_id) await client.query("UPDATE moments SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL", [p.moment_id]);
+      if (p.moment_id) {
+        await client.query("UPDATE projects SET shelved_at = COALESCE(shelved_at, now()) WHERE id = $1", [projectId]);
+      } else {
+        await client.query("UPDATE projects SET deleted_at = now() WHERE id = $1", [projectId]);
+        await client.query("UPDATE assets SET expires_at = now() WHERE project_id = $1 AND deleted_at IS NULL", [projectId]);
+      }
       await client.query("COMMIT");
       return json(200, { ok: true });
     } catch (err) {

@@ -12,7 +12,7 @@ import { ASPECT_OPTIONS } from "@/lib/export-format";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 import type { Aspect } from "@alx/project";
 
-type Project = { assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
+type Project = { hasClip: boolean; assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
 type Sort = "recentes" | "nome" | "situacao";
 
 function when(ts: number): string {
@@ -50,7 +50,7 @@ export function ProjetosPanel() {
     if (!r.ok) return toast("Não foi possível excluir. Tente de novo.");
     setList((cur) => (cur ?? []).filter((p) => p.id !== toDelete.id));
     setToDelete(null);
-    toast("Projeto excluído");
+    toast(toDelete.hasClip ? "Tirado de Projetos. O corte continua em Cortes." : "Projeto excluído");
   };
 
   const shown = useMemo(() => {
@@ -110,7 +110,7 @@ export function ProjetosPanel() {
           {shown.map((p, i) => (
             <div key={p.id} className="group relative">
             <button
-              onClick={() => setToDelete(p)} aria-label={`Excluir o projeto ${p.title}`} title="Excluir projeto"
+              onClick={() => setToDelete(p)} aria-label={`Excluir o projeto ${p.title}`} title={p.hasClip ? "Tirar da lista" : "Excluir projeto"}
               className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-bg/80 text-text-2 opacity-0 transition hover:bg-danger/20 hover:text-danger-text focus-visible:opacity-100 group-hover:opacity-100"
             >
               <Trash2 size={15} aria-hidden />
@@ -160,19 +160,23 @@ export function ProjetosPanel() {
       </Modal>
 
       <Modal open={!!toDelete} onClose={() => !deleting && setToDelete(null)} title="Excluir projeto" className="w-[440px] bg-[#18181b] p-[26px]">
-        <div className="mb-2 font-display text-[22px] font-bold">Excluir este projeto?</div>
+        <div className="mb-2 font-display text-[22px] font-bold">{toDelete?.hasClip ? "Tirar da lista de Projetos?" : "Excluir este projeto?"}</div>
         <p className="mb-[22px] text-text-2">
-          “{toDelete?.title}” some de Projetos e o vídeo do corte é apagado. Não dá para desfazer.
+          {toDelete?.hasClip
+            ? <>“{toDelete.title}” sai de Projetos, mas o corte continua em Cortes, com a edição salva. Se você editar de novo, ele volta para cá.</>
+            : <>“{toDelete?.title}” some de Projetos e os arquivos que você enviou para ele são apagados. Não dá para desfazer.</>}
         </p>
         <div className="flex justify-end gap-2.5">
           <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" disabled={deleting} onClick={() => setToDelete(null)}>Cancelar</Button>
-          <Button variant="danger" className="rounded-xl px-6 py-[11px] font-extrabold" disabled={deleting} onClick={() => void removeProject()}>{deleting ? "Excluindo…" : "Excluir de vez"}</Button>
+          <Button variant={toDelete?.hasClip ? "primary" : "danger"} className="rounded-xl px-6 py-[11px] font-extrabold" disabled={deleting} onClick={() => void removeProject()}>
+            {deleting ? "Aguarde…" : toDelete?.hasClip ? "Tirar da lista" : "Excluir de vez"}
+          </Button>
         </div>
       </Modal>
       {list !== null && shown.length === 0 && (
         <div className="py-[70px] text-center text-text-2">
           {list.length === 0 ? (
-            <>Seus projetos aparecem aqui quando você aprovar um corte ou criar um projeto. <Link href="/app/cortes">Ver cortes</Link></>
+            <>Seus projetos aparecem aqui quando você abrir um corte no editor e editar, ou criar um projeto. <Link href="/app/cortes">Ver cortes</Link></>
           ) : "Nenhum projeto com esse nome ou canal."}
         </div>
       )}
