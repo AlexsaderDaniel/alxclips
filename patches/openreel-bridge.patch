@@ -218,6 +218,43 @@ index ba9057d..014e202 100644
        retarget.cancel();
        offTimeline();
        offSelection();
+diff --git a/apps/web/src/components/editor/panels/effect-previews/window-loader.ts b/apps/web/src/components/editor/panels/effect-previews/window-loader.ts
+index 8297868..7e24407 100644
+--- a/apps/web/src/components/editor/panels/effect-previews/window-loader.ts
++++ b/apps/web/src/components/editor/panels/effect-previews/window-loader.ts
+@@ -25,9 +25,6 @@ export function previewSizeForDevice(pixelRatio: number, widen = 1): PreviewSize
+ }
+ 
+ const SAMPLE_SCENE_URL = `${import.meta.env.BASE_URL ?? "/"}effect-previews/sample-scene.jpg`;
+-/** The sample scene is a wide panorama; the window slides across it so hover has motion. */
+-const SAMPLE_VISIBLE_FRACTION = 2 / 3;
+-const SAMPLE_PAN_SECONDS = 2;
+ 
+ type FrameDeferred = { promise: Promise<ImageBitmap | null>; resolve: (bitmap: ImageBitmap | null) => void };
+ 
+@@ -249,19 +246,11 @@ async function loadSamplePartner(size: PreviewSize, rightmost: boolean): Promise
+ async function loadSampleWindow(size: PreviewSize, signal: AbortSignal): Promise<PreviewWindow> {
+   const image = await createImageBitmap(await loadSampleBlob());
+   try {
+-    const times = Array.from({ length: Math.round(SAMPLE_PAN_SECONDS * PREVIEW_FPS) }, (_, i) => i / PREVIEW_FPS);
+-    const window = new ProgressiveWindow("sample", "sample", times, PREVIEW_FPS, size.width, size.height, 0, {
++    // ALXclips: imagem parada (sem o vai-e-vem do panorama), com o centro da cena no cartão
++    const window = new ProgressiveWindow("sample", "sample", [0], PREVIEW_FPS, size.width, size.height, 0, {
+       first: () => loadSamplePartner(size, true),
+     });
+-    const visible = image.width * SAMPLE_VISIBLE_FRACTION;
+-    const travel = image.width - visible;
+-    for (let index = 0; index < times.length; index++) {
+-      if (signal.aborted) break;
+-      const t = times.length > 1 ? index / (times.length - 1) : 0;
+-      // Ease in/out so the loop restart is not a hard cut.
+-      const eased = (1 - Math.cos(t * Math.PI)) / 2;
+-      window.put(index, await drawCover(image, image.width, image.height, size, { x: travel * eased, width: visible }));
+-    }
++    if (!signal.aborted) window.put(0, await drawCover(image, image.width, image.height, size));
+     window.finish();
+     return window;
+   } finally {
 diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
 index 9591055..4f97554 100644
 --- a/apps/web/src/main.tsx
