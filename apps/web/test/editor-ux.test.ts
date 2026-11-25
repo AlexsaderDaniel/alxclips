@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Project } from "@alx/project";
-import { aspectLabel, formatDuration, projectDetails, railButton, toolbarAdvanced, uxCss } from "../lib/editor-ux";
+import { readFileSync } from "node:fs";
+import { aspectLabel, formatDuration, PREVIEW_SAMPLE_KEY, projectDetails, railButton, toolbarAdvanced, uxCss } from "../lib/editor-ux";
 
 const project = (over: Partial<Project> = {}): Project =>
   ({
@@ -75,6 +76,12 @@ describe("uxCss", () => {
     const css = uxCss();
     expect(css).not.toMatch(/\.editor-rail[^{]*\{[^}]*width/);
     expect(css).toContain('[data-alx-adv="1"]');
+  });
+
+  it("a chave das miniaturas de exemplo usa o mesmo nome que o patch do editor lê", () => {
+    expect(PREVIEW_SAMPLE_KEY).toBe("alx-preview-sample");
+    expect(readFileSync(new URL("../../../patches/openreel-bridge.patch", import.meta.url), "utf8")).toContain(`getItem("${PREVIEW_SAMPLE_KEY}") !== "0"`);
+    expect(uxCss()).toContain(".alx-preview-toggle");
   });
 
   it("esconde a barra de menus (Arquivo, Editar...) e o botão de menu compacto: as abas do trilho já cobrem o que se usa", () => {

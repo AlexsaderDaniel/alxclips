@@ -2,7 +2,7 @@
 // Uso: node scripts/build-openreel.mjs [sha]
 // O OpenReel entra como dependência isolada (clone em .cache/openreel + patch), não como fork.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,4 +37,6 @@ run("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"]);
 
 rmSync(out, { recursive: true, force: true });
 run("pnpm", ["--filter", "@openreel/web", "exec", "vite", "build", "--base", "/editor/", "--outDir", out, "--emptyOutDir"]);
+// Cena de exemplo das miniaturas dos efeitos (a do OpenReel é uma cidadezinha lisa): colorida, com contraste e brilho
+copyFileSync(join(ROOT, "assets", "effect-preview-sample.jpg"), join(out, "effect-previews", "sample-scene.jpg"));
 console.log(`\nEditor compilado em ${out} (commit ${sha}, com a ponte do ALXclips).`);

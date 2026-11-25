@@ -14,6 +14,9 @@ const RAIL: Record<string, { short: string; advanced?: boolean }> = {
   "Metadados": { short: "Dados", advanced: true }, "Comentários": { short: "Notas", advanced: true }, "Versões": { short: "Versões", advanced: true },
 };
 
+/** Chave no localStorage do editor: o patch (EffectPreviewRuntime) lê a mesma. */
+export const PREVIEW_SAMPLE_KEY = "alx-preview-sample";
+
 export function railButton(label: string): { short: string; advanced: boolean } {
   const r = Object.hasOwn(RAIL, label) ? RAIL[label]! : undefined;
   return { short: r?.short ?? label, advanced: !!r?.advanced };
@@ -69,6 +72,13 @@ export function uxCss(): string {
 .alx-details dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin: 0; font-size: 12px; }
 .alx-details dt { color: var(--fg-3); white-space: nowrap; }
 .alx-details dd { margin: 0; color: var(--fg); text-align: right; overflow-wrap: anywhere; }
+/* chave "Prévia com exemplo" do painel de efeitos */
+.alx-preview-toggle { display: flex; align-items: center; gap: 8px; margin: 2px 12px 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); color: var(--fg-2); font-size: 12px; font-weight: 600; cursor: pointer; width: calc(100% - 24px); text-align: left; }
+.alx-preview-toggle:hover { color: var(--fg); background: var(--bg-3); }
+.alx-preview-toggle i { flex: none; width: 26px; height: 15px; border-radius: 99px; background: var(--border-strong); position: relative; transition: background .15s; }
+.alx-preview-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--fg); transition: transform .15s; }
+.alx-preview-toggle[aria-pressed="true"] i { background: var(--accent); }
+.alx-preview-toggle[aria-pressed="true"] i::after { transform: translateX(11px); }
 /* passo a passo: área destacada */
 .alx-tour-hi { outline: 3px solid var(--accent) !important; outline-offset: -3px; box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 `;
@@ -139,6 +149,34 @@ export function attachUx(doc: Document, getRows: Rows): { stop: () => void; refr
         if (toolbarAdvanced(label) && b.getAttribute("data-alx-adv") !== "1") b.setAttribute("data-alx-adv", "1");
       }
       toggle(bar, ["", ""], "bar");
+    }
+    // painel de efeitos: chave para ver as miniaturas na cena de exemplo (colorida) em vez do vídeo (cortes escuros ficam todos iguais)
+    const lib = doc.querySelector(".workspace-effect-library");
+    if (lib && !lib.querySelector(":scope > .alx-preview-toggle")) {
+      const on = () => {
+        try {
+          return localStorage.getItem(PREVIEW_SAMPLE_KEY) !== "0"; // ligada por padrão, como no patch
+        } catch {
+          return true;
+        }
+      };
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.className = "alx-preview-toggle";
+      b.title = "Mostra as miniaturas dos efeitos em uma imagem colorida de exemplo, em vez do seu vídeo";
+      b.append("Miniaturas com imagem de exemplo", doc.createElement("i"));
+      b.setAttribute("aria-pressed", String(on()));
+      b.addEventListener("click", () => {
+        const next = !on();
+        try {
+          localStorage.setItem(PREVIEW_SAMPLE_KEY, next ? "1" : "0");
+        } catch {
+          /* sem armazenamento: vale só até recarregar */
+        }
+        b.setAttribute("aria-pressed", String(next));
+        doc.defaultView?.dispatchEvent(new Event("alx:preview-source")); // o editor (patch) refaz as miniaturas
+      });
+      lib.querySelector(":scope > .workspace-panel-heading")?.after(b) ?? lib.prepend(b);
     }
     const empty = doc.querySelector(".workspace-inspector-empty");
     if (empty && !empty.querySelector(":scope > .alx-details")) {
