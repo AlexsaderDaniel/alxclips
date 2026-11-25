@@ -8,6 +8,7 @@ import { useMe } from "@/components/app-shell";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
 import { VersionsMenu } from "@/components/editor/versions-menu";
 import { useToast } from "@/components/ui/toast";
+import { attachTranslator } from "@/lib/editor-translate";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
 type Props = {
@@ -99,6 +100,16 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
 
   const dot = status.startsWith("Salvando") ? "bg-warning" : status.startsWith("Salvo") ? "bg-success" : status.startsWith("Carregando") ? "bg-text-3" : "bg-danger";
 
+  // o OpenReel só tem inglês: traduzimos por fora (iframe da mesma origem), sem alterar o editor
+  const stopTranslate = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stopTranslate.current?.(), []);
+  const translateEditor = () => {
+    stopTranslate.current?.();
+    if (new URLSearchParams(window.location.search).has("sem-traducao")) return; // para depurar o editor em inglês
+    const doc = frame.current?.contentDocument;
+    if (doc?.body) stopTranslate.current = attachTranslator(doc);
+  };
+
   async function rename() {
     const t = name.trim();
     if (!t) return setName(savedName.current);
@@ -135,7 +146,7 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
         <VersionsMenu projectId={projectId} currentRevision={() => revision.current} />
         <button onClick={() => exporter.current?.open()} className="rounded-[11px] bg-accent px-5 py-[9px] font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Exportar</button>
       </header>
-      {src && <iframe ref={frame} title="Editor de vídeo" src={src} className="h-full w-full border-0" />}
+      {src && <iframe ref={frame} title="Editor de vídeo" src={src} onLoad={translateEditor} className="h-full w-full border-0" />}
       <ExportDialog ref={exporter} projectId={projectId} name={name} getProject={() => base.current} waitSaved={waitSaved} balance={me?.credits ?? null} onSpent={refresh} />
     </div>
   );
