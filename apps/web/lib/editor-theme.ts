@@ -77,7 +77,21 @@ export function attachTheme(doc: Document): () => void {
   doc.head.appendChild(style);
   const title = doc.title;
   doc.title = "ALXclips";
+  // o nome da marca no editor sai igual ao do site: "ALX" claro e "clips" azul (o texto vem inteiro, e quem o cria é a tradução)
+  const brand = new MutationObserver(() => {
+    const t = Array.from(doc.querySelector(".workspace-brand")?.childNodes ?? []).find((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim() === "ALXclips");
+    if (!t) return;
+    const clips = doc.createElement("span");
+    clips.textContent = "clips";
+    clips.style.color = PALETTE.accentSoft;
+    const word = doc.createElement("span"); // um só elemento: o botão é flex com espaço entre os filhos
+    word.append("ALX", clips);
+    (t as ChildNode).replaceWith(word);
+    brand.disconnect();
+  });
+  brand.observe(doc.body, { subtree: true, childList: true, characterData: true });
   return () => {
+    brand.disconnect();
     style.remove();
     doc.title = title;
   };

@@ -5,6 +5,15 @@
  * acrescentar a linha. Chaves: o texto exato do editor (trecho por trecho, sem espaços sobrando).
  */
 import { EFFECT_KINDS, EXTRA } from "./editor-i18n-extra";
+import { MORE_A } from "./editor-i18n-more-a";
+import { MORE_B } from "./editor-i18n-more-b";
+import { MORE_C } from "./editor-i18n-more-c";
+import { MORE_D } from "./editor-i18n-more-d";
+import { MORE_E } from "./editor-i18n-more-e";
+import { MORE_F } from "./editor-i18n-more-f";
+import { MORE_G } from "./editor-i18n-more-g";
+import { MORE_H } from "./editor-i18n-more-h";
+import { TEMPLATES } from "./editor-i18n-templates";
 
 const BASE: Record<string, string> = {
   // barra de menus
@@ -158,11 +167,25 @@ const BASE: Record<string, string> = {
 };
 
 /** O dicionário todo: o básico (menus, painéis principais) e o restante (efeitos, transições, receitas, áudio...). */
-export const PT: Record<string, string> = { ...BASE, ...EXTRA };
+/** Nos lotes MORE_*, texto que é igual em português (kbps, Codec, 48 kHz...) pode ficar escrito: aqui é descartado, pois "trocar" por igual geraria laço. */
+const changed = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).filter(([en, pt]) => en !== pt));
+
+export const PT: Record<string, string> = { ...BASE, ...EXTRA, ...changed({ ...MORE_A, ...MORE_B, ...MORE_C, ...MORE_D, ...MORE_E, ...MORE_F, ...MORE_G, ...MORE_H }) };
 
 /** Traduz um pedaço (um nome de efeito, de música, de trilha) dentro de uma frase; sem tradução, fica como está. */
 const sub = (s: string) => translate(s) ?? s;
 const TRACK_NAME = "(Vídeo|Legenda|Track \\d+)";
+
+/** Regras geradas das frases de TEMPLATES ("•" = pedaço variável). As mais longas (mais texto fixo) vêm primeiro. */
+function templateRules(): [RegExp, (m: RegExpMatchArray) => string][] {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return Object.entries(TEMPLATES)
+    .sort(([a], [b]) => b.length - a.length)
+    .map(([en, pt]): [RegExp, (m: RegExpMatchArray) => string] => {
+      let i = 0;
+      return [new RegExp(`^${en.split("•").map(esc).join("(.+?)")}$`), (m) => ((i = 0), pt.replace(/•/g, () => sub(m[++i] ?? "")))];
+    });
+}
 
 /** Textos com número ou nome de arquivo no meio: o resto é fixo, o variável é preservado. */
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
@@ -193,6 +216,7 @@ const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^From selected clip · (.+)$/, (m) => `Do clipe selecionado · ${m[1]}`],
   [/^(.+): media offline$/, (m) => `${m[1]}: mídia indisponível`],
   [new RegExp(`^${TRACK_NAME} track$`), (m) => `Trilha ${sub(m[1]!)}`],
+  ...templateRules(),
 ];
 
 /** Texto em português para um texto do editor, ou null se não há tradução (o chamador deixa como está). Os espaços das pontas são mantidos. */

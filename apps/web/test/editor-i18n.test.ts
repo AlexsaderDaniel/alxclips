@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { PT, translate } from "../lib/editor-i18n";
+import { TEMPLATES } from "../lib/editor-i18n-templates";
 
 describe("translate (editor em português)", () => {
   it("traduz textos do menu e dos painéis", () => {
     expect(translate("File")).toBe("Arquivo");
     expect(translate("Split at playhead")).toBe("Dividir na posição atual");
     expect(translate("Nothing selected")).toBe("Nada selecionado");
+  });
+
+  it("frases com pedaço variável: traduz em volta e mantém o nome; nenhuma volta a ser traduzida", () => {
+    expect(translate("Move Trilha 1 up")).toBe("Mover Trilha 1 para cima");
+    expect(translate("Media actions for corte.mp4")).toBe("Ações da mídia corte.mp4");
+    expect(translate("Patch the Source monitor's video to this track")).toBe("Conectar vídeo do monitor de origem a esta trilha");
+    for (const en of Object.keys(TEMPLATES)) {
+      const out = translate(en.replaceAll("•", "corte.mp4"));
+      if (out === null) continue; // igual ao original (ex.: "ACES · •")
+      expect(translate(out), `"${en}" → "${out}" voltou a ser traduzido`).toBeNull();
+    }
   });
 
   it("devolve null para o que não conhece: nome de arquivo, texto do usuário, números, atalhos", () => {
