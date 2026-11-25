@@ -218,8 +218,21 @@ index ba9057d..014e202 100644
        retarget.cancel();
        offTimeline();
        offSelection();
+diff --git a/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts b/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
+index 413387d..16241af 100644
+--- a/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
++++ b/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
+@@ -199,6 +199,8 @@ export class EngineEffectRenderer implements EffectRenderer {
+       const params = previewParams(def, { ...(modules.withEffectDefaults(def.type, def.params) ?? {}) });
+       // Time-driven shaders (scanlines, glitch, ...) animate off their own time uniform.
+       if (def.type === "shader") params.time = input.sourceTime;
++      // ALXclips: os efeitos próprios (plugins) também animam com o tempo do cartão (o editor lê "__time")
++      if (def.type.startsWith("plugin:")) params.__time = input.sourceTime;
+       const sampled: Effect = { id: "effect-preview", type: def.type, enabled: true, params };
+       // Burn-in cards draw the effect's own text for a sample clip (the badge says so), moving with the hover loop.
+       const [effect] = modules.withBurnInText([sampled], { id: "effect-preview", mediaId: "sample", startTime: input.sourceTime }, 0, modules.BURN_IN_SAMPLE_SOURCE) as Effect[];
 diff --git a/apps/web/src/components/editor/panels/effect-previews/window-loader.ts b/apps/web/src/components/editor/panels/effect-previews/window-loader.ts
-index 8297868..7e24407 100644
+index 8297868..d02d7c1 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/window-loader.ts
 +++ b/apps/web/src/components/editor/panels/effect-previews/window-loader.ts
 @@ -25,9 +25,6 @@ export function previewSizeForDevice(pixelRatio: number, widen = 1): PreviewSize
@@ -232,29 +245,29 @@ index 8297868..7e24407 100644
  
  type FrameDeferred = { promise: Promise<ImageBitmap | null>; resolve: (bitmap: ImageBitmap | null) => void };
  
-@@ -249,19 +246,11 @@ async function loadSamplePartner(size: PreviewSize, rightmost: boolean): Promise
+@@ -249,18 +246,15 @@ async function loadSamplePartner(size: PreviewSize, rightmost: boolean): Promise
  async function loadSampleWindow(size: PreviewSize, signal: AbortSignal): Promise<PreviewWindow> {
    const image = await createImageBitmap(await loadSampleBlob());
    try {
 -    const times = Array.from({ length: Math.round(SAMPLE_PAN_SECONDS * PREVIEW_FPS) }, (_, i) => i / PREVIEW_FPS);
--    const window = new ProgressiveWindow("sample", "sample", times, PREVIEW_FPS, size.width, size.height, 0, {
-+    // ALXclips: imagem parada (sem o vai-e-vem do panorama), com o centro da cena no cartão
-+    const window = new ProgressiveWindow("sample", "sample", [0], PREVIEW_FPS, size.width, size.height, 0, {
++    // ALXclips: a imagem não anda (sem o vai-e-vem do panorama), mas a janela continua com 2 s de quadros iguais: é o tempo que passa
++    // entre eles que faz os efeitos animados (falha, VHS, flash...) se mexerem ao passar o mouse
++    const times = Array.from({ length: Math.round(2 * PREVIEW_FPS) }, (_, i) => i / PREVIEW_FPS);
+     const window = new ProgressiveWindow("sample", "sample", times, PREVIEW_FPS, size.width, size.height, 0, {
        first: () => loadSamplePartner(size, true),
      });
 -    const visible = image.width * SAMPLE_VISIBLE_FRACTION;
 -    const travel = image.width - visible;
--    for (let index = 0; index < times.length; index++) {
--      if (signal.aborted) break;
+     for (let index = 0; index < times.length; index++) {
+       if (signal.aborted) break;
 -      const t = times.length > 1 ? index / (times.length - 1) : 0;
 -      // Ease in/out so the loop restart is not a hard cut.
 -      const eased = (1 - Math.cos(t * Math.PI)) / 2;
 -      window.put(index, await drawCover(image, image.width, image.height, size, { x: travel * eased, width: visible }));
--    }
-+    if (!signal.aborted) window.put(0, await drawCover(image, image.width, image.height, size));
++      window.put(index, await drawCover(image, image.width, image.height, size));
+     }
      window.finish();
      return window;
-   } finally {
 diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
 index 9591055..4f97554 100644
 --- a/apps/web/src/main.tsx
