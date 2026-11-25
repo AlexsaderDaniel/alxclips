@@ -162,19 +162,19 @@ index 0000000..13ef38c
 +  post({ type: "alx:ready" });
 +}
 diff --git a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
-index ba9057d..85c0fcf 100644
+index ba9057d..199fbaa 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 +++ b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 @@ -20,6 +20,14 @@ import { createWindowLoader, previewSizeForDevice } from "./window-loader";
  /** How many frames past the one on screen hover playback keeps rendered. */
  const HOVER_LOOKAHEAD_FRAMES = 6;
  
-+/** ALXclips: "prévia com exemplo", desligada por padrão (os cartões mostram o vídeo do projeto); a página do editor liga e desliga (guardado no navegador, "1" = ligada). */
++/** ALXclips: "prévia com exemplo", ligada por padrão (cena colorida em vez do vídeo); a página do editor liga e desliga (guardado no navegador, "0" = usar o vídeo). */
 +const alxSampleOnly = (): boolean => {
 +  try {
-+    return localStorage.getItem("alx-preview-sample") === "1";
++    return localStorage.getItem("alx-preview-sample") !== "0";
 +  } catch {
-+    return false;
++    return true;
 +  }
 +};
  
