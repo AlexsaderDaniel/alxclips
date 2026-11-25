@@ -14,7 +14,7 @@ SaaS em pt-BR em que o clipador cola o link de uma live da Twitch, a IA detecta 
 
 ## Regras do produto
 
-- Sem APIs de IA pagas. Toda chamada paga grava `cost_events`.
+- Sem APIs de IA pagas, com uma exceção combinada com o dono (25/11/2026): **ElevenLabs para texto em voz**, mais para frente. Primeiro um teste local (Piper), com a voz atrás de uma interface de provedor para trocar depois sem mexer no resto; a chave da ElevenLabs só no `.env` (nunca no repositório). Toda chamada paga grava `cost_events` e cobra créditos.
 - O JSON do projeto (`packages/project`) é a única fonte de verdade do corte/edição.
 - Tudo local primeiro (sem VPS no MVP). Remoção de conteúdo (T22) e VPS (T23) estão adiados.
 - Antes de código novo, escreva o teste que falha (TDD).
