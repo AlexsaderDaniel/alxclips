@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Pool } from "pg";
-import { thumbKey, type S3Like } from "@alx/storage";
+import { proxyKey, thumbKey, type S3Like } from "@alx/storage";
+import { makeProxy } from "./proxy";
 import { extractThumb } from "./thumb";
 import { loudnessPerSecond } from "./loudness";
 import { existingCut, persistCut, probeVideo } from "./persist";
@@ -114,6 +115,14 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
       await d.s3.put(thumbKey(result.assetId), await readFile(jpg));
     } catch {
       /* sem miniatura */
+    }
+    // cópia leve para a prévia do editor; se falhar, o editor usa o original (mais pesado, mas funciona)
+    try {
+      const proxy = join(work, "proxy.mp4");
+      await makeProxy(out, proxy, d.ffmpegPath);
+      await d.s3.put(proxyKey(result.assetId), await readFile(proxy));
+    } catch {
+      /* sem proxy */
     }
     return result;
   } finally {

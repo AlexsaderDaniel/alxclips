@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import type { MomentView } from "@alx/db";
-import { thumbKey, type S3Like } from "@alx/storage";
+import { proxyKey, thumbKey, type S3Like } from "@alx/storage";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
 
@@ -309,7 +309,10 @@ export function handleAssetFile(req: Request, assetId: string, d: MomentDeps): P
     if (!isUuid(assetId)) return json(404, { error: "Arquivo não encontrado." });
     const a = (await d.pool.query("SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
     if (!a) return json(404, { error: "Arquivo não encontrado." });
-    const body = await d.s3.get(a.storage_key);
+    // ?proxy=1 (prévia do editor): a cópia leve, se existir; senão o original
+    let body: Buffer | undefined;
+    if (new URL(req.url).searchParams.get("proxy") === "1") body = await d.s3.get(proxyKey(assetId)).catch(() => undefined);
+    body ??= await d.s3.get(a.storage_key);
     return new Response(new Uint8Array(body), { status: 200, headers: { "content-type": "video/mp4", "content-length": String(body.length), "cache-control": "private, max-age=300" } });
   });
 }

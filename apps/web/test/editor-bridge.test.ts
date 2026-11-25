@@ -25,7 +25,8 @@ describe("ponte do editor", () => {
   });
 
   it("monta as URLs de mídia e do iframe", () => {
-    expect(mediaUrls(["a", "b"])).toEqual({ a: "/api/assets/a/file", b: "/api/assets/b/file" });
+    // a prévia do editor pede a cópia leve (proxy); o servidor cai no original quando ela não existe
+    expect(mediaUrls(["a", "b"])).toEqual({ a: "/api/assets/a/file?proxy=1", b: "/api/assets/b/file?proxy=1" });
     expect(editorSrc("http://localhost:3000")).toBe("/editor/index.html?host=http%3A%2F%2Flocalhost%3A3000#/editor");
   });
 });

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { MemoryS3, thumbKey } from "@alx/storage";
+import { MemoryS3, proxyKey, thumbKey } from "@alx/storage";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
 import { handleAdjust, handleApprove, handleAssetFile, handleAssetThumb, handleDeleteMoment, handleAssetUrl, handleDiscard, handleListMoments, handleRestoreMoment, handleMomentDetail } from "../lib/moments";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
@@ -388,5 +388,15 @@ describe("bytes do arquivo", () => {
     expect(Buffer.from(await ok.arrayBuffer()).toString()).toBe("video");
     expect((await handleAssetFile(await as(b, "http://x/"), c.assetId, d())).status).toBe(404);
     expect((await handleAssetFile(new Request("http://x/"), c.assetId, d())).status).toBe(401);
+  });
+
+  it("?proxy=1 entrega a cópia leve da prévia; sem cópia, cai no original; sem o parâmetro, o original sempre", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const body = async (r: Response) => Buffer.from(await r.arrayBuffer()).toString();
+    expect(await body(await handleAssetFile(await as(a, "http://x/?proxy=1"), c.assetId, d()))).toBe("video"); // ainda não existe cópia
+    await s3.put(proxyKey(c.assetId), Buffer.from("leve"));
+    expect(await body(await handleAssetFile(await as(a, "http://x/?proxy=1"), c.assetId, d()))).toBe("leve");
+    expect(await body(await handleAssetFile(await as(a, "http://x/"), c.assetId, d()))).toBe("video"); // download/exportação usam o original
   });
 });

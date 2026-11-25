@@ -7,7 +7,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { validateProject } from "@alx/project";
-import { MemoryS3, thumbKey } from "@alx/storage";
+import { MemoryS3, proxyKey, thumbKey } from "@alx/storage";
 import { BufferRecorder } from "../src/capture/recorder";
 import { cutMoment } from "../src/cutter/cut";
 
@@ -106,6 +106,24 @@ describe("cutMoment", () => {
     expect(keys.length).toBeGreaterThanOrEqual(28); // ~30 s de corte
     const gaps = keys.slice(1).map((k, i) => k - keys[i]!);
     expect(Math.max(...gaps)).toBeLessThanOrEqual(1.1);
+  }, 60_000);
+
+  it("guarda a cópia leve (proxy) para a prévia do editor: no máximo 720p e 30 quadros/s, quadro-chave por segundo, mesma duração; o original não muda", async () => {
+    const r = await cutMoment(deps(), await moment(10_000, 30_000));
+    if ("expired" in r) throw new Error("não devia expirar");
+    const orig = (await pool.query("SELECT storage_key FROM assets WHERE id = $1", [r.assetId])).rows[0].storage_key as string;
+    const file = join(dir, "proxy.mp4");
+    writeFileSync(file, await s3.get(proxyKey(r.assetId)));
+    const info = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height,r_frame_rate", "-of", "csv=p=0", file]).toString().trim();
+    const [h, fps] = info.split(",") as [string, string];
+    const [n, dn] = fps.split("/").map(Number) as [number, number];
+    expect(Number(h)).toBeLessThanOrEqual(720);
+    expect(n / dn).toBeLessThanOrEqual(30);
+    expect(Math.abs(probeDuration(file) - 30)).toBeLessThanOrEqual(0.5);
+    const keys = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey", "-show_entries", "frame=pts_time", "-of", "csv=p=0", file])
+      .toString().trim().split(/\r?\n/).map(Number);
+    expect(Math.max(...keys.slice(1).map((k, i) => k - keys[i]!))).toBeLessThanOrEqual(1.1);
+    expect((await s3.get(orig)).length).toBeGreaterThan(1000); // o original continua lá, intacto
   }, 60_000);
 
   it("guarda uma miniatura JPEG do meio do corte em thumbs/<assetId>.jpg", async () => {

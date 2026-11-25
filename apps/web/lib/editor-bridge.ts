@@ -14,9 +14,9 @@ export function trustedEditorMessage(
   return d.type === "alx:ready" || d.type === "alx:change" || d.type === "alx:error" ? (d as EditorMessage) : null;
 }
 
-/** Mapa mediaId -> URL (mesma origem) dos arquivos do projeto. */
+/** Mapa mediaId -> URL (mesma origem) dos arquivos do projeto, na versão leve (proxy) quando existe: só a prévia usa; o render usa o original. */
 export function mediaUrls(assetIds: string[]): Record<string, string> {
-  return Object.fromEntries(assetIds.map((id) => [id, `/api/assets/${id}/file`]));
+  return Object.fromEntries(assetIds.map((id) => [id, `/api/assets/${id}/file?proxy=1`]));
 }
 
 export const editorSrc = (hostOrigin: string) => `/editor/index.html?host=${encodeURIComponent(hostOrigin)}#/editor`;
