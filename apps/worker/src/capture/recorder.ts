@@ -2,15 +2,22 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Readable } from "node:stream";
 import type { Pool } from "pg";
 import type { S3Like } from "@alx/storage";
 import { measureVolume } from "./volume";
 
+/**
+ * Fonte por tubo (streamlink -O): outro processo baixa a live e escreve o vídeo na saída; o ffmpeg lê da entrada padrão.
+ * `exited` resolve com a mensagem de erro do processo (ou null se terminou bem).
+ */
+export type PipeFeed = { stdout: Readable; kill(): void; exited: Promise<string | null> };
+
 export type RecorderDeps = {
   pool: Pool;
   s3: S3Like;
-  /** Entrada do ffmpeg: uma URL/arquivo, ou a lista completa de argumentos de entrada (ex.: ["-re", "-i", arq]). */
-  source: (monitor: { id: string; channelLogin: string }) => Promise<string | string[]>;
+  /** Entrada do ffmpeg: uma URL/arquivo, a lista completa de argumentos de entrada (ex.: ["-re", "-i", arq]), ou um processo que alimenta o tubo. */
+  source: (monitor: { id: string; channelLogin: string }) => Promise<string | string[] | { pipe: PipeFeed }>;
   ttlMin: number;
   now: () => number;
   segmentSec?: number;
@@ -37,7 +44,8 @@ export class BufferRecorder {
     const d = this.d;
     const log = d.log ?? (() => undefined);
     const input = await d.source({ id: monitorId, channelLogin });
-    const inputArgs = typeof input === "string" ? ["-i", input] : input;
+    const pipe = typeof input === "object" && !Array.isArray(input) ? input.pipe : null;
+    const inputArgs = pipe ? ["-i", "pipe:0"] : typeof input === "string" ? ["-i", input] : (input as string[]);
     const dir = await mkdtemp(join(tmpdir(), "alx-buf-"));
     const csv = join(dir, "lista.csv");
     const recStart = d.now() + (d.anchorOffsetMs ?? 0);
@@ -55,6 +63,18 @@ export class BufferRecorder {
     proc.stderr.on("data", (b: Buffer) => {
       stderr = (stderr + b.toString()).slice(-2000);
     });
+    // fonte por tubo: o que o processo escreve vai para a entrada do ffmpeg; quando ele termina, a entrada fecha e o ffmpeg fecha o último segmento
+    let feedError: string | null = null;
+    if (pipe) {
+      pipe.stdout.pipe(proc.stdin);
+      proc.stdin.on("error", () => undefined); // o ffmpeg pode fechar antes
+      pipe.stdout.on("error", () => undefined);
+      void pipe.exited.then((e) => {
+        feedError = e;
+        proc.stdin.end();
+      });
+      proc.on("exit", () => pipe.kill());
+    }
 
     let processed = 0;
     let origin: number | null = null;
@@ -106,6 +126,10 @@ export class BufferRecorder {
       clearInterval(timer);
       await enqueue();
       await rm(dir, { recursive: true, force: true });
+      if (pipe && !stopping) {
+        await pipe.exited.catch(() => undefined); // a mensagem do processo da fonte (ex.: canal fora do ar) explica melhor que a do ffmpeg
+        if (feedError) throw new Error(`fonte da live: ${feedError}`);
+      }
       if (code !== 0 && !stopping) {
         throw new Error(`ffmpeg saiu com código ${code}: ${stderr.trim().split("\n").slice(-3).join(" | ")}`);
       }
@@ -117,7 +141,8 @@ export class BufferRecorder {
         if (stopping) return;
         stopping = true;
         try {
-          proc.stdin.write("q\n");
+          if (pipe) pipe.kill(); // o tubo fecha e o ffmpeg termina sozinho (a entrada padrão é o vídeo, não aceita o "q")
+          else proc.stdin.write("q\n");
         } catch {
           // já terminou
         }

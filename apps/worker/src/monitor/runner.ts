@@ -6,7 +6,7 @@ import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { connectChat, createHelix, makeUserTokenProvider } from "@alx/twitch";
 import { BufferRecorder, type RecorderHandle } from "../capture/recorder";
 import { cutOfficial } from "../capture/official-clip";
-import { streamlinkSource } from "../capture/source";
+import { streamlinkPipeSource } from "../capture/source";
 import { cutMoment } from "../cutter/cut";
 import { ensureProfile, runWatch } from "../phase0/watch";
 import { autoCutAllowed } from "./cut-limit";
@@ -85,7 +85,7 @@ export async function runMonitor(
     // Modo B: grava o buffer em paralelo; se o ffmpeg cair, reinicia depois de 5 s.
     let recording = mode === "buffer";
     let recHandle: RecorderHandle | null = null;
-    const recorder = new BufferRecorder({ pool, s3, source: env.CAPTURE_SOURCE_URL ? async () => ["-i", env.CAPTURE_SOURCE_URL as string] : streamlinkSource(), ttlMin: Number(env.BUFFER_TTL_MIN ?? 15), now: Date.now, log, onSegment: audio ? (s) => audio.onSegment(s) : undefined });
+    const recorder = new BufferRecorder({ pool, s3, source: env.CAPTURE_SOURCE_URL ? async () => ["-i", env.CAPTURE_SOURCE_URL as string] : streamlinkPipeSource(), ttlMin: Number(env.BUFFER_TTL_MIN ?? 15), now: Date.now, log, onSegment: audio ? (s) => audio.onSegment(s) : undefined });
     const recLoop = (async () => {
       while (recording) {
         try {

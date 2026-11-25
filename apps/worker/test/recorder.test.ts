@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -89,6 +89,47 @@ describe("BufferRecorder", () => {
     await expect(h.finished).rejects.toThrow(/ffmpeg/i);
   }, 30_000);
 });
+/** Fonte por tubo, como o streamlink -O: um processo escreve o vídeo e o ffmpeg do gravador lê da entrada padrão. */
+function pipeFeeder(args: string[]) {
+  const proc = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  proc.stderr.on("data", (b: Buffer) => (stderr = (stderr + b.toString()).slice(-500)));
+  const exited = new Promise<string | null>((res) => proc.on("exit", (code) => res(code === 0 || code === null ? null : stderr.trim() || `saiu com código ${code}`)));
+  return { stdout: proc.stdout, kill: () => proc.kill(), exited };
+}
+
+describe("BufferRecorder com a fonte lida por tubo (streamlink)", () => {
+  it("grava os segmentos de 4 s vindos do tubo, contínuos, sem buracos", async () => {
+    const monitorId = await seedMonitor();
+    const s3 = new MemoryS3();
+    const rec = new BufferRecorder({ pool, s3, source: async () => ({ pipe: pipeFeeder(["-v", "error", "-i", sample, "-c", "copy", "-f", "mpegts", "pipe:1"]) }), ttlMin: 15, now: () => Date.now() });
+    const h = await rec.start(monitorId);
+    await h.finished;
+    const rows = (await pool.query("SELECT floor(extract(epoch FROM start_ts)*1000)::bigint s, floor(extract(epoch FROM end_ts)*1000)::bigint e FROM buffer_segments WHERE monitor_id = $1 ORDER BY start_ts", [monitorId])).rows;
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(Number(rows[rows.length - 1].e) - Number(rows[0].s)).toBeGreaterThan(10_000);
+    for (let i = 1; i < rows.length; i++) expect(Math.abs(Number(rows[i].s) - Number(rows[i - 1].e))).toBeLessThan(100);
+  }, 60_000);
+
+  it("stop() encerra o gravador e também o processo que alimenta o tubo", async () => {
+    const monitorId = await seedMonitor();
+    const feeder = pipeFeeder(["-v", "error", "-re", "-i", sample, "-c", "copy", "-f", "mpegts", "pipe:1"]);
+    const rec = new BufferRecorder({ pool, s3: new MemoryS3(), source: async () => ({ pipe: feeder }), ttlMin: 15, now: () => Date.now() });
+    const h = await rec.start(monitorId);
+    await new Promise((r) => setTimeout(r, 1500));
+    await h.stop();
+    await h.finished;
+    expect(await Promise.race([feeder.exited.then(() => "parou"), new Promise((r) => setTimeout(() => r("ainda rodando"), 3000))])).toBe("parou");
+  }, 60_000);
+
+  it("se o processo da fonte falha (canal fora do ar), finished rejeita com a mensagem dele", async () => {
+    const monitorId = await seedMonitor();
+    const rec = new BufferRecorder({ pool, s3: new MemoryS3(), source: async () => ({ pipe: pipeFeeder(["-v", "error", "-i", join(dir, "nao-existe.mp4"), "-f", "mpegts", "pipe:1"]) }), ttlMin: 15, now: () => Date.now() });
+    const h = await rec.start(monitorId);
+    await expect(h.finished).rejects.toThrow(/nao-existe/);
+  }, 30_000);
+});
+
 describe("volume por segmento", () => {
   it("mede o volume médio de cada segmento, grava no banco e avisa onSegment", async () => {
     const monitorId = await seedMonitor();
