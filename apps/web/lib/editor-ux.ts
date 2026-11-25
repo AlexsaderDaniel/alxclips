@@ -83,6 +83,8 @@ export function uxCss(): string {
 .alx-preview-toggle[aria-pressed="true"] i::after { transform: translateX(11px); }
 /* a prévia se ajusta sozinha e a qualidade é automática: sem "Ajustar" (zoom) nem "Resolução total" (qualidade da reprodução); a resolução do vídeo está no botão Resolução */
 [aria-label="Zoom da prévia"], [aria-label="Preview Zoom"], [aria-label="Qualidade da reprodução"], [aria-label="Playback quality"] { display: none !important; }
+/* projeto novo e vazio: o cartão "Comece seu projeto" do editor é dispensável (o formato se escolhe no botão Resolução e a mídia se importa pela biblioteca) */
+.workspace-empty-project { display: none !important; }
 /* botão "Resolução" da barra do player */
 .alx-format-slot { flex: none; display: block; margin-right: 6px; }
 .alx-format-btn { display: inline-flex; align-items: center; gap: 6px; width: auto !important; min-width: 0 !important; height: 28px; padding: 0 10px; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--fg); background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }

@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
 import { InvalidProjectError } from "@alx/project";
 import { guard, isUuid, json, readJson } from "./http";
-import { listVersions, ProjectNotFoundError, RevisionConflictError, restoreVersion, saveProject } from "./projects";
+import { createBlankProject, listVersions, ProjectNotFoundError, RevisionConflictError, restoreVersion, saveProject } from "./projects";
 import { requireUser } from "./session";
 
 export type ProjectDeps = { pool: Pool; secret?: string };
@@ -14,6 +14,14 @@ function mapError(err: unknown): Response {
   if (err instanceof RevisionConflictError) return json(409, { error: "Este projeto foi alterado em outra aba. Recarregue para continuar." });
   if (err instanceof InvalidProjectError) return json(422, { error: "Projeto inválido.", details: err.errors });
   throw err;
+}
+
+/** "Criar projeto": cria um projeto em branco e devolve o id para abrir no editor. */
+export function handleCreateProject(req: Request, d: ProjectDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    return json(201, await createBlankProject(d.pool, s.userId));
+  });
 }
 
 export function handleGetProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {

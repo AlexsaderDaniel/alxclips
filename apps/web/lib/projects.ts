@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
-import { InvalidProjectError, validateProject } from "@alx/project";
+import { InvalidProjectError, validateProject, type Project } from "@alx/project";
 
 export class RevisionConflictError extends Error {
   constructor() {
@@ -15,6 +16,39 @@ export class ProjectNotFoundError extends Error {
 }
 
 const VERSION_EVERY_SEC = 60;
+
+/** Documento de um projeto novo, sem mídia: vertical (o formato do ALXclips), uma trilha de vídeo vazia. O formato muda no botão Resolução do editor. */
+export function blankProject(id: string, now: Date = new Date()): Project {
+  return {
+    schemaVersion: "1.0.0",
+    minReaderVersion: "1.0.0",
+    id,
+    revision: 1,
+    format: { aspect: "9:16", width: 1080, height: 1920, fps: 30 },
+    assets: [],
+    tracks: [{ id: "t_video", kind: "video", name: "Vídeo", muted: false, locked: false, clips: [] }],
+    meta: { createdBy: { kind: "user", actor: "web" }, createdAt: now.toISOString(), origin: { kind: "manual" } },
+  };
+}
+
+/** "Criar projeto": projeto vazio para abrir direto no editor e importar a mídia lá (sem passar por um corte). */
+export async function createBlankProject(pool: Pool, userId: string): Promise<{ id: string }> {
+  const id = randomUUID();
+  const doc = JSON.stringify(blankProject(id));
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("INSERT INTO projects (id, user_id, title, schema_version, revision, doc) VALUES ($1,$2,'Novo projeto','1.0.0',1,$3)", [id, userId, doc]);
+    await client.query("INSERT INTO project_versions (project_id, revision, schema_version, doc, created_by_kind) VALUES ($1,1,'1.0.0',$2,'user')", [id, doc]);
+    await client.query("COMMIT");
+    return { id };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
 
 async function assertOwner(pool: Pick<Pool, "query">, userId: string, projectId: string): Promise<void> {
   const r = await pool.query("SELECT 1 FROM projects WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [projectId, userId]);

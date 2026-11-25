@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Thumb } from "@/components/ui/thumb";
@@ -26,7 +27,9 @@ export function ProjetosPanel() {
   const [sort, setSort] = useState<Sort>("recentes");
   const [toDelete, setToDelete] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [creating, setCreating] = useState(false);
   const toast = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     fetch("/api/projects")
@@ -54,8 +57,33 @@ export function ProjetosPanel() {
     return l;
   }, [list, q, sort]);
 
+  /** "Criar projeto": projeto em branco aberto direto no editor, onde se importa a mídia (sem precisar de um corte). */
+  const createProject = async () => {
+    setCreating(true);
+    try {
+      const r = await fetch("/api/projects", { method: "POST" });
+      const b = (await r.json().catch(() => ({}))) as { id?: string };
+      if (!r.ok || !b.id) throw new Error();
+      router.push(`/app/editor/${b.id}`);
+    } catch {
+      setCreating(false);
+      toast("Não foi possível criar o projeto. Tente de novo.");
+    }
+  };
+
   return (
     <div className="mx-auto max-w-[1160px] px-10 pt-10">
+      <button
+        onClick={() => void createProject()} disabled={creating}
+        className="group mb-9 flex h-[150px] w-full flex-col items-center justify-center gap-1.5 rounded-[22px] bg-[linear-gradient(120deg,#1d3fcf_0%,#2f5bff_45%,#5b8cff_100%)] text-white shadow-[0_10px_40px_-12px_rgba(47,91,255,0.6)] transition hover:brightness-110 active:translate-y-px disabled:cursor-wait disabled:opacity-80"
+      >
+        <span className="flex items-center gap-3.5 font-display text-[30px] font-extrabold tracking-[-0.02em]">
+          <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0a0a0b]/85 text-white"><Plus size={26} strokeWidth={3} /></span>
+          {creating ? "Criando…" : "Criar projeto"}
+        </span>
+        <span className="text-[14px] font-medium text-white/80">Abre o editor em branco: importe seus vídeos, áudios e imagens e edite do zero.</span>
+      </button>
+
       <div className="mb-[26px] flex flex-wrap items-center gap-3.5">
         <h1 className="m-0 min-w-[180px] flex-1 font-display text-[32px] font-extrabold tracking-[-0.025em]">Projetos</h1>
         <input
@@ -91,7 +119,7 @@ export function ProjetosPanel() {
                 <span className={`absolute left-2.5 top-2.5 rounded-full px-[9px] py-[3px] text-[11.5px] font-bold text-[#1a1305] ${p.state === "exported" ? "bg-success/90" : "bg-warning/90"}`}>
                   {p.state === "exported" ? "Exportado" : "Rascunho"}
                 </span>
-                <span className="absolute bottom-2.5 right-2.5 rounded-[5px] bg-bg/80 px-1.5 py-px font-mono text-[11px]">{mmss(p.durationMs / 1000)}</span>
+                {p.durationMs > 0 && <span className="absolute bottom-2.5 right-2.5 rounded-[5px] bg-bg/80 px-1.5 py-px font-mono text-[11px]">{mmss(p.durationMs / 1000)}</span>}
               </Thumb>
               <div className="px-3.5 pb-3.5 pt-3">
                 <div className="mb-[3px] truncate font-bold">{p.title}</div>
@@ -116,7 +144,7 @@ export function ProjetosPanel() {
       {list !== null && shown.length === 0 && (
         <div className="py-[70px] text-center text-text-2">
           {list.length === 0 ? (
-            <>Seus projetos aparecem aqui quando você aprovar um corte. <Link href="/app/cortes">Ver cortes</Link></>
+            <>Seus projetos aparecem aqui quando você aprovar um corte ou criar um projeto. <Link href="/app/cortes">Ver cortes</Link></>
           ) : "Nenhum projeto com esse nome ou canal."}
         </div>
       )}
