@@ -1,4 +1,3 @@
-import { Pencil } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 import { ReasonChip } from "@/components/ui/chips";
@@ -29,18 +28,16 @@ export function ago(ts: number, now = Date.now()): string {
   return `há ${Math.round(s / 86400)} d`;
 }
 
-export function ClipCard({ m, selected, fresh, onPick, onEdit }: { m: Moment; selected: boolean; fresh: boolean; onPick: () => void; onEdit?: () => void }) {
+export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: boolean; fresh: boolean; onPick: () => void }) {
   const score = scoreOf(m);
   const color = scoreColor(score);
   const expired = m.state === "expired";
   return (
-    // o botão de editar fica ao lado do cartão (um botão dentro de outro não é válido em HTML)
-    <div className="relative">
     <button
       onClick={onPick}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "flex w-full gap-3 rounded-[14px] border-[1.5px] p-2.5 text-left hover:bg-[#232328]",
+        "flex gap-3 rounded-[14px] border-[1.5px] p-2.5 text-left hover:bg-[#232328]",
         selected ? "border-accent bg-[#141a30]" : "border-transparent bg-[#17171a]",
         fresh && "animate-alx-in",
         expired && "opacity-65",
@@ -62,17 +59,8 @@ export function ClipCard({ m, selected, fresh, onPick, onEdit }: { m: Moment; se
           {expired && <span className="text-[11.5px] font-semibold text-danger-text">Expirado</span>}
           {!m.assetId && m.state === "pending" &&<span className="text-[11.5px] text-text-3">Cortando…</span>}
         </div>
-        <div className={cn("truncate text-[12.5px] text-text-2", onEdit && "pr-[118px]")}>@{m.channelLogin}</div>
+        <div className="truncate text-[12.5px] text-text-2">@{m.channelLogin}</div>
       </div>
     </button>
-    {onEdit && (
-      <button
-        onClick={onEdit} title="Abre o corte no editor. Para baixar o MP4, é lá que você exporta (usa créditos)."
-        className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-lg bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent-soft hover:bg-accent hover:text-white active:translate-y-px"
-      >
-        <Pencil size={12} aria-hidden /> Editar e baixar
-      </button>
-    )}
-    </div>
   );
 }

@@ -5,8 +5,6 @@ const ICON: Record<string, LucideIcon> = { chat_spike: MessageSquare, laughter: 
 const TITLE: Record<string, string> = { chat_spike: "Pico de chat", laughter: "Risada coletiva", hype: "Pico de volume", scream: "Grito no áudio", manual: "Corte manual" };
 
 const KEYS = [
-  { k: "A", l: "Aprovar" },
-  { k: "D", l: "Descartar" },
   { k: "J", l: "Próximo" },
   { k: "K", l: "Anterior" },
   { k: "Espaço", l: "Reproduzir" },
