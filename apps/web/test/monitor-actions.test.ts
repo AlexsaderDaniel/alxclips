@@ -84,7 +84,9 @@ describe("retomar", () => {
     const res = await handleResumeMonitor(await as(u, { method: "POST" }), old, { ...d(), start: start(calls) });
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({ monitorId: "novo", status: "waiting_live" });
-    expect(calls).toEqual([{ userId: u, link: "https://www.twitch.tv/Canal_X", opts: { detection: "both", mode: "buffer", sensitivity: null } }]);
+    // retomar mantém o perfil (estilo de corte) do monitor antigo
+    const profileId = (await pool.query("SELECT profile_id FROM monitors WHERE id = $1", [old])).rows[0].profile_id;
+    expect(calls).toEqual([{ userId: u, link: "https://www.twitch.tv/Canal_X", opts: { detection: "both", mode: "buffer", sensitivity: null, profileId } }]);
     expect((await pool.query("SELECT hidden_at IS NOT NULL AS h FROM monitors WHERE id = $1", [old])).rows[0].h).toBe(true);
   });
 

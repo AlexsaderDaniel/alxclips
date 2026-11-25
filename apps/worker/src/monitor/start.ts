@@ -24,7 +24,7 @@ export async function startMonitor(
   deps: StartDeps,
   userId: string,
   input: string,
-  opts: { profileId?: string; mode?: "buffer" | "official_clip"; detection?: "chat" | "audio" | "both"; sensitivity?: number | null } = {},
+  opts: { profileId?: string; profile?: ProfileSpec; mode?: "buffer" | "official_clip"; detection?: "chat" | "audio" | "both"; sensitivity?: number | null } = {},
 ): Promise<StartResult> {
   const { pool, helix } = deps;
   const login = parseChannelLink(input);
@@ -46,9 +46,11 @@ export async function startMonitor(
 
   // detecção por volume precisa do vídeo do buffer; no modo A só existe o chat
   const detection = mode === "buffer" ? (opts.detection ?? "chat") : "chat";
-  const profileId = opts.profileId ?? (await defaultProfileId(pool, userId));
   const stream = await helix.getStream(channel.id);
   const status = stream ? "pending" : "waiting_live";
+  // estilo de corte: perfil só deste monitor (não é o padrão do usuário); sai de volta se o monitor não for criado
+  const own = !opts.profileId && opts.profile ? await createOwnProfile(pool, userId, channel.login, opts.profile) : null;
+  const profileId = opts.profileId ?? own ?? (await defaultProfileId(pool, userId));
   try {
     const r = await pool.query(
       `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode, sensitivity, avatar_url)
@@ -57,7 +59,20 @@ export async function startMonitor(
     );
     return { monitorId: r.rows[0].id, status };
   } catch (err) {
+    if (own) await pool.query("DELETE FROM cut_profiles WHERE id = $1", [own]).catch(() => undefined);
     if ((err as { code?: string }).code === "23505") return { error: "limite", detail: "ja_monitorando" };
     throw err;
   }
+}
+
+export type ProfileSpec = { minDurationMs: number; maxDurationMs: number; padBeforeMs: number; padAfterMs: number; minGapMs: number; aspect: "9:16" | "16:9" };
+
+async function createOwnProfile(pool: Pool, userId: string, channel: string, p: ProfileSpec): Promise<string> {
+  return (
+    await pool.query(
+      `INSERT INTO cut_profiles (user_id, name, min_duration_ms, max_duration_ms, pad_before_ms, pad_after_ms, min_gap_ms, aspect, is_default)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false) RETURNING id`,
+      [userId, `@${channel}`, p.minDurationMs, p.maxDurationMs, p.padBeforeMs, p.padAfterMs, p.minGapMs, p.aspect],
+    )
+  ).rows[0].id;
 }

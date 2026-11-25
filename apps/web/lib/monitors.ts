@@ -1,12 +1,13 @@
 import type { Pool } from "pg";
 import type { StartResult } from "@alx/worker/monitor/start";
+import { styleProfile, type ProfileSpec } from "./cut-styles";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
 
 export type MonitorDeps = { pool: Pool; secret?: string };
 export type Detection = "chat" | "audio" | "both";
 export type StartMonitorDeps = MonitorDeps & {
-  start: (userId: string, link: string, opts?: { detection?: Detection; mode?: "buffer" | "official_clip"; sensitivity?: number | null }) => Promise<StartResult>;
+  start: (userId: string, link: string, opts?: { detection?: Detection; mode?: "buffer" | "official_clip"; sensitivity?: number | null; profile?: ProfileSpec; profileId?: string }) => Promise<StartResult>;
 };
 
 const validSensitivity = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
@@ -48,7 +49,14 @@ export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<R
     if (sensitivity !== undefined && sensitivity !== null && !validSensitivity(sensitivity)) {
       return json(422, { error: "A sensibilidade vai de 0 a 100%." });
     }
-    const r = await d.start(s.userId, link, { detection, sensitivity: sensitivity ?? null });
+    // estilo de corte (curto/padrão/longo + formato + ajuste fino): vira o perfil só deste monitor; sem estilo, vale o perfil padrão
+    let profile: ProfileSpec | undefined;
+    if (body?.style !== undefined) {
+      const p = styleProfile(body.style, body.aspect ?? "9:16", body.advanced);
+      if (!p.ok) return json(422, { error: p.error });
+      profile = p.value;
+    }
+    const r = await d.start(s.userId, link, { detection, sensitivity: sensitivity ?? null, ...(profile ? { profile } : {}) });
     return "error" in r ? startError(r) : json(201, r);
   });
 }
@@ -167,13 +175,13 @@ export function handleResumeMonitor(req: Request, monitorId: string, d: StartMon
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const m = (
       await d.pool.query(
-        "SELECT channel_login, status, detection_mode, capture_mode, sensitivity::float AS sensitivity FROM monitors WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL",
+        "SELECT channel_login, status, detection_mode, capture_mode, profile_id, sensitivity::float AS sensitivity FROM monitors WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL",
         [monitorId, s.userId],
       )
     ).rows[0];
     if (!m) return json(404, { error: "Monitor não encontrado." });
     if (ACTIVE.includes(m.status)) return json(409, { error: "Esse monitor já está ativo." });
-    const r = await d.start(s.userId, `https://www.twitch.tv/${m.channel_login}`, { detection: m.detection_mode, mode: m.capture_mode, sensitivity: m.sensitivity });
+    const r = await d.start(s.userId, `https://www.twitch.tv/${m.channel_login}`, { detection: m.detection_mode, mode: m.capture_mode, sensitivity: m.sensitivity, profileId: m.profile_id }); // retomar mantém o estilo do monitor
     if ("error" in r) return startError(r);
     await d.pool.query("UPDATE monitors SET hidden_at = now() WHERE id = $1", [monitorId]);
     return json(201, r);

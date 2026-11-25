@@ -7,7 +7,9 @@ import { useMe } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { StatusChip, type MonitorStatus } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
+import { Stepper } from "@/components/ui/controls";
 import { cn } from "@/lib/cn";
+import { ADVANCED_LIMITS, STYLE_OPTIONS, type Advanced, type CutStyle } from "@/lib/cut-styles";
 import { ChannelAvatar } from "@/components/monitors/channel-avatar";
 import { SensitivitySlider } from "@/components/monitors/sensitivity-slider";
 
@@ -49,6 +51,10 @@ export function MonitoresPanel() {
   const [monitors, setMonitors] = useState<Monitor[] | null>(null);
   const [link, setLink] = useState("");
   const [detection, setDetection] = useState<Detection>("chat");
+  // estilo do corte (substitui a página de Perfil de corte): curto/padrão/longo, formato e ajuste fino opcional
+  const [style, setStyle] = useState<CutStyle>("padrao");
+  const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
+  const [adv, setAdv] = useState<Advanced | null>(null); // null = o do estilo
   const [err, setErr] = useState<Err>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -73,7 +79,7 @@ export function MonitoresPanel() {
   async function start(e?: React.FormEvent) {
     e?.preventDefault();
     setErr(null);
-    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection }) });
+    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection, style, aspect, ...(adv ? { advanced: adv } : {}) }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
       setErr({ kind: body.code === "link_invalido" || body.code === "canal_inexistente" ? "invalid" : body.code === "limite" ? "limit" : "other", text: body.error ?? "Não foi possível iniciar o monitoramento." });
@@ -147,6 +153,43 @@ export function MonitoresPanel() {
           </div>
           <p className="min-w-[260px] flex-1 text-[12.5px] text-text-3">{HELP[detection]}</p>
         </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="text-[13px] font-semibold text-text-2">Estilo do corte</span>
+          <div role="radiogroup" aria-label="Estilo do corte" className="flex gap-1 rounded-xl bg-bg p-1">
+            {STYLE_OPTIONS.map((o) => (
+              <button key={o.v} type="button" role="radio" aria-checked={style === o.v} onClick={() => (setStyle(o.v), setAdv(null))}
+                className={cn("rounded-[9px] px-4 py-1.5 text-[13px] font-bold", style === o.v ? "bg-accent text-white" : "text-text-2 hover:text-text")}>{o.label}</button>
+            ))}
+          </div>
+          <div role="radiogroup" aria-label="Formato dos cortes" className="flex gap-1 rounded-xl bg-bg p-1">
+            {(["9:16", "16:9"] as const).map((a) => (
+              <button key={a} type="button" role="radio" aria-checked={aspect === a} onClick={() => setAspect(a)}
+                className={cn("rounded-[9px] px-3.5 py-1.5 font-mono text-[13px] font-bold", aspect === a ? "bg-surface-4 text-text" : "text-text-3 hover:text-text")}>{a}</button>
+            ))}
+          </div>
+          <p className="min-w-[200px] flex-1 text-[12.5px] text-text-3">{STYLE_OPTIONS.find((o) => o.v === style)?.sub}. Dá para trocar o formato de novo na hora de exportar.</p>
+        </div>
+        <details className="group mt-2.5 text-[13px] text-text-2">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-semibold hover:text-text [&::-webkit-details-marker]:hidden">
+            <ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden /> Avançado
+          </summary>
+          <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+            {(() => {
+              const base = STYLE_OPTIONS.find((o) => o.v === style)!.spec;
+              const cur = { padBeforeS: adv?.padBeforeS ?? base.padBeforeMs / 1000, padAfterS: adv?.padAfterS ?? base.padAfterMs / 1000, minGapS: adv?.minGapS ?? base.minGapMs / 1000 };
+              const L = ADVANCED_LIMITS;
+              const set = (patch: Advanced) => setAdv({ ...cur, ...patch });
+              return (
+                <>
+                  <Stepper label="Margem antes" hint="Contexto antes do pico" unit="s" min={L.padBeforeS.min} max={L.padBeforeS.max} step={1} value={cur.padBeforeS} onChange={(v) => set({ padBeforeS: v })} />
+                  <Stepper label="Margem depois" hint="Tempo para a reação" unit="s" min={L.padAfterS.min} max={L.padAfterS.max} step={1} value={cur.padAfterS} onChange={(v) => set({ padAfterS: v })} />
+                  <Stepper label="Intervalo mínimo" hint="Evita cortes quase iguais" unit="s" min={L.minGapS.min} max={L.minGapS.max} step={10} value={cur.minGapS} onChange={(v) => set({ minGapS: v })} />
+                </>
+              );
+            })()}
+          </div>
+        </details>
 
         {err?.kind === "invalid" && (
           <div role="alert" className="mt-3.5 flex items-center gap-2.5 font-medium text-danger-text">
@@ -262,6 +305,11 @@ export function MonitoresPanel() {
           </div>
         </>
       )}
+
+      <div className="mt-9 flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface px-[18px] py-3.5 text-[13px] text-text-3">
+        <span className="min-w-[240px] flex-1"><b className="text-text-2">Clipe oficial do seu canal</b> (opcional): se a live é a sua, conecte o canal para a Twitch criar e entregar o clipe oficial.</span>
+        <a href="/api/auth/connect-channel" className="rounded-[10px] border border-line-2 px-3.5 py-2 font-semibold text-text hover:bg-surface-3 hover:text-text">Conectar meu canal</a>
+      </div>
 
       {idle.length > 0 && (
         <>

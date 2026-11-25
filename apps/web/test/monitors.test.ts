@@ -57,6 +57,23 @@ describe("rotas de monitor", () => {
     expect(await ok.json()).toEqual({ monitorId: "m1", status: "waiting_live" });
   });
 
+  it("estilo de corte: vira o perfil do monitor (curto 10–30 s, 16:9); sem estilo não manda perfil; estilo ou ajuste inválido => 422", async () => {
+    const u = await seedUser(pool);
+    const seen: unknown[] = [];
+    const start = async (_u: string, _l: string, opts?: unknown) => (seen.push(opts), { monitorId: "m1", status: "waiting_live" as const });
+    const body = (b: object) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link: "a", ...b }) });
+    const call = async (b: object) => handleStartMonitor(await as(u, "http://x/api/monitors", body(b)), { pool, secret: SECRET, start });
+    expect((await call({ style: "curto", aspect: "16:9" })).status).toBe(201);
+    expect(seen[0]).toMatchObject({ profile: { minDurationMs: 10000, maxDurationMs: 30000, aspect: "16:9" } });
+    expect((await call({ style: "padrao", advanced: { padBeforeS: 5 } })).status).toBe(201);
+    expect(seen[1]).toMatchObject({ profile: { padBeforeMs: 5000, padAfterMs: 8000, aspect: "9:16" } });
+    expect((await call({})).status).toBe(201);
+    expect((seen[2] as { profile?: unknown }).profile).toBeUndefined();
+    expect((await call({ style: "enorme" })).status).toBe(422);
+    expect((await call({ style: "padrao", advanced: { minGapS: 5 } })).status).toBe(422);
+    expect(seen).toHaveLength(3);
+  });
+
   it("corpo sem link => 422", async () => {
     const u = await seedUser(pool);
     const res = await handleStartMonitor(await as(u, "http://x/api/monitors", { method: "POST", body: "{}" }), { pool, secret: SECRET, start: async () => ({ error: "link_invalido" as const }) });
