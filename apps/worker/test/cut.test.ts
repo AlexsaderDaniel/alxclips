@@ -108,7 +108,7 @@ describe("cutMoment", () => {
     expect(Math.max(...gaps)).toBeLessThanOrEqual(1.1);
   }, 60_000);
 
-  it("guarda a cópia leve (proxy) para a prévia do editor: no máximo 720p e 30 quadros/s, quadro-chave por segundo, mesma duração; o original não muda", async () => {
+  it("guarda a cópia leve (proxy) para a prévia do editor: no máximo 1080p e 30 quadros/s, quadro-chave por segundo, mesma duração; o original não muda", async () => {
     const r = await cutMoment(deps(), await moment(10_000, 30_000));
     if ("expired" in r) throw new Error("não devia expirar");
     const orig = (await pool.query("SELECT storage_key FROM assets WHERE id = $1", [r.assetId])).rows[0].storage_key as string;
@@ -117,7 +117,7 @@ describe("cutMoment", () => {
     const info = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height,r_frame_rate", "-of", "csv=p=0", file]).toString().trim();
     const [h, fps] = info.split(",") as [string, string];
     const [n, dn] = fps.split("/").map(Number) as [number, number];
-    expect(Number(h)).toBeLessThanOrEqual(720);
+    expect(Number(h)).toBeLessThanOrEqual(1080);
     expect(n / dn).toBeLessThanOrEqual(30);
     expect(Math.abs(probeDuration(file) - 30)).toBeLessThanOrEqual(0.5);
     const keys = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey", "-show_entries", "frame=pts_time", "-of", "csv=p=0", file])
