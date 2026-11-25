@@ -258,6 +258,19 @@ describe("detalhe do corte", () => {
     expect(b.chat[5]).toBe(0);
   });
 
+  it("devolve o volume por segundo alinhado ao gráfico (−5 s antes do corte até +5 s depois); sem medição, lista vazia", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const get = async () => (await (await handleMomentDetail(await as(a, "http://x/"), c.momentId, d())).json()) as any;
+    expect((await get()).volume).toEqual([]);
+    // segundo i do arquivo vale -50 + i dB; o clipe começa em 3,2 s do arquivo, então o gráfico (que abre 5 s antes) começa no segundo -2
+    await pool.query("UPDATE moments SET signals = signals || $2::jsonb WHERE id = $1", [c.momentId, JSON.stringify({ volumeDb: Array.from({ length: 20 }, (_, i) => -50 + i) })]);
+    const b = await get();
+    expect(b.volume).toHaveLength(b.chat.length || Math.ceil((b.endTs - b.startTs + 10000) / 1000));
+    expect(b.volume.slice(0, 4)).toEqual([-90, -90, -50, -49]); // antes do arquivo começar vale o piso de -90 dB
+    expect(b.volume[b.volume.length - 1]).toBe(-90); // depois do último segundo medido também
+  });
+
   it("sem adjuste usa o clipe atual; de outro usuário => 404; sem sessão => 401", async () => {
     const a = await seedUser(pool);
     const b = await seedUser(pool);

@@ -103,6 +103,16 @@ describe("cutMoment", () => {
     expect(jpg.length).toBeGreaterThan(1000);
   }, 60_000);
 
+  it("guarda o volume de cada segundo do corte em signals.volumeDb (para o gráfico de pico dos cortes que não vêm do chat)", async () => {
+    const id = await moment(10_000, 30_000);
+    const r = await cutMoment(deps(), id);
+    if ("expired" in r) throw new Error("não devia expirar");
+    const sig = (await pool.query("SELECT signals FROM moments WHERE id = $1", [id])).rows[0].signals;
+    expect(sig.msgsPerSec).toBe(9); // os outros sinais continuam
+    expect(Math.abs(sig.volumeDb.length - 30)).toBeLessThanOrEqual(1); // um por segundo: ~30 s
+    for (const db of sig.volumeDb) expect(db).toBeLessThan(0);
+  }, 60_000);
+
   it("grava o custo do corte e não duplica quando o job repete (mesmo projeto devolvido)", async () => {
     const id = await moment(10_000, 30_000);
     const a = await cutMoment(deps(), id);

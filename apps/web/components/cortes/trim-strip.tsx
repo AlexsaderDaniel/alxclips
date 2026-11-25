@@ -21,17 +21,22 @@ export type TrimStripProps = {
   onReset: () => void;
   /** Clique ou arraste no gráfico (fora das alças): pula o player para esse ponto (segundos relativos ao corte original). */
   onSeek?: (t: number) => void;
-  /** Há mensagens de chat para desenhar? Se não, mostra só a faixa e uma nota. */
+  /** Há o que desenhar (chat ou volume)? Se não, mostra só a faixa e uma nota. */
   hasChat: boolean;
   noChatNote?: string;
+  /** O que a série mede: mensagens por segundo do chat (padrão) ou volume (valores = dB + 60, para ficarem acima de zero). */
+  unit?: "msgs" | "db";
 };
+
+/** Quanto o volume é somado para virar um valor positivo no gráfico (-60 dB vira 0). */
+export const DB_OFFSET = 60;
 
 const f1 = (x: number) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1).replace(".", ",") + " s";
 const STEP = 0.5;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const snap = (v: number) => Math.round(v / STEP) * STEP;
 
-export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit, onReset, onSeek, hasChat, noChatNote }: TrimStripProps) {
+export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit, onReset, onSeek, hasChat, noChatNote, unit = "msgs" }: TrimStripProps) {
   const box = useRef<HTMLDivElement>(null);
   const n = dur + 10;
   const pc = (x: number) => ((x + 5) / n) * 100;
@@ -123,7 +128,7 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
         }}
       >
         <svg width={W} height={CH} viewBox={`0 0 ${W} ${CH}`} className="absolute inset-0 block rounded-md bg-bg/60" role="img"
-          aria-label={hasChat ? `Mensagens por segundo no chat: linha de base ${fmtNum(base)}, pico de ${fmtNum(peak)}.` : "Faixa do corte"}>
+          aria-label={!hasChat ? "Faixa do corte" : unit === "db" ? `Volume por segundo: normal ${fmtNum(base - DB_OFFSET)} dB, pico de ${fmtNum(peak - DB_OFFSET)} dB.` : `Mensagens por segundo no chat: linha de base ${fmtNum(base)}, pico de ${fmtNum(peak)}.`}>
           <rect x={(pc(s) / 100) * W} y="0" width={Math.max(0, ((pc(e) - pc(s)) / 100) * W)} height={CH} fill="rgba(47,91,255,.12)" />
           {hasChat && (
             <>
@@ -164,7 +169,14 @@ export function TrimStrip({ series, dur, s, e, t, minS, maxE, onChange, onCommit
         <span className="absolute right-0">+5 s</span>
       </div>
       <div className="mt-2.5 flex flex-wrap gap-x-[18px] gap-y-1 text-[12.5px] text-text-2">
-        {hasChat ? (
+        {hasChat && unit === "db" ? (
+          <>
+            <span className="text-text-3">Volume por segundo:</span>
+            <span className="flex items-center gap-[7px]"><span className="w-3.5 border-t-2 border-dashed border-text-3" />Volume normal <b className="text-text">{fmtNum(base - DB_OFFSET)} dB</b></span>
+            <span className="flex items-center gap-[7px]"><span className="h-[9px] w-[9px] rounded-full border-[2.5px] border-accent-soft" />Pico <b className="text-text">{fmtNum(peak - DB_OFFSET)} dB</b></span>
+            {peak - base >= 3 && <span><b className="text-accent-soft">+{fmtNum(peak - base)} dB</b> acima do normal</span>}
+          </>
+        ) : hasChat ? (
           <>
             <span className="text-text-3">Mensagens por segundo no chat:</span>
             <span className="flex items-center gap-[7px]"><span className="w-3.5 border-t-2 border-dashed border-text-3" />Linha de base <b className="text-text">{fmtNum(base)}/s</b></span>

@@ -257,10 +257,16 @@ export function handleMomentDetail(req: Request, momentId: string, d: MomentDeps
       const t = from + k * 1000;
       return wins.find((w) => t >= w.t && t < w.t + w.ms)?.perSec ?? 0;
     });
+    // volume (dB) de cada segundo do arquivo do corte, medido na hora de cortar; o gráfico abre `margin` antes do início do clipe.
+    // Antes e depois do que foi medido vale o piso de -90 dB. Sem medição (cortes antigos), lista vazia.
+    const volumeDb = Array.isArray(m.signals.volumeDb) ? (m.signals.volumeDb as number[]) : [];
+    const firstSec = Math.round(((original?.inMs ?? margin) - margin) / 1000);
+    const volume = volumeDb.length ? Array.from({ length: n }, (_, k) => volumeDb[firstSec + k] ?? -90) : [];
     return json(200, {
       startTs,
       endTs,
       marginMs: margin,
+      volume,
       aspect: (row.doc as { format?: { aspect?: string } } | null)?.format?.aspect ?? "9:16",
       originalInMs: original?.inMs ?? null,
       originalOutMs: original?.outMs ?? null,

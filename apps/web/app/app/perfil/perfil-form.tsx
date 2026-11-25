@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, Segmented, Stepper } from "@/components/ui/controls";
 import { useToast } from "@/components/ui/toast";
-import { cn } from "@/lib/cn";
 
 type Profile = {
   id: string; name: string; momentTypes: string[]; sensitivity: number; minDurationMs: number; maxDurationMs: number;
   padBeforeMs: number; padAfterMs: number; minGapMs: number; aspect: "9:16" | "16:9"; isDefault: boolean;
 };
 
-const DEFAULTS = { sensitivity: 0.4, minDurationMs: 15000, maxDurationMs: 45000, padBeforeMs: 8000, padAfterMs: 4000, minGapMs: 60000, aspect: "9:16" as const };
+// a sensibilidade é de cada monitor (aba Monitores); o perfil guarda só o tamanho e o ritmo dos cortes
+const DEFAULTS = { minDurationMs: 15000, maxDurationMs: 45000, padBeforeMs: 8000, padAfterMs: 4000, minGapMs: 60000, aspect: "9:16" as const };
 export function PerfilForm() {
   const toast = useToast();
   const [p, setP] = useState<Profile | null>(null);
@@ -27,10 +27,6 @@ export function PerfilForm() {
   if (!p) return <div className="h-[420px] animate-alx-shim rounded-card bg-[linear-gradient(90deg,#141416_0,#1c1c20_150px,#141416_300px)] bg-[length:600px_100%]" aria-busy />;
   const set = (patch: Partial<Profile>) => setP({ ...p, ...patch });
   const s = (ms: number) => ms / 1000;
-  const sens = Math.round(p.sensitivity * 100);
-
-  // estimativa simples: cresce com a sensibilidade e nunca passa do que cabe com o intervalo mínimo
-  const rate = Math.max(1, Math.min(Math.round(1.5 + sens * 0.11), Math.floor(3600 / (s(p.minGapMs) + (s(p.minDurationMs) + s(p.maxDurationMs)) / 2))));
 
   async function save() {
     setSaving(true);
@@ -43,19 +39,12 @@ export function PerfilForm() {
   }
 
   return (
-    <div className="mx-auto grid max-w-[1040px] grid-cols-[minmax(0,1fr)_280px] items-start gap-7 px-10 pt-10">
+    <div className="mx-auto max-w-[760px] px-10 pt-10">
       <div className="flex flex-col gap-[18px]">
         <div>
           <h1 className="mb-1.5 font-display text-[32px] font-extrabold tracking-[-0.025em]">Perfil de corte</h1>
           <div className="text-text-2">Define o tamanho e o ritmo dos cortes. Se a IA olha o chat, o volume ou os dois, você escolhe em Monitores, ao colocar o canal.</div>
         </div>
-
-        <Panel>
-          <div className="mb-1 text-base font-bold">Sensibilidade padrão</div>
-          <div className="mb-3.5 text-[13px] text-text-3">Com quanta sensibilidade cada monitor novo começa. Depois você ajusta a de cada live em Monitores, até com ela rodando.</div>
-          <input type="range" min={0} max={100} value={sens} onChange={(e) => set({ sensitivity: Number(e.target.value) / 100 })} aria-label="Sensibilidade" style={{ "--fill": `${sens}%` } as React.CSSProperties} className="alx-range my-2 block w-full" />
-          <div className="mt-0.5 flex justify-between text-[12.5px] text-text-2"><span>Menos cortes, mais certeiros</span><span>Mais cortes</span></div>
-        </Panel>
 
         <Panel>
           <div className="mb-3.5 text-base font-bold">Tempo e ritmo</div>
@@ -89,19 +78,6 @@ export function PerfilForm() {
         </Panel>
       </div>
 
-      <aside className="sticky top-20 rounded-card border border-[#2a3050] bg-[linear-gradient(180deg,#141a30,#141416)] p-[22px]" aria-label="Prévia do efeito">
-        <div className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-accent-soft">Prévia do efeito</div>
-        <div className="text-sm text-text-2">Com essa configuração, cerca de</div>
-        <div className="my-1 mb-3 flex items-baseline gap-2"><span className="font-display text-[64px] font-extrabold leading-none">{rate}</span><span className="text-base text-text-2">cortes por hora</span></div>
-        <div className="mb-4 flex gap-1" aria-hidden>
-          {Array.from({ length: 14 }, (_, i) => <span key={i} className={cn("h-[22px] flex-1 rounded", i < rate ? "bg-accent" : "bg-line")} />)}
-        </div>
-        <div className="border-t border-line pt-3.5 text-[13px] leading-[1.55] text-text-2">
-          Numa live de 4 h: <b className="text-text">≈ {rate * 4} cortes</b>.<br />
-          Revisão a ~10 s por corte: <b className="text-text">≈ {Math.max(1, Math.round((rate * 4 * 10) / 60))} min</b>.<br />
-          Cada corte dura de <b className="text-text">{s(p.minDurationMs)} s</b> a <b className="text-text">{s(p.maxDurationMs)} s</b>.
-        </div>
-      </aside>
     </div>
   );
 }

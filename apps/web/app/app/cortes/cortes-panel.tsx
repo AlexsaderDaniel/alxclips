@@ -7,7 +7,7 @@ import { chatStats, fmtNum } from "@/components/cortes/chat-chart";
 import { ago, ClipCard, type Moment, sceneOf, scoreOf } from "@/components/cortes/clip-card";
 import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { WhyCard } from "@/components/cortes/why-card";
-import { TrimStrip } from "@/components/cortes/trim-strip";
+import { DB_OFFSET, TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
 import { ChevronDown, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
 import type { Project } from "@alx/project";
@@ -28,6 +28,8 @@ type Detail = {
   aspect: "9:16" | "16:9";
   adjust: { startAdjustMs: number; endAdjustMs: number };
   chat: number[];
+  /** Volume (dB) por segundo, na mesma escala do chat; vazio se o corte não foi medido. */
+  volume?: number[];
 };
 
 const TABS: { id: Tab; label: string }[] = [
@@ -196,7 +198,12 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const tr = selected && trim?.id === selected.id ? trim : null;
   const s = tr?.s ?? 0;
   const e = tr?.e ?? dur;
-  const series = useMemo(() => (d && d.chat.length ? Array.from({ length: dur + 10 }, (_, k) => d.chat[k] ?? 0) : []), [d, dur]);
+  // o gráfico é do chat quando há mensagens; nos cortes de volume (e no manual) é o volume de cada segundo
+  const chatSeries = useMemo(() => (d && d.chat.length ? Array.from({ length: dur + 10 }, (_, k) => d.chat[k] ?? 0) : []), [d, dur]);
+  const volSeries = useMemo(() => (d?.volume?.length ? Array.from({ length: dur + 10 }, (_, k) => Math.max(0, (d.volume![k] ?? -90) + DB_OFFSET)) : []), [d, dur]);
+  const byVolume = ["hype", "scream", "manual"].includes(selected?.reason ?? ""); // o motivo do corte decide qual gráfico importa
+  const unit: "msgs" | "db" = byVolume ? (volSeries.length ? "db" : "msgs") : chatSeries.length ? "msgs" : "db";
+  const series = unit === "db" ? volSeries : chatSeries;
   const stats = series.length ? chatStats(series) : null;
   const minS = -Math.min(5, d?.originalInMs != null ? d.originalInMs / 1000 : 5);
   const maxE = dur + Math.min(5, d?.originalOutMs != null && d.assetDurationMs != null ? (d.assetDurationMs - d.originalOutMs) / 1000 : 5);
@@ -427,7 +434,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               />
               {/* o cartão tem a mesma altura da prévia e reparte o conteúdo (motivo, pontuação, atalhos); rola por dentro só se faltar altura */}
               <div className="flex self-stretch">
-                <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats, stats?.base ?? 0, stats?.peak ?? 0)} />
+                <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats && unit === "msgs", stats?.base ?? 0, stats?.peak ?? 0)} />
               </div>
             </div>
 
@@ -439,9 +446,9 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                   onCommit={(ns, ne) => saveTrim(selected.id, ns, ne, dur)}
                   onSeek={(t) => player.current?.seekTo(inS + t)}
                   onReset={() => { setTrim({ id: selected.id, s: 0, e: dur }); saveTrim(selected.id, 0, dur, dur); }}
-                  hasChat={!!stats}
+                  hasChat={!!stats} unit={unit}
                   noChatNote={selected.reason === "manual" || selected.reason === "scream" || selected.reason === "hype"
-                    ? "Este momento não veio do chat, então não há mensagens para mostrar."
+                    ? "O volume desse corte não foi medido (cortes feitos antes dessa função não têm o gráfico)."
                     : "O chat desse trecho já não está guardado ou ainda está sendo processado."}
                 />
               </div>

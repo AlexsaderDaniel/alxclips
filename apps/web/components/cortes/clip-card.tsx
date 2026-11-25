@@ -43,10 +43,14 @@ export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: 
         expired && "opacity-65",
       )}
     >
-      <Thumb assetId={m.assetId} gradient={sceneOf(m)} className={cn("flex-none rounded-[9px]", m.aspect === "16:9" ? "h-[54px] w-[96px]" : "h-[103px] w-[58px]")}>
-        <span className="absolute bottom-1 right-1 rounded-[5px] bg-bg/80 px-[5px] py-px font-mono text-[11px]">{mmss((m.endTs - m.startTs) / 1000)}</span>
-      </Thumb>
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-[7px]">
+      {/* coluna da miniatura: a imagem no formato do corte e o canal logo abaixo */}
+      <div className="flex w-[96px] flex-none flex-col items-center justify-center gap-1.5">
+        <Thumb assetId={m.assetId} gradient={sceneOf(m)} className={cn("flex-none rounded-[9px]", m.aspect === "16:9" ? "h-[54px] w-[96px]" : "h-[103px] w-[58px]")}>
+          <span className="absolute bottom-1 right-1 rounded-[5px] bg-bg/80 px-[5px] py-px font-mono text-[11px]">{mmss((m.endTs - m.startTs) / 1000)}</span>
+        </Thumb>
+        <div className="w-full truncate text-center text-[12px] text-text-2">@{m.channelLogin}</div>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-[9px]">
         <div className="flex items-baseline gap-2">
           <span className="font-display text-[26px] font-extrabold leading-none" style={{ color }}>{score}</span>
           <span className="text-[11px] text-text-3">pontuação</span>
@@ -59,7 +63,6 @@ export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: 
           {expired && <span className="text-[11.5px] font-semibold text-danger-text">Expirado</span>}
           {!m.assetId && m.state === "pending" &&<span className="text-[11.5px] text-text-3">Cortando…</span>}
         </div>
-        <div className="truncate text-[12.5px] text-text-2">@{m.channelLogin}</div>
       </div>
     </button>
   );

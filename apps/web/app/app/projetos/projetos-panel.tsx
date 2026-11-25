@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Thumb } from "@/components/ui/thumb";
+import { useToast } from "@/components/ui/toast";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 
 type Project = { assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
@@ -20,6 +24,9 @@ export function ProjetosPanel() {
   const [list, setList] = useState<Project[] | null>(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("recentes");
+  const [toDelete, setToDelete] = useState<Project | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     fetch("/api/projects")
@@ -27,6 +34,17 @@ export function ProjetosPanel() {
       .then(setList)
       .catch(() => setList([]));
   }, []);
+
+  const removeProject = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    const r = await fetch(`/api/projects/${toDelete.id}`, { method: "DELETE" });
+    setDeleting(false);
+    if (!r.ok) return toast("Não foi possível excluir. Tente de novo.");
+    setList((cur) => (cur ?? []).filter((p) => p.id !== toDelete.id));
+    setToDelete(null);
+    toast("Projeto excluído");
+  };
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -58,8 +76,15 @@ export function ProjetosPanel() {
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[18px]">
           {shown.map((p, i) => (
+            <div key={p.id} className="group relative">
+            <button
+              onClick={() => setToDelete(p)} aria-label={`Excluir o projeto ${p.title}`} title="Excluir projeto"
+              className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-bg/80 text-text-2 opacity-0 transition hover:bg-danger/20 hover:text-danger-text focus-visible:opacity-100 group-hover:opacity-100"
+            >
+              <Trash2 size={15} aria-hidden />
+            </button>
             <Link
-              key={p.id} href={`/app/editor/${p.id}`}
+              href={`/app/editor/${p.id}`}
               className="flex animate-alx-up flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left text-text transition hover:-translate-y-0.5 hover:border-accent hover:text-text"
             >
               <Thumb assetId={p.assetId} className="h-[210px]" gradient={gradient(hueOf(p.channelLogin ?? p.id), i * 11 + Math.round(p.durationMs / 1000))}>
@@ -73,9 +98,21 @@ export function ProjetosPanel() {
                 <div className="truncate text-[12.5px] text-text-3">{p.channelLogin ? `@${p.channelLogin} · ` : ""}{when(p.updatedAt)}</div>
               </div>
             </Link>
+            </div>
           ))}
         </div>
       )}
+
+      <Modal open={!!toDelete} onClose={() => !deleting && setToDelete(null)} title="Excluir projeto" className="w-[440px] bg-[#18181b] p-[26px]">
+        <div className="mb-2 font-display text-[22px] font-bold">Excluir este projeto?</div>
+        <p className="mb-[22px] text-text-2">
+          “{toDelete?.title}” some de Projetos e o vídeo do corte é apagado. Não dá para desfazer.
+        </p>
+        <div className="flex justify-end gap-2.5">
+          <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" disabled={deleting} onClick={() => setToDelete(null)}>Cancelar</Button>
+          <Button variant="danger" className="rounded-xl px-6 py-[11px] font-extrabold" disabled={deleting} onClick={() => void removeProject()}>{deleting ? "Excluindo…" : "Excluir de vez"}</Button>
+        </div>
+      </Modal>
       {list !== null && shown.length === 0 && (
         <div className="py-[70px] text-center text-text-2">
           {list.length === 0 ? (

@@ -5,7 +5,7 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { InvalidProjectError } from "@alx/project";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleGetProject, handleListVersions, handleRenameProject, handleRestoreVersion, handleSaveProject } from "../lib/project-routes";
+import { handleDeleteProject, handleGetProject, handleListVersions, handleRenameProject, handleRestoreVersion, handleSaveProject } from "../lib/project-routes";
 import { listVersions, ProjectNotFoundError, RevisionConflictError, restoreVersion, saveProject } from "../lib/projects";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
@@ -183,5 +183,50 @@ describe("renomear projeto", () => {
     expect((await handleRenameProject(await req(u, { title: "x".repeat(121) }), p.id, { pool, secret: SECRET })).status).toBe(422);
     expect((await handleRenameProject(await req(o, { title: "ok" }), p.id, { pool, secret: SECRET })).status).toBe(404);
     expect((await handleRenameProject(new Request("http://x/", { method: "PATCH", body: "{}" }), p.id, { pool, secret: SECRET })).status).toBe(401);
+  });
+});
+
+describe("excluir projeto", () => {
+  const del = async (u: string | null, id: string) => {
+    const headers: Record<string, string> = {};
+    if (u) headers.cookie = `${SESSION_COOKIE}=${await sealSession({ userId: u, role: "user" }, SECRET)}`;
+    return handleDeleteProject(new Request("http://x/", { method: "DELETE", headers }), id, { pool, secret: SECRET });
+  };
+  const withAsset = async (u: string, projectId: string) =>
+    (await pool.query("INSERT INTO assets (project_id, user_id, kind, origin, storage_key) VALUES ($1,$2,'video','live_buffer',$3) RETURNING id", [projectId, u, `cuts/${randomUUID()}.mp4`])).rows[0].id as string;
+
+  it("some da lista (deleted_at) e o vídeo passa a expirar na hora, para o faxineiro apagar", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    const a = await withAsset(u, p.id);
+    expect((await del(u, p.id)).status).toBe(200);
+    expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [p.id])).rows[0].deleted_at).not.toBeNull();
+    const exp = (await pool.query("SELECT expires_at <= now() AS gone FROM assets WHERE id = $1", [a])).rows[0];
+    expect(exp.gone).toBe(true);
+    const got = await handleGetProject(new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${await sealSession({ userId: u, role: "user" }, SECRET)}` } }), p.id, { pool, secret: SECRET });
+    expect(got.status).toBe(404);
+  });
+
+  it("projeto que veio de um corte leva o corte junto (senão ele ficaria aprovado, sem projeto, em Cortes)", async () => {
+    const u = await seedUser(pool);
+    const prof = (await pool.query("INSERT INTO cut_profiles (user_id, name) VALUES ($1,'p') RETURNING id", [u])).rows[0].id;
+    const mon = (await pool.query("INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status) VALUES ($1,'c1','canal','buffer',$2,'stopped') RETURNING id", [u, prof])).rows[0].id;
+    const m = (await pool.query("INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, state) VALUES ($1, now(), now() + interval '30 seconds', now(), 0.8, 'hype', 'buffer', 'approved') RETURNING id", [mon])).rows[0].id;
+    const p = await seedProject(u);
+    await pool.query("UPDATE projects SET moment_id = $2 WHERE id = $1", [p.id, m]);
+    expect((await del(u, p.id)).status).toBe(200);
+    expect((await pool.query("SELECT deleted_at FROM moments WHERE id = $1", [m])).rows[0].deleted_at).not.toBeNull();
+  });
+
+  it("projeto de outro usuário, já excluído, id inválido => 404 sem mexer em nada; sem sessão => 401", async () => {
+    const u = await seedUser(pool);
+    const o = await seedUser(pool);
+    const p = await seedProject(u);
+    expect((await del(o, p.id)).status).toBe(404);
+    expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [p.id])).rows[0].deleted_at).toBeNull();
+    expect((await del(null, p.id)).status).toBe(401);
+    expect((await del(u, "nao-e-uuid")).status).toBe(404);
+    expect((await del(u, p.id)).status).toBe(200);
+    expect((await del(u, p.id)).status).toBe(404);
   });
 });

@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import type { Pool } from "pg";
 import { thumbKey, type S3Like } from "@alx/storage";
 import { extractThumb } from "./thumb";
+import { loudnessPerSecond } from "./loudness";
 import { existingCut, persistCut, probeVideo } from "./persist";
 
 const run = promisify(execFile);
@@ -102,6 +103,9 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
       marginAfterMs: Math.max(0, to - end),
       gapMs, costSeconds: video.durationMs / 1000,
     });
+    // volume de cada segundo: é o gráfico de pico dos cortes que não vêm do chat; sem ele a faixa de ajuste fica sem desenho
+    const volumeDb = await loudnessPerSecond(out, d.ffmpegPath);
+    if (volumeDb.length) await pool.query("UPDATE moments SET signals = signals || jsonb_build_object('volumeDb', $2::jsonb) WHERE id = $1", [momentId, JSON.stringify(volumeDb)]);
     // miniatura do meio do trecho principal; sem ela o cartão cai no degradê, então não derruba o corte
     try {
       const jpg = join(work, "thumb.jpg");

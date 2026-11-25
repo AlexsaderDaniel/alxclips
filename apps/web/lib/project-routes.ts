@@ -54,6 +54,35 @@ export function handleRenameProject(req: Request, projectId: string, d: ProjectD
   });
 }
 
+/**
+ * Exclui o projeto: some da lista e o vídeo passa a expirar na hora (o faxineiro apaga o arquivo). Se o projeto veio de um corte,
+ * o corte vai junto; senão ele ficaria aprovado, sem projeto, em Cortes (mesma regra de "Excluir" na tela de Cortes).
+ */
+export function handleDeleteProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d.secret);
+    if (!isUuid(projectId)) return NOT_FOUND();
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const p = (await client.query("UPDATE projects SET deleted_at = now() WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL RETURNING moment_id", [projectId, s.userId])).rows[0];
+      if (!p) {
+        await client.query("ROLLBACK");
+        return NOT_FOUND();
+      }
+      await client.query("UPDATE assets SET expires_at = now() WHERE project_id = $1 AND deleted_at IS NULL", [projectId]);
+      if (p.moment_id) await client.query("UPDATE moments SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL", [p.moment_id]);
+      await client.query("COMMIT");
+      return json(200, { ok: true });
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  });
+}
+
 export function handleListVersions(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d.secret);
