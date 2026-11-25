@@ -310,11 +310,6 @@ export function MonitoresPanel() {
         </>
       )}
 
-      <div className="mt-9 flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface px-[18px] py-3.5 text-[13px] text-text-3">
-        <span className="min-w-[240px] flex-1"><b className="text-text-2">Clipe oficial do seu canal</b> (opcional): se a live é a sua, conecte o canal para a Twitch criar e entregar o clipe oficial.</span>
-        <a href="/api/auth/connect-channel" className="rounded-[10px] border border-line-2 px-3.5 py-2 font-semibold text-text hover:bg-surface-3 hover:text-text">Conectar meu canal</a>
-      </div>
-
       {idle.length > 0 && (
         <>
           <h2 className="mb-3.5 mt-[34px] font-display text-[19px] font-bold">Parados</h2>
