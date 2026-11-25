@@ -12,8 +12,8 @@ tools\tts\venv\Scripts\python.exe -m pip install piper-tts
 ```
 
 Vozes em `tools/tts/models` (cada voz = `.onnx` + `.onnx.json`, de `https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/<voz>/<qualidade>/`):
-- `pt_BR-faber-medium` (CC0, 60 MB), a que está instalada.
-- Outras em português do Brasil: `cadu/medium` (CC0), `jeff/medium` (CC0), `edresson/low` (CC BY 4.0, pede atribuição).
+- Instaladas (60 MB cada, CC0, todas masculinas): `pt_BR-faber-medium`, `pt_BR-cadu-medium` e `pt_BR-jeff-medium` (esta soa menos clara: o Whisper errou palavras ao transcrevê-la de volta).
+- Não instalada: `edresson/low` (CC BY 4.0, pede atribuição; qualidade baixa).
 
 Para uma voz nova aparecer no site, baixe os dois arquivos para `tools/tts/models` e acrescente a voz em `VOICES` (`apps/web/lib/voice-options.ts`).
 

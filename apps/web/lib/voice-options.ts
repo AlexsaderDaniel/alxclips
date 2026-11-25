@@ -3,7 +3,11 @@
 export type VoiceOption = { id: string; label: string; hint: string };
 
 /** Vozes locais de rascunho (Piper), em português do Brasil. O `id` é o nome do modelo em tools/tts/models. */
-export const VOICES: VoiceOption[] = [{ id: "pt_BR-faber-medium", label: "Faber", hint: "masculina" }];
+export const VOICES: VoiceOption[] = [
+  { id: "pt_BR-faber-medium", label: "Faber", hint: "masculina" },
+  { id: "pt_BR-cadu-medium", label: "Cadu", hint: "masculina" },
+  { id: "pt_BR-jeff-medium", label: "Jeff", hint: "masculina" },
+];
 
 /** Limite de texto por pedido (rascunho local; a voz premium terá os limites e o preço dela). */
 export const MAX_CHARS = 1000;
