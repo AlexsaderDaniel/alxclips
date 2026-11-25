@@ -15,8 +15,7 @@ import { attachTranslator } from "@/lib/editor-translate";
 import { attachUx, projectDetails } from "@/lib/editor-ux";
 import { fetchPlugin, loadPlugins } from "@/lib/editor-plugins";
 import { EditorTour } from "@/components/editor/editor-tour";
-import { AiCutter } from "@/components/editor/ai-cutter";
-import { FormatPanel } from "@/components/editor/format-panel";
+import { AiCutter } from "@/components/editor/ai-cutter";import { FormatPanel } from "@/components/editor/format-panel";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
 type Props = {

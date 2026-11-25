@@ -1,0 +1,121 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Download, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
+import { createProjectWithVoice, formatSeconds, requestVoice, voiceFileName } from "@/lib/voice-client";
+import { MAX_CHARS, VOICES } from "@/lib/voice-options";
+
+type Made = { id: number; text: string; voiceLabel: string; durationMs: number; blob: Blob; url: string; name: string };
+
+/** Página "Voz IA": o roteiro vira voz. O áudio fica na lista (só nesta visita): ouvir, baixar ou levar para um projeto novo. */
+export function VozPanel() {
+  const router = useRouter();
+  const toast = useToast();
+  const [text, setText] = useState("");
+  const [voice, setVoice] = useState(VOICES[0]!.id);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [list, setList] = useState<Made[]>([]);
+  const [sending, setSending] = useState<number | null>(null);
+  const urls = useRef<string[]>([]);
+  const seq = useRef(0);
+
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  async function generate() {
+    setError(null);
+    setBusy(true);
+    try {
+      const { blob, durationMs } = await requestVoice(text, voice);
+      const url = URL.createObjectURL(blob);
+      urls.current.push(url);
+      const made: Made = { id: ++seq.current, text: text.trim(), voiceLabel: VOICES.find((v) => v.id === voice)?.label ?? voice, durationMs, blob, url, name: voiceFileName() };
+      setList((l) => [made, ...l]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível gerar a voz.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toProject(m: Made) {
+    setSending(m.id);
+    try {
+      router.push(`/app/editor/${await createProjectWithVoice(m.blob, m.durationMs, m.name)}`);
+    } catch (e) {
+      setSending(null);
+      toast(e instanceof Error ? e.message : "Não foi possível criar o projeto.");
+    }
+  }
+
+  function remove(m: Made) {
+    URL.revokeObjectURL(m.url);
+    setList((l) => l.filter((x) => x.id !== m.id));
+  }
+
+  return (
+    <div className="mx-auto max-w-[900px] px-10 pb-16 pt-11">
+      <h1 className="m-0 font-display text-[32px] font-extrabold tracking-[-0.025em]">Voz IA</h1>
+      <p className="mb-6 mt-1.5 max-w-[620px] text-text-2">Escreva o roteiro e escolha a voz. É uma voz de rascunho, gerada no seu computador; a voz premium chega no lançamento.</p>
+
+      <div className="rounded-[22px] border border-line bg-surface p-6">
+        <label htmlFor="roteiro" className="mb-2 block text-[13px] font-bold uppercase tracking-wide text-text-3">Roteiro</label>
+        <textarea
+          id="roteiro" value={text} onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))} rows={7} disabled={busy}
+          placeholder="Ex.: Fala, pessoal! Esse foi o melhor momento da live de hoje. Você não vai acreditar no que aconteceu no final."
+          className="w-full resize-y rounded-[14px] border-[1.5px] border-line-2 bg-bg px-4 py-3.5 text-[16px] leading-relaxed outline-none focus:border-accent disabled:opacity-60"
+        />
+        <div className="mb-5 mt-1.5 text-right text-[12px] text-text-3">{text.length}/{MAX_CHARS} letras</div>
+
+        <div className="mb-2 text-[13px] font-bold uppercase tracking-wide text-text-3">Voz</div>
+        <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label="Voz">
+          {VOICES.map((v) => (
+            <button key={v.id} type="button" role="radio" aria-checked={voice === v.id} onClick={() => setVoice(v.id)} disabled={busy}
+              className={cn("rounded-xl border-[1.5px] px-3.5 py-3 text-left transition", voice === v.id ? "border-accent bg-accent/10" : "border-line bg-bg hover:bg-surface-3")}>
+              <div className="font-bold">{v.label}</div>
+              <div className="text-[12px] text-text-3">{v.hint}</div>
+            </button>
+          ))}
+        </div>
+
+        {error && <p role="alert" className="mt-4 font-medium text-danger-text">{error}</p>}
+        <div className="mt-5 flex items-center gap-4">
+          <Button variant="primary" className="rounded-xl px-7 py-3 text-[15px] font-extrabold" disabled={busy || text.trim() === ""} onClick={() => void generate()}>
+            {busy ? "Gerando a voz…" : "Gerar voz"}
+          </Button>
+          {busy && <span className="text-[13px] text-text-3">Costuma levar alguns segundos.</span>}
+        </div>
+      </div>
+
+      {list.length > 0 && (
+        <>
+          <div className="mb-3 mt-8 flex items-baseline justify-between">
+            <h2 className="font-display text-[19px] font-bold">Vozes geradas</h2>
+            <span className="text-[12.5px] text-text-3">Ficam aqui só até você sair da página: baixe ou leve para um projeto.</span>
+          </div>
+          <div className="flex flex-col gap-3">
+            {list.map((m) => (
+              <div key={m.id} className="animate-alx-up rounded-2xl border border-line bg-surface p-4">
+                <div className="mb-2.5 flex items-center gap-2.5">
+                  <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-[12px] font-bold text-accent-soft">{m.voiceLabel}</span>
+                  <span className="font-mono text-[12.5px] text-text-3">{formatSeconds(m.durationMs)}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13.5px] text-text-2">{m.text}</span>
+                  <button type="button" onClick={() => remove(m)} aria-label="Remover esta voz" title="Remover" className="flex h-8 w-8 items-center justify-center rounded-full text-text-3 hover:bg-danger/15 hover:text-danger-text"><Trash2 size={15} aria-hidden /></button>
+                </div>
+                <audio controls src={m.url} className="mb-3 w-full" />
+                <div className="flex gap-2.5">
+                  <a href={m.url} download={m.name} className="inline-flex items-center gap-2 rounded-[10px] border border-line-2 px-3.5 py-2 text-[13.5px] font-semibold text-text hover:bg-surface-3 hover:text-text"><Download size={15} aria-hidden />Baixar</a>
+                  <Button variant="secondary" disabled={sending !== null} onClick={() => void toProject(m)}>{sending === m.id ? "Criando o projeto…" : "Criar projeto com esta voz"}</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
