@@ -1,12 +1,13 @@
 import { Hand, Laugh, MessageSquare, Volume2, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { scoreColor } from "./clip-card";
 
 const ICON: Record<string, LucideIcon> = { chat_spike: MessageSquare, laughter: Laugh, hype: Volume2, scream: Volume2, manual: Hand };
 const TITLE: Record<string, string> = { chat_spike: "Pico de chat", laughter: "Risada coletiva", hype: "Pico de volume", scream: "Grito no áudio", manual: "Corte manual" };
 
-const KEYS = [
-  { k: "A", l: "Aprovar" },
-  { k: "D", l: "Descartar" },
+const KEYS: { k: string; l: string; act?: "approve" | "discard" }[] = [
+  { k: "A", l: "Aprovar", act: "approve" },
+  { k: "D", l: "Descartar", act: "discard" },
   { k: "J", l: "Próximo" },
   { k: "K", l: "Anterior" },
   { k: "Espaço", l: "Reproduzir" },
@@ -21,7 +22,7 @@ function scoreNote(reason: string): string | null {
 }
 
 /** Por que a IA marcou este momento, o que a pontuação quer dizer e os atalhos: um cartão vertical, feito para ficar ao lado da prévia. */
-export function WhyCard({ reason, score, detail }: { reason: string; score: number; detail: string }) {
+export function WhyCard({ reason, score, detail, onApprove, onDiscard }: { reason: string; score: number; detail: string; onApprove?: () => void; onDiscard?: () => void }) {
   const Icon = ICON[reason] ?? MessageSquare;
   const note = scoreNote(reason);
   return (
@@ -51,12 +52,25 @@ export function WhyCard({ reason, score, detail }: { reason: string; score: numb
       )}
 
       <ul className="grid grid-cols-2 gap-x-3 gap-y-3 border-t border-line pt-4 text-[12.5px] text-text-2" aria-label="Atalhos do teclado">
-        {KEYS.map((k) => (
-          <li key={k.k} className="flex items-center gap-2.5">
-            <kbd className="min-w-[40px] rounded-md border border-b-2 border-line-2 bg-surface-3 px-1.5 py-px text-center font-mono text-[11px] text-text">{k.k}</kbd>
-            {k.l}
-          </li>
-        ))}
+        {KEYS.map((k) => {
+          const keycap = <kbd className="min-w-[40px] rounded-md border border-b-2 border-line-2 bg-surface-3 px-1.5 py-px text-center font-mono text-[11px] text-text">{k.k}</kbd>;
+          if (!k.act) return <li key={k.k} className="flex items-center gap-2.5">{keycap}{k.l}</li>;
+          // Aprovar e Descartar são botões (clicáveis) e também atalhos de teclado
+          const onClick = k.act === "approve" ? onApprove : onDiscard;
+          return (
+            <li key={k.k}>
+              <button
+                onClick={onClick} disabled={!onClick}
+                className={cn(
+                  "-mx-1.5 -my-1 flex w-[calc(100%+12px)] items-center gap-2.5 rounded-lg px-1.5 py-1 text-left font-semibold transition disabled:cursor-default disabled:font-normal disabled:opacity-45",
+                  k.act === "approve" ? "enabled:text-success-text enabled:hover:bg-success/15" : "enabled:hover:bg-danger/10 enabled:hover:text-danger-text",
+                )}
+              >
+                {keycap}{k.l}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </aside>
   );

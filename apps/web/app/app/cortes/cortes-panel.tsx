@@ -12,7 +12,7 @@ import { useMe } from "@/components/app-shell";
 import { ChevronDown, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
 import type { Project } from "@alx/project";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
-import { Button, Kbd } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
@@ -467,16 +467,6 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                   <Undo2 size={16} aria-hidden /> Restaurar
                 </button>
               )}
-              {(selected.state === "pending" || selected.state === "expired" || selected.state === "approved") && (
-                <button onClick={askDiscard} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
-                  Descartar <Kbd className="hidden 2xl:inline-block">D</Kbd>
-                </button>
-              )}
-              {canApprove && (
-                <button onClick={() => decide("approve")} className="flex items-center gap-[9px] rounded-xl bg-success px-[18px] py-2.5 font-extrabold text-[#06210f] hover:bg-success-text active:translate-y-px">
-                  ✓ Aprovar <Kbd className="hidden border-0 bg-[#06210f]/20 text-[#06210f] 2xl:inline-block">A</Kbd>
-                </button>
-              )}
               {selected.assetId && selected.state !== "expired" && (selected.state === "pending" || selected.state === "approved") && (
                 <>
                   <button
@@ -503,7 +493,10 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               />
               {/* o cartão tem a mesma altura da prévia e reparte o conteúdo (motivo, pontuação, atalhos); rola por dentro só se faltar altura */}
               <div className="flex self-stretch">
-                <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats && unit === "msgs", stats?.base ?? 0, stats?.peak ?? 0)} />
+                <WhyCard reason={selected.reason} score={scoreOf(selected)} detail={whyDetail(selected.reason, !!stats && unit === "msgs", stats?.base ?? 0, stats?.peak ?? 0)}
+                  onApprove={canApprove ? () => decide("approve") : undefined}
+                  onDiscard={selected.state === "pending" || selected.state === "expired" || selected.state === "approved" ? askDiscard : undefined}
+                />
               </div>
             </div>
 
