@@ -45,7 +45,7 @@ export function MonthsChart({ months, current }: { months: MonthPoint[]; current
         <span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-[3px]" style={{ background: COST }} />Custo</span>
       </div>
       <div className="relative rounded-card border border-line bg-surface px-3 pb-2 pt-3">
-        <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Receita e custo dos últimos ${months.length} meses. Os valores estão na tabela abaixo.`}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Receita e custo dos últimos ${months.length} meses. ${months.map((m) => `${m.full}: receita ${brl(m.revenueBrl)}, custo ${brl(m.costBrl)}, margem ${brl(m.marginBrl)}`).join("; ")}.`}>
           {ticksFor(max).map((t) => (
             <g key={t}>
               <line x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} stroke="#2c2c32" strokeWidth={1} strokeDasharray={t === 0 ? undefined : "3 4"} />

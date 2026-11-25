@@ -90,20 +90,6 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           current={month}
           months={history.map((m, i) => ({ month: m, short: monthShort(m), full: monthLabel(m), revenueBrl: past[i]!.revenueMinor / 100, costBrl: microUsdToBrlMinor(past[i]!.costMicroUsd) / 100, marginBrl: past[i]!.marginMinor / 100 })).reverse()}
         />
-        <div className="mt-4" />
-        <DataTable columns={[{ label: "Mês" }, { label: "Receita", numeric: true }, { label: "Custo (est.)", numeric: true }, { label: "Margem (est.)", numeric: true }]}>
-          {history.map((m, i) => {
-            const p = past[i]!;
-            return (
-              <Tr key={m} bad={p.marginMinor < 0}>
-                <Td className="first-letter:uppercase">{m === month ? <b>{monthLabel(m)}</b> : <Link href={`/admin/financeiro?mes=${m}`}>{monthLabel(m)}</Link>}</Td>
-                <Td numeric>{formatBrl(p.revenueMinor)}</Td>
-                <Td numeric muted>{formatBrl(microUsdToBrlMinor(p.costMicroUsd))}</Td>
-                <Td numeric><b className={p.marginMinor < 0 ? "text-danger-text" : "text-success-text"}>{formatBrl(p.marginMinor)}</b></Td>
-              </Tr>
-            );
-          })}
-        </DataTable>
       </div>
     </AdminPage>
   );
