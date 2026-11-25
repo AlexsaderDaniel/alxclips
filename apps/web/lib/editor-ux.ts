@@ -72,6 +72,8 @@ export function uxCss(): string {
 .alx-details dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin: 0; font-size: 12px; }
 .alx-details dt { color: var(--fg-3); white-space: nowrap; }
 .alx-details dd { margin: 0; color: var(--fg); text-align: right; overflow-wrap: anywhere; }
+/* selo "Amostra" das miniaturas: a imagem de exemplo é proposital, não precisa avisar */
+[data-preview-badge="sample"] { display: none !important; }
 /* chave "Prévia com exemplo" do painel de efeitos */
 .alx-preview-toggle { display: flex; align-items: center; gap: 8px; margin: 2px 12px 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); color: var(--fg-2); font-size: 12px; font-weight: 600; cursor: pointer; width: calc(100% - 24px); text-align: left; }
 .alx-preview-toggle:hover { color: var(--fg); background: var(--bg-3); }

@@ -84,6 +84,10 @@ describe("uxCss", () => {
     expect(uxCss()).toContain(".alx-preview-toggle");
   });
 
+  it("esconde o selo Amostra das miniaturas dos efeitos", () => {
+    expect(uxCss()).toMatch(/\[data-preview-badge="sample"\]\s*\{\s*display:\s*none\s*!important/);
+  });
+
   it("esconde a barra de menus (Arquivo, Editar...) e o botão de menu compacto: as abas do trilho já cobrem o que se usa", () => {
     expect(uxCss()).toMatch(/\.workspace-menu\b[^{]*\{[^}]*display:\s*none\s*!important/);
     expect(uxCss()).toMatch(/\.workspace-compact-menu\b[^{]*\{[^}]*display:\s*none\s*!important/);
