@@ -9,7 +9,9 @@ import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { WhyCard } from "@/components/cortes/why-card";
 import { TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
-import { ChevronDown, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
+import { ChevronDown, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
+import type { Project } from "@alx/project";
+import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
@@ -46,7 +48,7 @@ function whyDetail(reason: string, hasChat: boolean, base: number, peak: number)
 export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const router = useRouter();
   const toast = useToast();
-  const { refresh } = useMe();
+  const { me, refresh } = useMe();
   const [all, setAll] = useState<Moment[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("pending");
@@ -59,6 +61,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const [playT, setPlayT] = useState(0);
   const [confirmDel, setConfirmDel] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [exportFor, setExportFor] = useState<{ projectId: string; name: string; doc: Project } | null>(null);
+  const exporter = useRef<ExportDialogHandle>(null);
   const player = useRef<PlayerHandle>(null);
   const latestId = useRef<string | null>(null);
   const tabRef = useRef(tab);
@@ -263,6 +267,24 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     refresh();
   };
 
+  /** Baixar sem abrir o editor: mesma janela de exportação do editor (estimativa, créditos e MP4). Também aprova o corte, que é o que cria o projeto. */
+  const downloadCut = async () => {
+    if (!selected) return;
+    if (changed) await new Promise((r) => setTimeout(r, 900)); // deixa o ajuste de início e fim terminar de salvar
+    const a = await fetch(`/api/moments/${selected.id}/approve`, { method: "POST" });
+    const ab = (await a.json().catch(() => ({}))) as { projectId?: string; error?: string };
+    if (!a.ok || !ab.projectId) return toast(ab.error ?? "Não foi possível preparar o download.");
+    const p = await fetch(`/api/projects/${ab.projectId}`);
+    if (!p.ok) return toast("Não foi possível preparar o download.");
+    const { doc } = (await p.json()) as { doc: Project };
+    setAll((cur) => cur.map((m) => (m.id === selected.id && m.state === "pending" ? { ...m, state: "approved" } : m)));
+    setExportFor({ projectId: ab.projectId, name: `@${selected.channelLogin ?? "corte"}`, doc });
+  };
+  // abre a janela quando o projeto chega (cada clique traz um objeto novo)
+  useEffect(() => {
+    if (exportFor) exporter.current?.open();
+  }, [exportFor]);
+
   const openEditor = async (id: string) => {
     const r = await fetch(`/api/moments/${id}/approve`, { method: "POST" });
     const b = (await r.json().catch(() => ({}))) as { projectId?: string; error?: string };
@@ -380,12 +402,20 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 </button>
               )}
               {selected.assetId && selected.state !== "expired" && (selected.state === "pending" || selected.state === "approved") && (
-                <button
-                  onClick={() => void openEditor(selected.id)} title="Abre o corte no editor. Para baixar o MP4, é lá que você exporta (usa créditos)."
-                  className="flex items-center gap-2 rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px"
-                >
-                  <Pencil size={16} aria-hidden /> Editar e baixar
-                </button>
+                <>
+                  <button
+                    onClick={() => void downloadCut()} title="Exporta o corte em MP4 sem abrir o editor (usa créditos)."
+                    className="flex items-center gap-2 rounded-xl border border-line-2 px-[18px] py-2.5 font-bold hover:bg-surface-2 active:translate-y-px"
+                  >
+                    <Download size={16} aria-hidden /> Baixar
+                  </button>
+                  <button
+                    onClick={() => void openEditor(selected.id)} title="Abre o corte no editor para ajustar antes de exportar."
+                    className="flex items-center gap-2 rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px"
+                  >
+                    <Pencil size={16} aria-hidden /> Editar
+                  </button>
+                </>
               )}
             </div>
 
@@ -419,6 +449,13 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           </>
         )}
       </section>
+
+      {exportFor && (
+        <ExportDialog
+          ref={exporter} projectId={exportFor.projectId} name={exportFor.name} getProject={() => exportFor.doc}
+          waitSaved={async () => undefined} balance={me?.credits ?? null} onSpent={refresh}
+        />
+      )}
 
       <Modal open={confirmDel && !!selected} onClose={() => !deleting && setConfirmDel(false)} title="Excluir corte" className="w-[440px] bg-[#18181b] p-[26px]">
         <div className="mb-2 font-display text-[22px] font-bold">Excluir este corte?</div>
