@@ -55,7 +55,7 @@ export const PT: Record<string, string> = {
   "Maximize timeline": "Maximizar a linha do tempo", "Keyboard shortcuts": "Atalhos do teclado",
   Workspaces: "Áreas de trabalho", "Save as new workspace…": "Salvar como nova área de trabalho…", "Reset workspace": "Redefinir a área de trabalho",
   "Update saved workspace": "Atualizar a área de trabalho salva", "Editor tour": "Tour do editor", "Animation & effects tour": "Tour de animação e efeitos",
-  Documentation: "Documentação", "Report an issue": "Informar um problema", "About OpenReel": "Sobre o OpenReel",
+  Documentation: "Documentação", "Report an issue": "Informar um problema", "About OpenReel": "Sobre o ALXclips", OpenReel: "ALXclips",
 
   // painel do projeto
   Project: "Projeto", Stock: "Banco de mídia", Recordings: "Gravações", Import: "Importar", All: "Tudo", Video: "Vídeo", Audio: "Áudio", Images: "Imagens",

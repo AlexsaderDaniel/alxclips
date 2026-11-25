@@ -9,6 +9,7 @@ import { ExportDialog, type ExportDialogHandle } from "@/components/editor/expor
 import { VersionsMenu } from "@/components/editor/versions-menu";
 import { useToast } from "@/components/ui/toast";
 import { assetFromUpload, capturePicks, newMediaItems, takePick } from "@/lib/editor-import";
+import { attachTheme } from "@/lib/editor-theme";
 import { attachTranslator } from "@/lib/editor-translate";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
@@ -137,14 +138,14 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
 
   const dot = status.startsWith("Salvando") ? "bg-warning" : status.startsWith("Salvo") ? "bg-success" : status.startsWith("Carregando") ? "bg-text-3" : "bg-danger";
 
-  // o OpenReel é uma dependência isolada: a tradução e a captura de arquivos importados são feitas por fora (iframe da mesma origem)
+  // o OpenReel é uma dependência isolada: tema, nome, tradução e captura de arquivos importados são feitos por fora (iframe da mesma origem)
   const stopHooks = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => stopHooks.current?.(), []);
   const onEditorLoad = () => {
     stopHooks.current?.();
     const doc = frame.current?.contentDocument;
     if (!doc?.body) return;
-    const stops = [capturePicks(doc, (files) => (picks.current = [...picks.current, ...files].slice(-50)))];
+    const stops = [attachTheme(doc), capturePicks(doc, (files) => (picks.current = [...picks.current, ...files].slice(-50)))];
     if (!new URLSearchParams(window.location.search).has("sem-traducao")) stops.push(attachTranslator(doc)); // ?sem-traducao=1 mostra o editor em inglês
     stopHooks.current = () => stops.forEach((stop) => stop());
   };
