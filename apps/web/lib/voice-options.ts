@@ -10,7 +10,7 @@ export const VOICES: VoiceOption[] = [
 ];
 
 /** Frase das amostras: a pessoa ouve cada voz antes de gerar o roteiro (de graça, sem gastar créditos). */
-export const SAMPLE_TEXT = "Fala, pessoal! Esse foi o melhor momento da live de hoje.";
+export const SAMPLE_TEXT = "Olá, essa é a minha voz.";
 
 /** Arquivo público da amostra de uma voz (gerado por scripts/make-voice-samples.ts). */
 export const sampleUrl = (voiceId: string): string => `/voice-samples/${voiceId}.mp3`;
