@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Download, Trash2 } from "lucide-react";
+import { Download, Play, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { createProjectWithVoice, formatSeconds, requestVoice, voiceFileName } from "@/lib/voice-client";
-import { MAX_CHARS, VOICES } from "@/lib/voice-options";
+import { MAX_CHARS, sampleUrl, VOICES } from "@/lib/voice-options";
 
 type Made = { id: number; text: string; voiceLabel: string; durationMs: number; blob: Blob; url: string; name: string };
 
@@ -25,6 +25,21 @@ export function VozPanel() {
   const seq = useRef(0);
 
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  // amostra de cada voz (arquivo pronto, de graça): uma por vez; clicar de novo para
+  const [playing, setPlaying] = useState<string | null>(null);
+  const sample = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => () => sample.current?.pause(), []);
+  function toggleSample(id: string) {
+    sample.current?.pause();
+    if (playing === id) return setPlaying(null);
+    const a = new Audio(sampleUrl(id));
+    a.onended = () => setPlaying((p) => (p === id ? null : p));
+    a.onerror = () => setPlaying(null);
+    sample.current = a;
+    setPlaying(id);
+    void a.play().catch(() => setPlaying(null));
+  }
 
   async function generate() {
     setError(null);
@@ -71,14 +86,22 @@ export function VozPanel() {
         />
         <div className="mb-5 mt-1.5 text-right text-[12px] text-text-3">{text.length}/{MAX_CHARS} letras</div>
 
-        <div className="mb-2 text-[13px] font-bold uppercase tracking-wide text-text-3">Voz</div>
-        <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label="Voz">
+        <div className="mb-2 flex items-baseline justify-between">
+          <span className="text-[13px] font-bold uppercase tracking-wide text-text-3">Voz</span>
+          <span className="text-[12px] text-text-3">Ouvir a amostra é de graça.</span>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Voz">
           {VOICES.map((v) => (
-            <button key={v.id} type="button" role="radio" aria-checked={voice === v.id} onClick={() => setVoice(v.id)} disabled={busy}
-              className={cn("rounded-xl border-[1.5px] px-3.5 py-3 text-left transition", voice === v.id ? "border-accent bg-accent/10" : "border-line bg-bg hover:bg-surface-3")}>
-              <div className="font-bold">{v.label}</div>
-              <div className="text-[12px] text-text-3">{v.hint}</div>
-            </button>
+            <div key={v.id} className={cn("flex items-stretch overflow-hidden rounded-xl border-[1.5px] transition", voice === v.id ? "border-accent bg-accent/10" : "border-line bg-bg")}>
+              <button type="button" role="radio" aria-checked={voice === v.id} onClick={() => setVoice(v.id)} disabled={busy} className="min-w-0 flex-1 px-3.5 py-3 text-left hover:bg-white/[.03]">
+                <div className="font-bold">{v.label}</div>
+                <div className="text-[12px] text-text-3">{v.hint}</div>
+              </button>
+              <button type="button" onClick={() => toggleSample(v.id)} aria-label={playing === v.id ? `Parar a amostra da voz ${v.label}` : `Ouvir a amostra da voz ${v.label}`} title="Ouvir a amostra (de graça)"
+                className="flex w-12 flex-none items-center justify-center border-l border-line text-text-2 hover:bg-white/[.06] hover:text-text">
+                {playing === v.id ? <Square size={15} aria-hidden /> : <Play size={16} aria-hidden />}
+              </button>
+            </div>
           ))}
         </div>
 

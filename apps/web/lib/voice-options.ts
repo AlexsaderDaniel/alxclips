@@ -9,6 +9,12 @@ export const VOICES: VoiceOption[] = [
   { id: "pt_BR-jeff-medium", label: "Jeff", hint: "masculina" },
 ];
 
+/** Frase das amostras: a pessoa ouve cada voz antes de gerar o roteiro (de graça, sem gastar créditos). */
+export const SAMPLE_TEXT = "Fala, pessoal! Esse foi o melhor momento da live de hoje.";
+
+/** Arquivo público da amostra de uma voz (gerado por scripts/make-voice-samples.ts). */
+export const sampleUrl = (voiceId: string): string => `/voice-samples/${voiceId}.mp3`;
+
 /** Limite de texto por pedido (rascunho local; a voz premium terá os limites e o preço dela). */
 export const MAX_CHARS = 1000;
 
