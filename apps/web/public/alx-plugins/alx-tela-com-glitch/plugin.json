@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "id": "alx-tela-com-glitch",
+  "name": "Tela com glitch",
+  "version": "1.0.0",
+  "category": "Distort",
+  "author": "ALXclips",
+  "description": "Retângulos da tela se deslocam, trocam de cor ou invertem, e uma linha de rasgo corta a imagem. Mais gráfico que a Falha digital.",
+  "timeDriven": true,
+  "parameters": [
+    { "key": "amount", "label": "Intensidade", "type": "float", "min": 0, "max": 1, "step": 0.01, "default": 0.6 },
+    { "key": "rate", "label": "Trocas por segundo", "type": "float", "min": 1, "max": 30, "step": 1, "default": 10 },
+    { "key": "cols", "label": "Colunas de blocos", "type": "float", "min": 2, "max": 30, "step": 1, "default": 9 },
+    { "key": "rows", "label": "Linhas de blocos", "type": "float", "min": 2, "max": 30, "step": 1, "default": 6 }
+  ],
+  "shader": { "file": "shader.wgsl" }
+}

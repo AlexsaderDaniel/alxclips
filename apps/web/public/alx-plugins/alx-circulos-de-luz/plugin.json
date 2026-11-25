@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "id": "alx-circulos-de-luz",
+  "name": "Círculos de luz",
+  "version": "1.0.0",
+  "category": "Creative",
+  "author": "ALXclips",
+  "description": "Círculos de luz suaves (bokeh) flutuam devagar sobre a imagem, em três camadas de tamanhos diferentes.",
+  "timeDriven": true,
+  "parameters": [
+    { "key": "amount", "label": "Intensidade", "type": "float", "min": 0, "max": 1, "step": 0.01, "default": 0.6 },
+    { "key": "density", "label": "Quantidade", "type": "float", "min": 2, "max": 14, "step": 0.5, "default": 6 },
+    { "key": "speed", "label": "Velocidade", "type": "float", "min": 0, "max": 4, "step": 0.1, "default": 1 },
+    { "key": "tint", "label": "Cor", "type": "color", "default": "#ffe2a8" }
+  ],
+  "shader": { "file": "shader.wgsl" }
+}

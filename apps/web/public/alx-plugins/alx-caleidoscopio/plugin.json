@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "id": "alx-caleidoscopio",
+  "name": "Caleidoscópio",
+  "version": "1.0.0",
+  "category": "Distort",
+  "author": "ALXclips",
+  "description": "Espelha a imagem em fatias em volta do centro, como um caleidoscópio, e gira devagar.",
+  "timeDriven": true,
+  "parameters": [
+    { "key": "blend", "label": "Mistura com a imagem original", "type": "float", "min": 0, "max": 1, "step": 0.01, "default": 1 },
+    { "key": "segments", "label": "Fatias", "type": "int", "min": 2, "max": 16, "step": 1, "default": 6 },
+    { "key": "spin", "label": "Giro", "type": "float", "min": -1, "max": 1, "step": 0.01, "default": 0.1 },
+    { "key": "zoom", "label": "Tamanho", "type": "float", "min": 0.4, "max": 3, "step": 0.05, "default": 1 }
+  ],
+  "shader": { "file": "shader.wgsl" }
+}

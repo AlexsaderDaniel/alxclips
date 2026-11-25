@@ -12,6 +12,7 @@ describe("efeitos do ALXclips (plugins do editor)", () => {
     expect(bundles.map((b) => b.id)).toEqual([
       "alx-falha-digital", "alx-ruido-vhs", "alx-tremor-impacto", "alx-flash-dourado",
       "alx-corte-neon", "alx-pixels-piscando", "alx-distorcao-fluida", "alx-batida-pulsante", "alx-raios-de-luz", "alx-moldura-crt",
+      "alx-sinal-ruidoso", "alx-roda-de-aura", "alx-brilho-espiral", "alx-tela-com-glitch", "alx-caleidoscopio", "alx-relampago", "alx-circulos-de-luz", "alx-redemoinho", "alx-revolta-grunge",
     ]);
     for (const b of bundles) {
       expect(Object.keys(b.files).sort(), b.id).toEqual(["plugin.json", "shader.wgsl"]);
