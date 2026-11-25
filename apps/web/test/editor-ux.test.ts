@@ -76,4 +76,9 @@ describe("uxCss", () => {
     expect(css).not.toMatch(/\.editor-rail[^{]*\{[^}]*width/);
     expect(css).toContain('[data-alx-adv="1"]');
   });
+
+  it("esconde a barra de menus (Arquivo, Editar...) e o botão de menu compacto: as abas do trilho já cobrem o que se usa", () => {
+    expect(uxCss()).toMatch(/\.workspace-menu\b[^{]*\{[^}]*display:\s*none\s*!important/);
+    expect(uxCss()).toMatch(/\.workspace-compact-menu\b[^{]*\{[^}]*display:\s*none\s*!important/);
+  });
 });

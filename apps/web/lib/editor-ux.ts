@@ -56,6 +56,8 @@ export function uxCss(): string {
 .workspace-rail button[data-alx-label]::after { content: attr(data-alx-label); font-size: 9.5px; font-weight: 600; line-height: 1; letter-spacing: -0.01em; color: var(--fg-3); white-space: nowrap; }
 .workspace-rail button[data-alx-label][aria-pressed="true"]::after, .workspace-rail button[data-alx-label]:hover::after { color: var(--fg); }
 .workspace-rail button[data-alx-label].alx-more { color: var(--fg-3); font-size: 18px; line-height: 1; }
+/* sem a barra de menus (Arquivo, Editar, Clipe...): as abas do trilho cobrem o que se usa, e o salvamento e a exportação são do ALXclips */
+.workspace-menu, .workspace-compact-menu { display: none !important; }
 /* o que é avançado fica escondido até apertar "Mais" / "Avançado" */
 [data-alx-adv="1"] { display: none !important; }
 [data-alx-open="1"] [data-alx-adv="1"], [data-alx-open="1"][data-alx-adv="1"] { display: inline-flex !important; }
