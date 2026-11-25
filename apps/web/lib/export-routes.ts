@@ -1,4 +1,5 @@
 import { createExport, exportDownload, exportStatus, type ExportDeps } from "@alx/exports";
+import { ASPECTS, EXPORT_QUALITIES, type Aspect, type ExportQuality } from "@alx/project";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
 
@@ -19,9 +20,12 @@ export function handleCreateExport(req: Request, projectId: string, d: ExportRou
   return guard(async () => {
     const s = await requireUser(req, d.secret);
     if (!isUuid(projectId)) return json(404, { error: ERRORS.not_found!.text });
-    const aspect = (await readJson(req))?.aspect;
-    if (aspect !== "9:16" && aspect !== "16:9") return json(422, { error: "Escolha o formato 9:16 ou 16:9." });
-    const r = await createExport(d, s.userId, projectId, aspect);
+    const body = await readJson(req);
+    const aspect = body?.aspect as Aspect;
+    if (!ASPECTS.includes(aspect)) return json(422, { error: "Escolha o formato 9:16, 16:9, 1:1 ou 4:5." });
+    const quality = body?.quality as ExportQuality | undefined;
+    if (quality !== undefined && !EXPORT_QUALITIES.includes(quality)) return json(422, { error: "Escolha a qualidade rápida, equilibrada ou alta." });
+    const r = await createExport(d, s.userId, projectId, aspect, quality);
     if (!r.ok) {
       const e = ERRORS[r.error] ?? { status: 400, text: "Não foi possível exportar." };
       return json(e.status, { error: e.text, code: r.error });

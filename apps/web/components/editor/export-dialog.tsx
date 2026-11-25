@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { mmss } from "@/lib/gradient";
+import { ASPECT_OPTIONS, formatSummary, QUALITY_OPTIONS, readQuality } from "@/lib/export-format";
 
 type Phase =
   | { k: "idle" }
@@ -22,7 +23,6 @@ export type ExportDialogHandle = { open: () => void };
 
 const STEP = (pct = 0) => (pct < 30 ? "Preparando cenas…" : pct < 60 ? "Renderizando vídeo…" : pct < 85 ? "Gravando legendas…" : "Finalizando o MP4…");
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "corte";
-const FORMATS = [{ v: "9:16", sub: "Shorts, Reels, TikTok" }, { v: "16:9", sub: "YouTube, horizontal" }];
 
 function Icon({ tone, children }: { tone: "success" | "warning" | "danger"; children: React.ReactNode }) {
   const cls = { success: "bg-success/15 text-success-text", warning: "bg-warning/15 text-warning", danger: "bg-danger/15 text-[#ff8f8f]" }[tone];
@@ -64,7 +64,7 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
 
   async function start(estimate: number) {
     await waitSaved(); // exporta a revisão que a pessoa está vendo
-    const res = await fetch(`/api/projects/${projectId}/exports`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ aspect: getProject().format.aspect }) });
+    const res = await fetch(`/api/projects/${projectId}/exports`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ aspect: getProject().format.aspect, quality: readQuality() }) });
     const body = await res.json().catch(() => ({}));
     if (res.status === 402) return setPhase({ k: "nocredit", estimate });
     if (!res.ok) return setPhase({ k: "fail", message: body.error ?? "Não foi possível exportar." });
@@ -88,7 +88,9 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
     }, 1500);
   }
 
-  const aspect = getProject().format.aspect;
+  const format = getProject().format;
+  const aspect = format.aspect;
+  const quality = open ? QUALITY_OPTIONS.find((q) => q.v === readQuality())?.label : undefined;
   const { ms } = open ? estimateNow() : { ms: 0 };
 
   return (
@@ -97,19 +99,20 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
         <>
           <Title>Exportar corte</Title>
           <div className="mb-2 mt-[18px] text-[12.5px] font-semibold text-text-2">Formato</div>
-          <div className="mb-[18px] flex gap-1.5" role="radiogroup" aria-label="Formato">
-            {FORMATS.map((f) => {
+          <div className="mb-[18px] grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Formato">
+            {ASPECT_OPTIONS.map((f) => {
               const on = f.v === aspect;
               return (
-                <button key={f.v} role="radio" aria-checked={on} disabled={!on} title={on ? undefined : "O formato do projeto se troca no editor"}
-                  className={cn("flex-1 rounded-xl border-[1.5px] p-3 text-left disabled:cursor-not-allowed disabled:opacity-50", on ? "border-accent bg-accent/10" : "border-line bg-surface-2")}>
+                <button key={f.v} role="radio" aria-checked={on} disabled={!on} title={on ? undefined : "O formato do projeto se troca no botão Formato do editor"}
+                  className={cn("rounded-xl border-[1.5px] p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50", on ? "border-accent bg-accent/10" : "border-line bg-surface-2")}>
                   <div className="font-mono font-bold">{f.v}</div>
-                  <div className="text-xs text-text-3">{on ? f.sub : "Troque no editor"}</div>
+                  <div className="text-[11px] leading-tight text-text-3">{on ? f.sub : "Troque em Formato"}</div>
                 </button>
               );
             })}
           </div>
           <div className="mb-3.5 flex justify-between rounded-xl bg-bg px-3.5 py-3 text-[13px] text-text-2"><span className="truncate pr-3">{name}</span><span className="font-mono">{mmss(ms / 1000)} · MP4</span></div>
+          <div className="-mt-2 mb-3.5 px-1 text-[12px] text-text-3">{formatSummary(format)} · Qualidade {quality}. Troque no botão Formato do editor.</div>
           <div className="mb-[22px] flex items-center gap-2.5 rounded-xl border border-accent/30 bg-accent/10 px-3.5 py-3">
             <span className="flex-1">Esta exportação consome <b className="text-accent-soft">≈ {phase.estimate} {phase.estimate === 1 ? "crédito" : "créditos"}</b>.</span>
             <span className="text-[13px] text-text-2">Seu saldo: <b className="text-text">{balance ?? "…"}</b></span>

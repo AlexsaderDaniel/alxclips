@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Pool } from "pg";
 import { priceOf, recordCost } from "@alx/costs";
 import { refund } from "@alx/credits";
-import type { Project } from "@alx/project";
+import type { ExportQuality, Project } from "@alx/project";
 import { renderProject } from "@alx/render";
 import type { S3Like } from "@alx/storage";
 
@@ -17,7 +17,7 @@ export type WorkerDeps = {
     doc: Project,
     resolve: (assetId: string) => string,
     outPath: string,
-    o?: { signal?: AbortSignal; onProgress?: (pct: number) => void },
+    o?: { signal?: AbortSignal; onProgress?: (pct: number) => void; quality?: ExportQuality },
   ) => Promise<{ durationMs: number }>;
 };
 
@@ -64,6 +64,7 @@ export async function runExportJob(d: WorkerDeps, exportId: string, o: { signal?
     const render = d.render ?? renderProject;
     await render(doc, (id) => files.get(id) as string, out, {
       signal: o.signal,
+      quality: row.payload.quality as ExportQuality | undefined,
       onProgress: (pct) => {
         const t = d.now();
         if (t - lastProgress < 2000 && pct < 100) return;

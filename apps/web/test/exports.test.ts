@@ -73,6 +73,22 @@ describe("rotas de exportação", () => {
     expect((await handleCreateExport(await as(rich.userId, post({ aspect: "9:16" })), "xx", d())).status).toBe(404);
   });
 
+  it("a qualidade é opcional, só aceita as conhecidas (422) e vai para o job", async () => {
+    const { userId, projectId } = await seed();
+    expect((await handleCreateExport(await as(userId, post({ aspect: "9:16", quality: "ultra" })), projectId, d())).status).toBe(422);
+    expect((await pool.query("SELECT count(*)::int n FROM jobs WHERE user_id = $1", [userId])).rows[0].n).toBe(0);
+    const ok = await handleCreateExport(await as(userId, post({ aspect: "9:16", quality: "alta" })), projectId, d());
+    expect(ok.status).toBe(202);
+    expect((await pool.query("SELECT payload->>'quality' q FROM jobs WHERE user_id = $1", [userId])).rows[0].q).toBe("alta");
+  });
+
+  it("aceita as proporções de feed (1:1 e 4:5) quando o projeto está nelas", async () => {
+    const { userId, projectId } = await seed();
+    await pool.query("UPDATE projects SET doc = jsonb_set(doc, '{format}', '{\"aspect\":\"4:5\",\"width\":1080,\"height\":1350,\"fps\":30}') WHERE id = $1", [projectId]);
+    expect((await handleCreateExport(await as(userId, post({ aspect: "4:5" })), projectId, d())).status).toBe(202);
+    expect((await handleCreateExport(await as(userId, post({ aspect: "1:1" })), projectId, d())).status).toBe(422);
+  });
+
   it("projeto inválido => 422 e nada é cobrado", async () => {
     const { userId, projectId } = await seed();
     await pool.query("UPDATE projects SET doc = jsonb_set(doc, '{tracks,0,clips,0,outMs}', '3200') WHERE id = $1", [projectId]);

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { creditsFor, debit, InsufficientCreditsError } from "@alx/credits";
-import { validateProject } from "@alx/project";
+import { validateProject, type Aspect, type ExportQuality } from "@alx/project";
 import { projectDurationMs } from "@alx/render";
 import type { S3Like } from "@alx/storage";
 import { finalizeExportFailure } from "./run";
@@ -28,13 +28,13 @@ export type CreateExportResult =
  * Cria o pedido de exportação: confere o projeto, cobra os créditos (uma vez só) e enfileira o render.
  * Pedidos repetidos da mesma revisão e formato devolvem o mesmo export, sem nova cobrança.
  */
-export async function createExport(d: ExportDeps, userId: string, projectId: string, aspect: "9:16" | "16:9"): Promise<CreateExportResult> {
+export async function createExport(d: ExportDeps, userId: string, projectId: string, aspect: Aspect, quality: ExportQuality = "equilibrada"): Promise<CreateExportResult> {
   const lock = await d.pool.connect();
   try {
     // serializa pedidos do mesmo projeto e formato: o segundo clique espera o primeiro terminar
     await lock.query("SELECT pg_advisory_lock(hashtext($1))", [`export:${projectId}:${aspect}`]);
     try {
-      return await create(d, userId, projectId, aspect);
+      return await create(d, userId, projectId, aspect, quality);
     } finally {
       await lock.query("SELECT pg_advisory_unlock(hashtext($1))", [`export:${projectId}:${aspect}`]);
     }
@@ -43,7 +43,7 @@ export async function createExport(d: ExportDeps, userId: string, projectId: str
   }
 }
 
-async function create(d: ExportDeps, userId: string, projectId: string, aspect: "9:16" | "16:9"): Promise<CreateExportResult> {
+async function create(d: ExportDeps, userId: string, projectId: string, aspect: Aspect, quality: ExportQuality): Promise<CreateExportResult> {
   const { pool } = d;
   const row = (
     await pool.query(
@@ -73,16 +73,17 @@ async function create(d: ExportDeps, userId: string, projectId: string, aspect: 
 
   const existing = (
     await pool.query(
-      `SELECT id, state FROM exports WHERE project_id = $1 AND project_revision = $2 AND aspect = $3 AND state IN ('queued','rendering','done')
-       ORDER BY created_at DESC LIMIT 1`,
-      [projectId, row.revision, aspect],
+      `SELECT e.id, e.state FROM exports e JOIN jobs j ON j.id = e.job_id
+       WHERE e.project_id = $1 AND e.project_revision = $2 AND e.aspect = $3 AND COALESCE(j.payload->>'quality', 'equilibrada') = $4 AND e.state IN ('queued','rendering','done')
+       ORDER BY e.created_at DESC LIMIT 1`,
+      [projectId, row.revision, aspect, quality],
     )
   ).rows[0];
   if (existing) return { ok: true, exportId: existing.id, estimateCredits, state: existing.state, duplicate: true };
 
   const exportId = randomUUID();
   const jobId = randomUUID();
-  const snapshot = { exportId, doc: { ...doc, revision: row.revision } };
+  const snapshot = { exportId, quality, doc: { ...doc, revision: row.revision } };
   await pool.query(
     `INSERT INTO jobs (id, user_id, type, idempotency_key, payload, max_attempts) VALUES ($1,$2,'render',$3,$4,$5)`,
     [jobId, userId, `export:${exportId}`, JSON.stringify(snapshot), d.maxAttempts ?? 3],

@@ -50,6 +50,13 @@ describe("renderProject", () => {
     expect(p.hasAudio).toBe(true);
   }, 90_000);
 
+  it("o formato do projeto manda: 1:1 a 60 fps sai em 1080x1080 e 60 quadros por segundo, na qualidade alta", async () => {
+    const p = project((q) => (q.format = { aspect: "1:1", width: 1080, height: 1080, fps: 60 }));
+    await renderProject(p, () => withAudio, out("f.mp4"), { quality: "alta" });
+    const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", out("f.mp4")]).toString()) as { streams: { width: number; height: number; r_frame_rate: string }[] };
+    expect(info.streams[0]).toMatchObject({ width: 1080, height: 1080, r_frame_rate: "60/1" });
+  }, 120_000);
+
   it("velocidade 2 reduz a duração pela metade", async () => {
     await renderProject(project((p) => (p.tracks[0].clips[0].speed = 2)), () => withAudio, out("b.mp4"));
     expect(Math.abs(probe(out("b.mp4")).seconds - 3)).toBeLessThanOrEqual(0.1);

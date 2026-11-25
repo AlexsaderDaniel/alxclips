@@ -46,7 +46,7 @@ export async function renderProject(
 
   const work = await mkdtemp(join(tmpdir(), "alx-render-"));
   try {
-    const plan = buildFfmpegPlan(patched, resolve, { fontPath: o.fontPath, workDir: work });
+    const plan = buildFfmpegPlan(patched, resolve, { fontPath: o.fontPath, workDir: work, quality: o.quality });
     for (const [name, text] of Object.entries(plan.textFiles)) await writeFile(join(work, name), text, "utf8");
 
     await new Promise<void>((done, fail) => {

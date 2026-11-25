@@ -36,7 +36,7 @@
       "required": ["aspect", "width", "height", "fps"],
       "additionalProperties": false,
       "properties": {
-        "aspect": { "enum": ["9:16", "16:9"] },
+        "aspect": { "enum": ["9:16", "16:9", "1:1", "4:5"] },
         "width": { "type": "integer", "minimum": 240, "maximum": 3840 },
         "height": { "type": "integer", "minimum": 240, "maximum": 3840 },
         "fps": { "enum": [24, 25, 30, 60] }

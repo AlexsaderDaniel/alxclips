@@ -15,6 +15,25 @@ describe("buildFfmpegPlan", () => {
     await expect(JSON.stringify({ args: a.args, durationMs: a.durationMs, textFiles: a.textFiles }, null, 2)).toMatchFileSnapshot("__snapshots__/exemplo.json");
   });
 
+  it("a qualidade escolhe o preset e o crf do x264; a equilibrada é a de sempre", () => {
+    const enc = (quality?: "rapida" | "equilibrada" | "alta") => {
+      const a = buildFfmpegPlan(doc(), resolve, { ...opts, quality }).args;
+      return { preset: a[a.indexOf("-preset") + 1], crf: a[a.indexOf("-crf") + 1] };
+    };
+    expect(enc()).toEqual({ preset: "veryfast", crf: "20" });
+    expect(enc("equilibrada")).toEqual({ preset: "veryfast", crf: "20" });
+    expect(enc("rapida")).toEqual({ preset: "veryfast", crf: "26" });
+    expect(enc("alta")).toEqual({ preset: "medium", crf: "17" });
+  });
+
+  it("o tamanho e os quadros por segundo do render vêm do formato do projeto (1:1 a 60 fps)", () => {
+    const p = doc();
+    p.format = { aspect: "1:1", width: 1080, height: 1080, fps: 60 } as Project["format"];
+    const a = buildFfmpegPlan(p, resolve, opts).args;
+    expect(a[a.indexOf("-filter_complex") + 1]).toContain("color=c=black:s=1080x1080:r=60");
+    expect(a[a.indexOf("-r") + 1]).toBe("60");
+  });
+
   it("a duração é o fim do último clipe", () => {
     expect(buildFfmpegPlan(doc(), resolve, opts).durationMs).toBe(41000 - 3200);
   });

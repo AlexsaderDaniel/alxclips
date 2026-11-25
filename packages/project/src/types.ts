@@ -1,5 +1,10 @@
 export type CreatedBy = { kind: "ai" | "user" | "system"; actor: string; params?: Record<string, unknown> };
-export type Format = { aspect: "9:16" | "16:9"; width: number; height: number; fps: 24 | 25 | 30 | 60 };
+export type Aspect = "9:16" | "16:9" | "1:1" | "4:5";
+export const ASPECTS: readonly Aspect[] = ["9:16", "16:9", "1:1", "4:5"];
+export type Format = { aspect: Aspect; width: number; height: number; fps: 24 | 25 | 30 | 60 };
+/** Qualidade da exportação (x264): rápida gera arquivo menor e mais depressa; alta gasta mais tempo para ficar mais nítida. */
+export type ExportQuality = "rapida" | "equilibrada" | "alta";
+export const EXPORT_QUALITIES: readonly ExportQuality[] = ["rapida", "equilibrada", "alta"];
 export type Crop = { x: number; y: number; w: number; h: number };
 export type Transform = {
   fit?: "cover" | "contain";

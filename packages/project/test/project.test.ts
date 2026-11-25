@@ -10,6 +10,17 @@ describe("validateProject", () => {
     expect(r.ok).toBe(true);
   });
 
+  it("aceita as proporções 1:1 e 4:5 (feed) além de 9:16 e 16:9, e recusa outras", () => {
+    for (const [aspect, width, height] of [["1:1", 1080, 1080], ["4:5", 1080, 1350]] as const) {
+      const d = clone();
+      d.format = { aspect, width, height, fps: 30 };
+      expect(validateProject(d).ok, aspect).toBe(true);
+    }
+    const d = clone();
+    d.format.aspect = "4:3";
+    expect(validateProject(d).ok).toBe(false);
+  });
+
   it("recusa clipe com outMs <= inMs (clip_range)", () => {
     const d = clone();
     d.tracks[0].clips[0].outMs = d.tracks[0].clips[0].inMs;

@@ -1,4 +1,4 @@
-import type { CaptionClip, MediaClip, Project, TextClip, TextStyle } from "@alx/project";
+import type { CaptionClip, ExportQuality, MediaClip, Project, TextClip, TextStyle } from "@alx/project";
 import { filterPath } from "./escape";
 
 export class ProjectEmptyError extends Error {
@@ -8,7 +8,15 @@ export class ProjectEmptyError extends Error {
   }
 }
 
+/** Preset e crf do x264 por qualidade (a equilibrada é a de sempre). */
+const ENCODING: Record<ExportQuality, { preset: string; crf: string }> = {
+  rapida: { preset: "veryfast", crf: "26" },
+  equilibrada: { preset: "veryfast", crf: "20" },
+  alta: { preset: "medium", crf: "17" },
+};
+
 export type PlanOptions = {
+  quality?: ExportQuality;
   /** Fonte (TTF/OTF) usada nos textos. Padrão: variável FONT_PATH ou uma fonte do sistema. */
   fontPath?: string;
   /** Pasta onde o chamador grava os `textFiles` antes de rodar o ffmpeg. */
@@ -91,6 +99,7 @@ export function projectDurationMs(doc: Project): number {
 /** Plano de render: função pura e determinística do projeto v1 em argumentos do ffmpeg. */
 export function buildFfmpegPlan(doc: Project, resolve: (assetId: string) => string, o: PlanOptions = {}): FfmpegPlan {
   const { width: W, height: H, fps } = doc.format;
+  const enc = ENCODING[o.quality ?? "equilibrada"];
   const font = o.fontPath ?? defaultFont();
   const work = (o.workDir ?? "work").replace(/\\/g, "/");
 
@@ -206,7 +215,7 @@ export function buildFfmpegPlan(doc: Project, resolve: (assetId: string) => stri
     ...inputs.flatMap((id) => [...(assets.get(id)?.kind === "image" ? ["-loop", "1", "-framerate", String(fps)] : []), "-i", resolve(id)]),
     "-filter_complex", chains.join(";"),
     "-map", "[vout]", "-map", "[aout]",
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", String(fps),
+    "-c:v", "libx264", "-preset", enc.preset, "-crf", enc.crf, "-pix_fmt", "yuv420p", "-r", String(fps),
     "-c:a", "aac", "-b:a", "160k",
     "-movflags", "+faststart",
     "-t", D,

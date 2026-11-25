@@ -69,6 +69,20 @@ describe("createExport", () => {
     expect(row.payload.doc.id).toBe(e.projectId);
   });
 
+  it("exporta nas proporções de feed (1:1) e guarda a qualidade escolhida no job; sem qualidade, fica a equilibrada", async () => {
+    const e = await seed();
+    await pool.query("UPDATE projects SET doc = jsonb_set(doc, '{format}', '{\"aspect\":\"1:1\",\"width\":1080,\"height\":1080,\"fps\":30}') WHERE id = $1", [e.projectId]);
+    const r = await createExport(e.deps, e.userId, e.projectId, "1:1", "alta");
+    if (!r.ok) throw new Error(r.error);
+    const row = (await pool.query("SELECT e.aspect, j.payload FROM exports e JOIN jobs j ON j.id = e.job_id WHERE e.id = $1", [r.exportId])).rows[0];
+    expect(row.aspect).toBe("1:1");
+    expect(row.payload.quality).toBe("alta");
+    const e2 = await seed();
+    const r2 = await createExport(e2.deps, e2.userId, e2.projectId, "9:16");
+    if (!r2.ok) throw new Error(r2.error);
+    expect((await pool.query("SELECT j.payload FROM exports e JOIN jobs j ON j.id = e.job_id WHERE e.id = $1", [r2.exportId])).rows[0].payload.quality).toBe("equilibrada");
+  });
+
   it("sem saldo => insufficient_credits, nada criado, nada na fila", async () => {
     const e = await seed(0);
     expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ ok: false, error: "insufficient_credits" });
@@ -122,6 +136,19 @@ describe("createExport", () => {
 });
 
 describe("runExportJob", () => {
+  it("repassa a qualidade do job ao render", async () => {
+    const e = await seed();
+    const r = await createExport(e.deps, e.userId, e.projectId, "9:16", "rapida");
+    if (!r.ok) throw new Error(r.error);
+    let seen: string | undefined;
+    await runExportJob(worker(e, async (_doc, _resolve, out, o) => {
+      seen = o?.quality;
+      await writeFile(out, "mp4-falso");
+      return { durationMs: 37800 };
+    }), r.exportId);
+    expect(seen).toBe("rapida");
+  });
+
   const worker = (e: Env, render: WorkerDeps["render"]): WorkerDeps => ({ pool, s3: e.s3, now: Date.now, render });
   const okRender: WorkerDeps["render"] = async (_doc, _resolve, out) => {
     await writeFile(out, "mp4-falso");
