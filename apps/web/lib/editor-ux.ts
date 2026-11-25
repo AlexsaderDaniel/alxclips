@@ -81,6 +81,8 @@ export function uxCss(): string {
 .alx-preview-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--fg); transition: transform .15s; }
 .alx-preview-toggle[aria-pressed="true"] i { background: var(--accent); }
 .alx-preview-toggle[aria-pressed="true"] i::after { transform: translateX(11px); }
+/* a prévia se ajusta sozinha e a qualidade é automática: sem "Ajustar" (zoom) nem "Resolução total" (qualidade da reprodução); a resolução do vídeo está no botão Resolução */
+[aria-label="Zoom da prévia"], [aria-label="Preview Zoom"], [aria-label="Qualidade da reprodução"], [aria-label="Playback quality"] { display: none !important; }
 /* vão do botão "Formato" (a largura é ajustada pela página) */
 .alx-format-slot { flex: none; display: block; width: 150px; height: 28px; margin-right: 6px; }
 /* passo a passo: área destacada */

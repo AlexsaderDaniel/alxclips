@@ -94,11 +94,10 @@ export function FormatPanel({ format, onApply, getDoc }: { format: Format; onApp
       className={cn(mode === "header" ? "relative" : "fixed", mode === "slot" && "z-40", mode === "wait" && "pointer-events-none -left-[9999px] top-0")}
       style={mode === "slot" && spot ? { left: spot.left, top: spot.top, height: spot.height } : undefined}
     >
-      <button ref={trigger} onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Formato do vídeo" title="Formato: proporção, resolução, fps e qualidade"
+      <button ref={trigger} onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Formato do vídeo" title={`Resolução, proporção, fps e qualidade. Agora: ${formatSummary(format)}`}
         className={cn("flex items-center rounded-[11px] border border-line-2 bg-surface-2 font-bold text-text hover:bg-surface-3",
           mode === "header" ? "gap-2 px-3.5 py-[8px] text-[13.5px]" : "h-full gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[12px]")}>
-        <span aria-hidden className="text-accent-soft">▭</span>
-        {mode === "header" && " Formato"} <span className="font-mono text-[12px] font-semibold text-text-3">{formatSummary(format)}</span>
+        <span aria-hidden className="text-accent-soft">▭</span> Resolução
       </button>
       {open && (
         <div role="dialog" aria-label="Formato do vídeo"
