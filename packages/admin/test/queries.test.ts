@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { formatBrl, formatUsd, jobsOverview, liveMonitors, monthOverview, payablesByProvider, usageByUser } from "../src/index";
+import { fixedCostsOfMonth, formatBrl, formatUsd, jobsOverview, liveMonitors, monthOverview, payablesByProvider, usageByUser } from "../src/index";
 
 let pool: Pool;
 beforeAll(async () => {
@@ -28,6 +28,16 @@ async function cost(provider: string, micro: number, at: string, userId?: string
 async function pay(userId: string, minor: number, at: string, currency = "BRL") {
   await pool.query("INSERT INTO payments (user_id, amount_minor, currency, created_at) VALUES ($1,$2,$3,$4)", [userId, minor, currency, at]);
 }
+
+describe("fixedCostsOfMonth", () => {
+  it("lista os custos fixos só do mês pedido, com id, por nome", async () => {
+    await pool.query("INSERT INTO fixed_costs (provider, item, month, amount_micro_usd) VALUES ('vps','mensalidade','2026-11-01',2000000), ('outros','Domínio','2026-11-01',500000), ('s3','plano','2026-10-01',700000)");
+    const rows = await fixedCostsOfMonth(pool, "2026-11");
+    expect(rows.map((r) => [r.provider, r.item, r.amountMicroUsd])).toEqual([["outros", "Domínio", 500000], ["vps", "mensalidade", 2000000]]);
+    expect(typeof rows[0]!.id).toBe("string");
+    expect(await fixedCostsOfMonth(pool, "2026-09")).toEqual([]);
+  });
+});
 
 describe("formatUsd / formatBrl", () => {
   it("formata em pt-BR", () => {

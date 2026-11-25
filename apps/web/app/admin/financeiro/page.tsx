@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { formatBrl, formatUsd, limitsAndPauses, monthOverview, payablesByProvider } from "@alx/admin";
-import { AdminHead, AdminPage, Card, Chip, DataTable, DonutProgress, FX_NOTE, KpiCard, Td, Tr, type Tone } from "@/components/admin/ui";
+import { fixedCostsOfMonth, formatBrl, formatUsd, limitsAndPauses, monthOverview, payablesByProvider } from "@alx/admin";
+import { AdminHead, AdminPage, Card, Chip, DataTable, FX_NOTE, KpiCard, Td, Tr, type Tone } from "@/components/admin/ui";
 import { getPool } from "@/lib/db";
-import { JsonForm } from "../json-form";
 import { currentMonth, lastMonths, monthLabel, shiftMonth } from "../month";
+import { FixedCosts } from "./fixed-costs";
 
 export const dynamic = "force-dynamic";
 
@@ -19,21 +19,25 @@ const arrow = "flex h-9 w-9 items-center justify-center rounded-[10px] border bo
 
 export default async function Financeiro({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const month = currentMonth((await searchParams).mes);
-  const thisMonth = currentMonth();
-  const isCurrent = month === thisMonth;
+  const isCurrent = month === currentMonth();
   const pool = getPool();
   const history = lastMonths(month, 6);
-  const [o, rows, { limits }, past] = await Promise.all([
+  const [o, providers, fixed, { limits }, past] = await Promise.all([
     monthOverview(pool, month),
     payablesByProvider(pool, month, new Date()),
+    fixedCostsOfMonth(pool, month),
     limitsAndPauses(pool),
     Promise.all(history.map((m) => monthOverview(pool, m))),
   ]);
   // limite mensal por provedor, quando existir
   const limitOf = (provider: string) => limits.find((l) => l.scope === "provider" && l.provider === provider && l.period === "month")?.limitMicroUsd;
-  const spent = rows.reduce((s, r) => s + r.spentMicroUsd, 0);
-  const forecast = rows.reduce((s, r) => s + r.forecastMicroUsd, 0);
-  const over = rows.filter((r) => { const l = limitOf(r.provider); return l !== undefined && r.spentMicroUsd > l; }).length;
+  const fixedOf = (provider: string) => fixed.filter((f) => f.provider === provider).reduce((s, f) => s + f.amountMicroUsd, 0);
+  // o que é medido (chamadas dos provedores); a previsão do provedor já traz o custo fixo dele, que aparece na lista de baixo
+  const measured = providers
+    .map((r) => ({ provider: r.provider, spent: r.spentMicroUsd, forecast: r.forecastMicroUsd - fixedOf(r.provider) }))
+    .filter((r) => r.spent > 0 || r.forecast > 0);
+  const fixedTotal = fixed.reduce((s, f) => s + f.amountMicroUsd, 0);
+  const forecastTotal = measured.reduce((s, r) => s + r.forecast, 0) + fixedTotal;
 
   return (
     <AdminPage>
@@ -52,41 +56,34 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         <KpiCard label="Margem" tag="R$ · est." value={formatBrl(o.marginMinor)} sub="Receita menos custo convertido" delta={o.marginMinor < 0 ? { text: "no vermelho", tone: "bad" } : { text: "no azul", tone: "good" }} />
       </div>
 
-      <div>
-        <h2 className="mb-3 font-display text-[19px] font-bold">Para onde vai o dinheiro</h2>
-        <div className="grid grid-cols-3 gap-4">
-          <Card><div className="text-[13px] font-semibold text-text-2">Gasto acumulado</div><div className="mt-1.5 font-display text-[34px] font-extrabold">{formatUsd(spent)}</div></Card>
-          <Card><div className="text-[13px] font-semibold text-text-2">Previsão do mês <span className="text-text-3">· est.</span></div><div className="mt-1.5 font-display text-[34px] font-extrabold">{formatUsd(forecast)}</div></Card>
-          <Card><div className="text-[13px] font-semibold text-text-2">Provedores acima do limite</div><div className={`mt-1.5 font-display text-[34px] font-extrabold ${over ? "text-danger-text" : ""}`}>{over}</div></Card>
+      <Card>
+        <div className="mb-4 flex items-baseline justify-between gap-4">
+          <h2 className="font-display text-[19px] font-bold">Para onde vai o dinheiro</h2>
+          <div className="text-[13px] text-text-2">Previsto para o mês <b className="ml-1 font-display text-[22px] text-text">{formatUsd(forecastTotal)}</b></div>
         </div>
-      </div>
 
-      {rows.length === 0 ? (
-        <Card className="py-10 text-center text-text-2">Nenhum custo registrado neste mês.</Card>
-      ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(230px,1fr))] gap-4">
-          {rows.map((r) => {
+        <div className="mb-2 text-[13px] font-semibold text-text-2">Medido sozinho <span className="font-normal text-text-3">· chamadas aos provedores, não dá para editar</span></div>
+        <DataTable columns={[{ label: "Nome" }, { label: "Gasto até agora", numeric: true }, { label: "Previsão (est.)", numeric: true }, { label: "Limite do mês", numeric: true }]} empty="Nenhum custo medido neste mês.">
+          {measured.map((r) => {
             const limit = limitOf(r.provider);
-            const acc = limit ? r.spentMicroUsd / limit : 0;
-            const fc = limit ? r.forecastMicroUsd / limit : 0;
-            const color = !limit ? "#8f929d" : acc >= 1 ? "#ff6464" : fc >= 1 ? "#f2c14e" : "#5fd38d";
+            const tone: Tone = !limit ? "neutral" : r.spent >= limit ? "bad" : r.forecast >= limit ? "warn" : "good";
             return (
-              <Card key={r.provider} className="flex flex-col items-center gap-3.5 px-5 pb-[18px]">
-                <div className="flex min-h-[84px] w-full flex-col items-start gap-2">
-                  <div className="text-[15px] font-bold">{r.provider}</div>
-                  <Chip tone={!limit ? "neutral" : acc >= 1 ? "bad" : fc >= 1 ? "warn" : "good"}>{!limit ? "Sem limite definido" : acc >= 1 ? "Acima do limite" : fc >= 1 ? "Previsão acima do limite" : "Dentro do limite"}</Chip>
-                </div>
-                {limit ? <DonutProgress acc={acc} forecast={fc} color={color} label={`${r.provider}: ${Math.round(acc * 100)}% do limite mensal gasto`} /> : <div className="flex h-40 items-center text-center text-[13px] text-text-3">Crie um limite mensal em “Alertas e limites” para ver o anel.</div>}
-                <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-[#212126] pt-3 text-[12.5px]">
-                  <div className="flex justify-between"><span className="text-text-2">Acumulado</span><b>{formatUsd(r.spentMicroUsd)}</b></div>
-                  <div className="flex justify-between"><span className="text-text-2">Previsão (est.)</span><b>{formatUsd(r.forecastMicroUsd)}</b></div>
-                  <div className="flex justify-between text-text-3"><span>Limite</span><span>{limit ? formatUsd(limit) : "—"}</span></div>
-                </div>
-              </Card>
+              <Tr key={r.provider} bad={tone === "bad"}>
+                <Td><b>{r.provider}</b></Td>
+                <Td numeric>{formatUsd(r.spent)}</Td>
+                <Td numeric muted>{formatUsd(r.forecast)}</Td>
+                <Td numeric>{limit ? <span className="inline-flex items-center gap-2">{formatUsd(limit)}<Chip tone={tone}>{tone === "bad" ? "Acima" : tone === "warn" ? "Vai passar" : "Ok"}</Chip></span> : <span className="text-text-3">sem limite</span>}</Td>
+              </Tr>
             );
           })}
+        </DataTable>
+
+        <div className="mb-1 mt-6 flex items-baseline justify-between text-[13px] font-semibold text-text-2">
+          <span>Custos fixos <span className="font-normal text-text-3">· você edita (mensalidades, domínio...)</span></span>
+          <span className="text-text-3">{formatUsd(fixedTotal)}</span>
         </div>
-      )}
+        <FixedCosts month={month} rows={fixed.map((f) => ({ id: f.id, item: f.item, provider: f.provider, amountUsd: f.amountMicroUsd / 1_000_000 }))} />
+      </Card>
 
       <div>
         <h2 className="mb-3 font-display text-[19px] font-bold">Últimos 6 meses</h2>
@@ -104,18 +101,6 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
           })}
         </DataTable>
       </div>
-
-      <Card>
-        <div className="mb-3 text-base font-bold">Registrar custo fixo <span className="text-[13px] font-normal text-text-3">(ex.: mensalidade do VPS)</span></div>
-        <JsonForm
-          endpoint="/api/admin/fixed-costs" submit="Registrar" hidden={{ month }}
-          fields={[
-            { name: "provider", label: "Provedor", placeholder: "vps" },
-            { name: "item", label: "Item", placeholder: "mensalidade" },
-            { name: "amountMicroUsd", label: "Valor (micro-USD)", type: "number" },
-          ]}
-        />
-      </Card>
     </AdminPage>
   );
 }

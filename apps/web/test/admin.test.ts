@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { getBalance, grant } from "@alx/credits";
-import { handleCreateLimit, handleCredits, handleFixedCost, handlePayment, handleReleasePause, handleSuspend } from "../lib/admin";
+import { handleCreateLimit, handleCredits, handleDeleteFixedCost, handleFixedCost, handlePayment, handleReleasePause, handleSuspend, handleUpdateFixedCost } from "../lib/admin";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -111,6 +111,53 @@ describe("pagamentos e custos fixos", () => {
     expect((await handleFixedCost(await as(admin, "admin", body), d())).status).toBe(409);
     expect((await handleFixedCost(await as(admin, "admin", { ...body, month: "11/2026" }), d())).status).toBe(422);
     expect((await pool.query("SELECT month::text m FROM fixed_costs")).rows).toEqual([{ m: "2026-11-01" }]);
+  });
+});
+
+describe("custos fixos editáveis (painel Financeiro)", () => {
+  const send = async (userId: string, role: "user" | "admin", method: string, body?: unknown) => {
+    const c = await sealSession({ userId, role }, SECRET);
+    return new Request("http://x/", { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { cookie: `${SESSION_COOKIE}=${c}`, "content-type": "application/json" } });
+  };
+  const add = async (admin: string, body: object) => (await (await handleFixedCost(await send(admin, "admin", "POST", body), d())).json()) as { id: string };
+
+  it("aceita o valor em dólares e o provedor é opcional (vira outros)", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const r = await handleFixedCost(await send(admin, "admin", "POST", { item: "Domínio", month: "2026-11", amountUsd: 12.5 }), d());
+    expect(r.status).toBe(201);
+    expect((await pool.query("SELECT provider, item, amount_micro_usd::int AS v FROM fixed_costs")).rows).toEqual([{ provider: "outros", item: "Domínio", v: 12_500_000 }]);
+    expect((await handleFixedCost(await send(admin, "admin", "POST", { item: "x", month: "2026-11", amountUsd: -1 }), d())).status).toBe(422);
+    expect((await handleFixedCost(await send(admin, "admin", "POST", { item: "x", month: "2026-11" }), d())).status).toBe(422);
+  });
+
+  it("editar muda o nome e/ou o valor, audita; repetido => 409; inexistente => 404; valor ou nome inválido => 422", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const a = await add(admin, { item: "VPS", month: "2026-11", amountUsd: 10 });
+    const b = await add(admin, { item: "Domínio", month: "2026-11", amountUsd: 2 });
+    const patch = async (id: string, body: object) => handleUpdateFixedCost(await send(admin, "admin", "PATCH", body), id, d());
+    expect((await patch(a.id, { item: "Servidor", amountUsd: 25 })).status).toBe(200);
+    expect((await pool.query("SELECT item, amount_micro_usd::int AS v FROM fixed_costs WHERE id = $1", [a.id])).rows[0]).toEqual({ item: "Servidor", v: 25_000_000 });
+    expect((await patch(a.id, { amountUsd: 30 })).status).toBe(200); // só o valor
+    expect((await pool.query("SELECT item, amount_micro_usd::int AS v FROM fixed_costs WHERE id = $1", [a.id])).rows[0]).toEqual({ item: "Servidor", v: 30_000_000 });
+    expect((await patch(b.id, { item: "Servidor" })).status).toBe(409);
+    expect((await patch(randomUUID(), { amountUsd: 1 })).status).toBe(404);
+    expect((await patch(a.id, {})).status).toBe(422);
+    expect((await patch(a.id, { amountUsd: -5 })).status).toBe(422);
+    expect((await patch(a.id, { item: "  " })).status).toBe(422);
+    expect((await pool.query("SELECT action FROM audit_log WHERE action = 'fixed_cost_edit'")).rowCount).toBe(2);
+  });
+
+  it("excluir tira o custo; repetir => 404; só admin (403) e logado (401)", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const u = await seedUser(pool);
+    const a = await add(admin, { item: "VPS", month: "2026-11", amountUsd: 10 });
+    expect((await handleDeleteFixedCost(await send(u, "user", "DELETE"), a.id, d())).status).toBe(403);
+    expect((await handleDeleteFixedCost(new Request("http://x/", { method: "DELETE" }), a.id, d())).status).toBe(401);
+    expect((await handleUpdateFixedCost(await send(u, "user", "PATCH", { amountUsd: 1 }), a.id, d())).status).toBe(403);
+    expect((await handleDeleteFixedCost(await send(admin, "admin", "DELETE"), a.id, d())).status).toBe(200);
+    expect((await pool.query("SELECT 1 FROM fixed_costs")).rowCount).toBe(0);
+    expect((await handleDeleteFixedCost(await send(admin, "admin", "DELETE"), a.id, d())).status).toBe(404);
+    expect((await pool.query("SELECT action FROM audit_log WHERE action = 'fixed_cost_delete'")).rowCount).toBe(1);
   });
 });
 
