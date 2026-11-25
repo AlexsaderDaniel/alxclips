@@ -233,6 +233,14 @@ describe("excluir projeto", () => {
     expect((await pool.query("SELECT shelved_at FROM projects WHERE id = $1", [p.id])).rows[0].shelved_at).toBeNull();
   });
 
+  it("salvar pelo editor marca o projeto como editado (edited_at), o que o faz entrar em Projetos", async () => {
+    const u = await seedUser(pool);
+    const p = await seedProject(u);
+    expect((await pool.query("SELECT edited_at FROM projects WHERE id = $1", [p.id])).rows[0].edited_at).toBeNull();
+    await saveProject(pool, u, p.id, trimmed(p.id, 30000), 1);
+    expect((await pool.query("SELECT edited_at FROM projects WHERE id = $1", [p.id])).rows[0].edited_at).not.toBeNull();
+  });
+
   it("projeto de outro usuário, já excluído, id inválido => 404 sem mexer em nada; sem sessão => 401", async () => {
     const u = await seedUser(pool);
     const o = await seedUser(pool);

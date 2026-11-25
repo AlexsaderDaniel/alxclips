@@ -7,8 +7,8 @@ type Deps = { pool: Pool; secret?: string };
 
 /**
  * Projetos do usuário (mais recentes primeiro) para a tela Projetos. "Exportado" = tem ao menos uma exportação concluída.
- * Só entra na lista o projeto que foi para o editor: criado em branco, editado (revisão > 1) ou exportado. O corte que só foi aprovado
- * fica em Cortes; "Excluir" aqui (shelved_at) tira da lista sem apagar o corte, e salvar uma edição nova traz o projeto de volta.
+ * Só entra na lista o projeto que foi para o editor: criado em branco, salvo pelo editor (edited_at) ou exportado. O corte que só foi aprovado
+ * (mesmo com o início/fim ajustado pela aba Cortes, que também sobe a revisão) fica em Cortes; "Excluir" aqui (shelved_at) tira da lista sem apagar o corte, e salvar uma edição nova traz o projeto de volta.
  */
 export function handleListProjects(req: Request, d: Deps): Promise<Response> {
   return guard(async () => {
@@ -23,7 +23,7 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
          LEFT JOIN moments m ON m.id = p.moment_id
          LEFT JOIN monitors mo ON mo.id = m.monitor_id
          WHERE p.user_id = $1 AND p.deleted_at IS NULL AND p.shelved_at IS NULL AND m.state IS DISTINCT FROM 'discarded'
-           AND (p.moment_id IS NULL OR p.revision > 1 OR EXISTS (SELECT 1 FROM exports e WHERE e.project_id = p.id AND e.state = 'done'))
+           AND (p.moment_id IS NULL OR p.edited_at IS NOT NULL OR EXISTS (SELECT 1 FROM exports e WHERE e.project_id = p.id AND e.state = 'done'))
          ORDER BY p.updated_at DESC, p.id LIMIT 200`,
         [s.userId],
       )

@@ -27,7 +27,7 @@ async function as(userId: string) {
   return new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${c}` } });
 }
 
-async function seedProject(userId: string, o: { title: string; channel?: string; reason?: string; exported?: boolean; updatedSecAgo?: number; deleted?: boolean; revision?: number; shelved?: boolean }) {
+async function seedProject(userId: string, o: { title: string; channel?: string; reason?: string; exported?: boolean; updatedSecAgo?: number; deleted?: boolean; revision?: number; shelved?: boolean; edited?: boolean }) {
   let momentId: string | null = null;
   if (o.channel) {
     const prof = (await pool.query("INSERT INTO cut_profiles (user_id, name) VALUES ($1,'p') RETURNING id", [userId])).rows[0].id;
@@ -38,9 +38,9 @@ async function seedProject(userId: string, o: { title: string; channel?: string;
   const doc: any = structuredClone(example);
   doc.id = id;
   await pool.query(
-    `INSERT INTO projects (id, user_id, moment_id, title, schema_version, revision, doc, updated_at, deleted_at, shelved_at)
-     VALUES ($1,$2,$3,$4,'1.0.0',$8,$5, now() - ($6 || ' seconds')::interval, $7, $9)`,
-    [id, userId, momentId, o.title, JSON.stringify(doc), String(o.updatedSecAgo ?? 0), o.deleted ? new Date() : null, o.revision ?? 1, o.shelved ? new Date() : null],
+    `INSERT INTO projects (id, user_id, moment_id, title, schema_version, revision, doc, updated_at, deleted_at, shelved_at, edited_at)
+     VALUES ($1,$2,$3,$4,'1.0.0',$8,$5, now() - ($6 || ' seconds')::interval, $7, $9, $10)`,
+    [id, userId, momentId, o.title, JSON.stringify(doc), String(o.updatedSecAgo ?? 0), o.deleted ? new Date() : null, o.revision ?? 1, o.shelved ? new Date() : null, o.edited ? new Date() : null],
   );
   if (o.exported) await pool.query("INSERT INTO exports (project_id, project_revision, user_id, aspect, state) VALUES ($1,1,$2,'9:16','done')", [id, userId]);
   return id;
@@ -69,7 +69,7 @@ describe("lista de projetos", () => {
 
   it("projeto de um corte descartado não aparece (volta ao restaurar)", async () => {
     const a = await seedUser(pool);
-    const p = await seedProject(a, { title: "Do descartado", channel: "cellbit", revision: 2 });
+    const p = await seedProject(a, { title: "Do descartado", channel: "cellbit", revision: 2, edited: true });
     const ids = async () => ((await (await handleListProjects(await as(a), d())).json()) as { id: string }[]).map((x) => x.id);
     expect(await ids()).toEqual([p]);
     await pool.query("UPDATE moments SET state = 'discarded' WHERE id = (SELECT moment_id FROM projects WHERE id = $1)", [p]);
@@ -83,7 +83,10 @@ describe("lista de projetos", () => {
     const ids = async () => ((await (await handleListProjects(await as(a), d())).json()) as { id: string }[]).map((x) => x.id).sort();
     const soCorte = await seedProject(a, { title: "Só o corte", channel: "cellbit" });
     expect(await ids()).toEqual([]);
-    const editado = await seedProject(a, { title: "Editado", channel: "cellbit", revision: 2 });
+    // ajustar o início/fim pela aba Cortes sobe a revisão, mas não é ir para o editor: continua fora de Projetos
+    await seedProject(a, { title: "Só ajustado em Cortes", channel: "cellbit", revision: 3 });
+    expect(await ids()).toEqual([]);
+    const editado = await seedProject(a, { title: "Editado", channel: "cellbit", revision: 2, edited: true });
     const exportado = await seedProject(a, { title: "Exportado", channel: "cellbit", exported: true });
     const emBranco = await seedProject(a, { title: "Em branco" });
     expect(await ids()).toEqual([editado, exportado, emBranco].sort());
@@ -92,7 +95,7 @@ describe("lista de projetos", () => {
 
   it("projeto tirado da lista (shelved_at) some até ser salvo de novo; a lista diz se ele veio de um corte", async () => {
     const a = await seedUser(pool);
-    const p = await seedProject(a, { title: "Guardado", channel: "cellbit", revision: 3, shelved: true });
+    const p = await seedProject(a, { title: "Guardado", channel: "cellbit", revision: 3, shelved: true, edited: true });
     const list = async () => (await (await handleListProjects(await as(a), d())).json()) as { id: string; hasClip: boolean }[];
     expect(await list()).toEqual([]);
     await pool.query("UPDATE projects SET shelved_at = NULL WHERE id = $1", [p]);

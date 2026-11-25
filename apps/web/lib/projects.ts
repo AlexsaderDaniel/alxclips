@@ -74,7 +74,7 @@ export async function saveProject(
   try {
     await client.query("BEGIN");
     const r = await client.query(
-      `UPDATE projects SET doc = $4, revision = $5, schema_version = $6, updated_at = now(), shelved_at = NULL
+      `UPDATE projects SET doc = $4, revision = $5, schema_version = $6, updated_at = now(), shelved_at = NULL, edited_at = COALESCE(edited_at, now())
        WHERE id = $1 AND user_id = $2 AND revision = $3 AND deleted_at IS NULL RETURNING revision`,
       [projectId, userId, expectedRevision, JSON.stringify(next), revision, next.schemaVersion],
     );

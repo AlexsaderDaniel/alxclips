@@ -12,7 +12,8 @@ export function Logo({ size = "md", className }: { size?: "md" | "lg"; className
         ))}
       </div>
       <div className={cn("font-display font-bold tracking-[-0.02em]", size === "lg" ? "text-[22px]" : "text-[19px]")}>
-        ALX<span className="text-accent-soft">clips</span>
+        <span className="text-text">ALX</span>
+        <span className="text-accent-soft">clips</span>
       </div>
     </div>
   );
