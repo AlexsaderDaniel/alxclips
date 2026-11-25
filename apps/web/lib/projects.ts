@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
-import { InvalidProjectError, validateProject, type Project } from "@alx/project";
+import { ASPECTS, InvalidProjectError, validateProject, type Aspect, type Project } from "@alx/project";
+import { formatFrom } from "./export-format";
 
 export class RevisionConflictError extends Error {
   constructor() {
@@ -17,14 +18,14 @@ export class ProjectNotFoundError extends Error {
 
 const VERSION_EVERY_SEC = 60;
 
-/** Documento de um projeto novo, sem mídia: vertical (o formato do ALXclips), uma trilha de vídeo vazia. O formato muda no botão Resolução do editor. */
-export function blankProject(id: string, now: Date = new Date()): Project {
+/** Documento de um projeto novo, sem mídia: uma trilha de vídeo vazia, na proporção escolhida (padrão vertical, o formato do ALXclips; lado menor 1080, 30 fps). O formato muda depois no botão Resolução do editor. */
+export function blankProject(id: string, now: Date = new Date(), aspect: Aspect = "9:16"): Project {
   return {
     schemaVersion: "1.0.0",
     minReaderVersion: "1.0.0",
     id,
     revision: 1,
-    format: { aspect: "9:16", width: 1080, height: 1920, fps: 30 },
+    format: formatFrom(aspect, 1080, 30),
     assets: [],
     tracks: [{ id: "t_video", kind: "video", name: "Vídeo", muted: false, locked: false, clips: [] }],
     meta: { createdBy: { kind: "user", actor: "web" }, createdAt: now.toISOString(), origin: { kind: "manual" } },
@@ -32,9 +33,9 @@ export function blankProject(id: string, now: Date = new Date()): Project {
 }
 
 /** "Criar projeto": projeto vazio para abrir direto no editor e importar a mídia lá (sem passar por um corte). */
-export async function createBlankProject(pool: Pool, userId: string): Promise<{ id: string }> {
+export async function createBlankProject(pool: Pool, userId: string, aspect: Aspect = "9:16"): Promise<{ id: string }> {
   const id = randomUUID();
-  const doc = JSON.stringify(blankProject(id));
+  const doc = JSON.stringify(blankProject(id, new Date(), aspect));
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Thumb } from "@/components/ui/thumb";
 import { useToast } from "@/components/ui/toast";
+import { ASPECT_OPTIONS } from "@/lib/export-format";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
+import type { Aspect } from "@alx/project";
 
 type Project = { assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
 type Sort = "recentes" | "nome" | "situacao";
@@ -28,6 +30,8 @@ export function ProjetosPanel() {
   const [toDelete, setToDelete] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [aspect, setAspect] = useState<Aspect>("9:16");
   const toast = useToast();
   const router = useRouter();
 
@@ -57,11 +61,11 @@ export function ProjetosPanel() {
     return l;
   }, [list, q, sort]);
 
-  /** "Criar projeto": projeto em branco aberto direto no editor, onde se importa a mídia (sem precisar de um corte). */
+  /** "Criar projeto": projeto em branco, na proporção escolhida, aberto direto no editor (a mídia se importa lá; não precisa de um corte). */
   const createProject = async () => {
     setCreating(true);
     try {
-      const r = await fetch("/api/projects", { method: "POST" });
+      const r = await fetch("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ aspect }) });
       const b = (await r.json().catch(() => ({}))) as { id?: string };
       if (!r.ok || !b.id) throw new Error();
       router.push(`/app/editor/${b.id}`);
@@ -74,7 +78,7 @@ export function ProjetosPanel() {
   return (
     <div className="mx-auto max-w-[1160px] px-10 pt-10">
       <button
-        onClick={() => void createProject()} disabled={creating}
+        onClick={() => setPicking(true)} disabled={creating}
         className="group mb-9 flex h-[150px] w-full flex-col items-center justify-center gap-1.5 rounded-[22px] bg-[linear-gradient(120deg,#1d3fcf_0%,#2f5bff_45%,#5b8cff_100%)] text-white shadow-[0_10px_40px_-12px_rgba(47,91,255,0.6)] transition hover:brightness-110 active:translate-y-px disabled:cursor-wait disabled:opacity-80"
       >
         <span className="flex items-center gap-3.5 font-display text-[30px] font-extrabold tracking-[-0.02em]">
@@ -130,6 +134,30 @@ export function ProjetosPanel() {
           ))}
         </div>
       )}
+
+      <Modal open={picking} onClose={() => !creating && setPicking(false)} title="Criar projeto" className="w-[520px] bg-[#18181b] p-[26px]">
+        <div className="mb-1 font-display text-[22px] font-bold">Comece seu projeto</div>
+        <p className="mb-4 text-text-2">Escolha a proporção do vídeo. Dá para mudar depois, no botão Resolução do editor.</p>
+        <div className="grid grid-cols-4 gap-2.5" role="radiogroup" aria-label="Proporção">
+          {ASPECT_OPTIONS.map((o) => {
+            const [w, h] = o.v.split(":").map(Number) as [number, number];
+            const k = 46 / Math.max(w, h);
+            return (
+              <button key={o.v} type="button" role="radio" aria-checked={aspect === o.v} onClick={() => setAspect(o.v)}
+                className={`flex flex-col items-center gap-1 rounded-xl border-[1.5px] px-2 pb-3 pt-3.5 text-center transition ${aspect === o.v ? "border-accent bg-accent/10" : "border-line bg-surface hover:bg-surface-3"}`}>
+                <span className="flex h-[52px] items-center justify-center"><span className="rounded-[4px] border-2 border-text-3" style={{ width: Math.round(w * k * 1.2), height: Math.round(h * k * 1.2) }} /></span>
+                <b className="font-mono">{o.v}</b>
+                <span className="text-[11.5px] font-semibold text-text-2">{o.label}</span>
+                <span className="text-[11px] leading-tight text-text-3">{o.sub}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-[22px] flex justify-end gap-2.5">
+          <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" disabled={creating} onClick={() => setPicking(false)}>Cancelar</Button>
+          <Button variant="primary" className="rounded-xl px-6 py-[11px] font-extrabold" disabled={creating} onClick={() => void createProject()}>{creating ? "Criando…" : "Criar projeto"}</Button>
+        </div>
+      </Modal>
 
       <Modal open={!!toDelete} onClose={() => !deleting && setToDelete(null)} title="Excluir projeto" className="w-[440px] bg-[#18181b] p-[26px]">
         <div className="mb-2 font-display text-[22px] font-bold">Excluir este projeto?</div>

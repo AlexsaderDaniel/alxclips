@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { InvalidProjectError } from "@alx/project";
+import { ASPECTS, InvalidProjectError, type Aspect } from "@alx/project";
 import { guard, isUuid, json, readJson } from "./http";
 import { createBlankProject, listVersions, ProjectNotFoundError, RevisionConflictError, restoreVersion, saveProject } from "./projects";
 import { requireUser } from "./session";
@@ -16,11 +16,13 @@ function mapError(err: unknown): Response {
   throw err;
 }
 
-/** "Criar projeto": cria um projeto em branco e devolve o id para abrir no editor. */
+/** "Criar projeto": cria um projeto em branco (na proporção do corpo, padrão 9:16) e devolve o id para abrir no editor. */
 export function handleCreateProject(req: Request, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d.secret);
-    return json(201, await createBlankProject(d.pool, s.userId));
+    const aspect = (await readJson(req))?.aspect ?? "9:16";
+    if (!ASPECTS.includes(aspect as Aspect)) return json(422, { error: "Proporção inválida." });
+    return json(201, await createBlankProject(d.pool, s.userId, aspect as Aspect));
   });
 }
 
