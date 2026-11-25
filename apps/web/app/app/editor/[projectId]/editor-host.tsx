@@ -14,6 +14,7 @@ import { attachTheme } from "@/lib/editor-theme";
 import { attachTranslator } from "@/lib/editor-translate";
 import { attachUx, projectDetails } from "@/lib/editor-ux";
 import { EditorTour } from "@/components/editor/editor-tour";
+import { AiCutter } from "@/components/editor/ai-cutter";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
 type Props = {
@@ -231,6 +232,7 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
           </div>
         )}
         <VersionsMenu projectId={projectId} currentRevision={() => revision.current} />
+        <AiCutter getDoc={() => frame.current?.contentDocument ?? null} toast={toast} />
         <button onClick={() => openTour.current?.()} title="Como usar o editor" aria-label="Como usar o editor" className="flex h-9 w-9 items-center justify-center rounded-full border border-line-2 text-[15px] font-bold text-text-2 hover:bg-surface-3 hover:text-text">?</button>
         <button id="alx-export-btn" onClick={() => exporter.current?.open()} className="rounded-[11px] bg-accent px-5 py-[9px] font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Exportar</button>
       </header>

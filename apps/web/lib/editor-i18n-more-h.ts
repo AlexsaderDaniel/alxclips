@@ -1,5 +1,6 @@
 /** Tradução do editor, parte H: textos condicionais e mensagens de estado (carregando, analisando, dicas de botões, avisos). */
 export const MORE_H: Record<string, string> = {
+  "Background Noise Removal": "Remoção de ruído de fundo",
   video: "vídeo", audio: "áudio", // aparecem dentro de frases com pedaço variável ("Patch the Source monitor's • to this track")
   "(5.1: L R C LFE Ls Rs)": "(5.1: E D C LFE Es Ds)", "(active)": "(ativo)", "(animated)": "(animado)", "(limit)": "(limite)", "(locked)": "(travado)", "(not scene-linear)": "(não linear de cena)", "(off)": "(desligado)", "(optional key)": "(chave opcional)",
   "(preset not found, using saved settings)": "(predefinição não encontrada, usando as configurações salvas)", "(Rec.709)": "(Rec.709)", "(set VR Properties first)": "(defina antes as propriedades VR)", "(the desktop export report says so)": "(o relatório de exportação do aplicativo diz isso)", "(you)": "(você)",
