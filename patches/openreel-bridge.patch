@@ -162,7 +162,7 @@ index 0000000..13ef38c
 +  post({ type: "alx:ready" });
 +}
 diff --git a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
-index ba9057d..199fbaa 100644
+index ba9057d..d2e81f7 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 +++ b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 @@ -20,6 +20,14 @@ import { createWindowLoader, previewSizeForDevice } from "./window-loader";
@@ -218,6 +218,72 @@ index ba9057d..199fbaa 100644
        retarget.cancel();
        offTimeline();
        offSelection();
+@@ -126,6 +139,44 @@ function drawBitmap(canvas: HTMLCanvasElement | null, bitmap: ImageBitmap | null
+   }
+ }
+ 
++/** ALXclips: avanço (0..1) da varredura em que o efeito "entra" sobre a imagem original durante a passada do mouse (vai, segura e volta). */
++function wipeProgress(ms: number): number {
++  const u = (ms % 2400) / 2400;
++  const ease = (x: number) => x * x * (3 - 2 * x);
++  return u < 0.4 ? ease(u / 0.4) : u < 0.6 ? 1 : ease(1 - (u - 0.6) / 0.4);
++}
++
++/** ALXclips: desenha a imagem original e, por cima, o efeito até a linha da varredura. */
++function drawWipe(canvas: HTMLCanvasElement | null, original: ImageBitmap | null, effect: ImageBitmap, p: number): boolean {
++  if (!canvas) return false;
++  if (!original || original.width !== effect.width || original.height !== effect.height) return drawBitmap(canvas, effect);
++  try {
++    if (canvas.width !== effect.width || canvas.height !== effect.height) {
++      canvas.width = effect.width;
++      canvas.height = effect.height;
++    }
++    const ctx = canvas.getContext("2d");
++    if (!ctx) return false;
++    ctx.drawImage(original, 0, 0);
++    const x = Math.round(effect.width * p);
++    if (x > 0) {
++      ctx.save();
++      ctx.beginPath();
++      ctx.rect(0, 0, x, effect.height);
++      ctx.clip();
++      ctx.drawImage(effect, 0, 0);
++      ctx.restore();
++    }
++    if (p > 0.01 && p < 0.99) {
++      ctx.fillStyle = "rgba(255,255,255,0.9)";
++      ctx.fillRect(Math.max(0, x - 1), 0, 2, effect.height);
++    }
++    return true;
++  } catch {
++    return false; // algum quadro foi fechado no meio: o próximo desenho refaz
++  }
++}
++
+ /**
+  * Real-footage preview of one effect card: the card's effect rendered by the
+  * editor's own effect engines on the shared window of footage under the
+@@ -203,6 +254,10 @@ export const EffectLivePreviewCard: React.FC<{ def: PreviewEffectDef; active: bo
+       const count = loop ? loop.frames : window?.count ?? 0;
+       const fps = loop ? loop.frames / loop.seconds : window?.fps ?? 0;
+       if (!window || abort.signal.aborted || !(loop || window.animated)) return;
++      // ALXclips: nos cartões de efeito, a passada do mouse varre o efeito sobre a imagem original (todos os efeitos "começam uma animação")
++      const wipe = !loop && (def.kind === undefined || def.kind === "effect");
++      let original: ImageBitmap | null = null;
++      if (wipe) void window.frame(window.posterIndex).then((frame) => (original = frame));
+       const requested = new Set<number>();
+       // Frames render a few ahead of the one on screen, never the whole window at once: sweeping the pointer
+       // across cards queues almost nothing, and what hover does render lives in its own small cache.
+@@ -227,7 +282,8 @@ export const EffectLivePreviewCard: React.FC<{ def: PreviewEffectDef; active: bo
+         let index = target;
+         let bitmap: ImageBitmap | null = null;
+         while (index >= 0 && !(bitmap = engine.peek(def, index))) index--;
+-        if (bitmap && index !== shown && drawBitmap(canvas, bitmap)) {
++        const sweeping = wipe && original !== null;
++        if (bitmap && (sweeping || index !== shown) && (sweeping ? drawWipe(canvas, original, bitmap, wipeProgress(now - started)) : drawBitmap(canvas, bitmap))) {
+           shown = index;
+           canvas.dataset.previewState = "playing";
+           canvas.dataset.previewFrame = String(index);
 diff --git a/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts b/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
 index 413387d..fbaae0d 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/effect-renderer.ts
