@@ -145,7 +145,14 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
     stopHooks.current?.();
     const doc = frame.current?.contentDocument;
     if (!doc?.body) return;
-    const stops = [attachTheme(doc), capturePicks(doc, (files) => (picks.current = [...picks.current, ...files].slice(-50)))];
+    const stops = [
+      attachTheme(doc),
+      capturePicks(
+        doc,
+        (files) => (picks.current = [...picks.current, ...files].slice(-50)),
+        (names) => toast(`Não consegui importar ${names.join(", ")}: o editor não reconhece esse formato. Converta para MP3, WAV, MP4 ou outro formato comum.`),
+      ),
+    ];
     if (!new URLSearchParams(window.location.search).has("sem-traducao")) stops.push(attachTranslator(doc)); // ?sem-traducao=1 mostra o editor em inglês
     stopHooks.current = () => stops.forEach((stop) => stop());
   };
