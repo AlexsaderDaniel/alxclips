@@ -59,7 +59,7 @@ export function uxCss(): string {
 /* o que é avançado fica escondido até apertar "Mais" / "Avançado" */
 [data-alx-adv="1"] { display: none !important; }
 [data-alx-open="1"] [data-alx-adv="1"], [data-alx-open="1"][data-alx-adv="1"] { display: inline-flex !important; }
-.workspace-timeline-toolbar .alx-more { margin: 0 4px; font-size: 11.5px; font-weight: 600; padding: 0 9px; height: 28px; border-radius: 8px; color: var(--fg-2); }
+.workspace-timeline-toolbar .alx-more { flex: none !important; width: auto !important; min-width: 0 !important; margin: 0 8px !important; padding: 0 10px !important; height: 26px !important; white-space: nowrap; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border); border-radius: 8px; color: var(--fg-2); }
 .workspace-timeline-toolbar .alx-more:hover { background: var(--bg-3); color: var(--fg); }
 /* Detalhes do projeto */
 .alx-details { margin: 14px 14px 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-2); text-align: left; }
