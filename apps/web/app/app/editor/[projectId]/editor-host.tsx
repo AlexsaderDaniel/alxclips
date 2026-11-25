@@ -8,6 +8,7 @@ import { useMe } from "@/components/app-shell";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
 import { VersionsMenu } from "@/components/editor/versions-menu";
 import { useToast } from "@/components/ui/toast";
+import { assetFromUpload, capturePicks, newMediaItems, takePick } from "@/lib/editor-import";
 import { attachTranslator } from "@/lib/editor-translate";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
@@ -27,6 +28,11 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
   const revision = useRef(initialRevision);
   const saving = useRef(false);
   const queued = useRef<unknown>(null);
+  // importar mídia: arquivos escolhidos no editor, envios em andamento, última edição (para salvar de novo depois do envio) e "há asset novo para gravar"
+  const picks = useRef<File[]>([]);
+  const uploading = useRef(new Set<string>());
+  const lastChange = useRef<unknown>(null);
+  const assetsDirty = useRef(false);
   const [status, setStatus] = useState("Carregando o editor…");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [src, setSrc] = useState<string | null>(null);
@@ -48,8 +54,8 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
       try {
         const { project: next, warnings: w } = fromOpenReel(orChange as OpenReelProject, base.current);
         setWarnings(w);
-        // abrir o editor também dispara "change" (ele normaliza o projeto): sem mudança real, não grava
-        if (canonicalJson({ ...next, revision: 0 }) === canonicalJson({ ...base.current, revision: 0 })) {
+        // abrir o editor também dispara "change" (ele normaliza o projeto): sem mudança real, não grava (a não ser que haja mídia nova a registrar)
+        if (!assetsDirty.current && canonicalJson({ ...next, revision: 0 }) === canonicalJson({ ...base.current, revision: 0 })) {
           setStatus("Salvo");
           return;
         }
@@ -60,6 +66,7 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
         });
         const body = await res.json().catch(() => ({}));
         if (res.ok) {
+          assetsDirty.current = false;
           revision.current = body.revision;
           base.current = { ...next, revision: body.revision };
           setStatus("Salvo agora há pouco");
@@ -80,6 +87,34 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
       }
     }
 
+    /** Mídia importada no editor: sobe o arquivo escolhido, registra o asset no projeto e salva de novo (o clipe só entra depois disso). */
+    async function importNew(orChange: OpenReelProject) {
+      const known = new Set(base.current.assets.map((a) => a.id));
+      for (const it of newMediaItems(orChange.mediaLibrary?.items ?? [], known)) {
+        if (uploading.current.has(it.id)) continue;
+        const file = takePick(picks.current, it);
+        if (!file) continue;
+        uploading.current.add(it.id);
+        setStatus(`Enviando ${it.name}…`);
+        try {
+          const q = new URLSearchParams({ id: it.id, name: it.name, ...(it.duration > 0 ? { durationMs: String(Math.round(it.duration * 1000)) } : {}) });
+          const r = await fetch(`/api/projects/${projectId}/assets?${q}`, { method: "POST", headers: { "content-type": file.type || `${it.type}/octet-stream` }, body: file });
+          const b = (await r.json().catch(() => ({}))) as { storageKey?: string; error?: string };
+          if (!r.ok || !b.storageKey) {
+            toast(b.error ?? `Não consegui enviar ${it.name}.`);
+            continue;
+          }
+          base.current = { ...base.current, assets: [...base.current.assets, assetFromUpload(it, b.storageKey)] };
+          assetsDirty.current = true;
+          void save(lastChange.current);
+        } catch {
+          toast(`Não consegui enviar ${it.name}. Confira a conexão.`);
+        } finally {
+          uploading.current.delete(it.id);
+        }
+      }
+    }
+
     const onMessage = (e: MessageEvent) => {
       const m = trustedEditorMessage(e, { origin: window.location.origin, frame: frame.current?.contentWindow });
       if (!m) return;
@@ -88,8 +123,10 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
         frame.current?.contentWindow?.postMessage(load, window.location.origin);
         setStatus("Salvo");
       } else if (m.type === "alx:change") {
+        lastChange.current = m.project;
         setStatus("Salvando…");
         void save(m.project);
+        void importNew(m.project as OpenReelProject);
       } else if (m.type === "alx:error") {
         setStatus(`Erro no editor: ${m.message}`);
       }
@@ -100,14 +137,16 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
 
   const dot = status.startsWith("Salvando") ? "bg-warning" : status.startsWith("Salvo") ? "bg-success" : status.startsWith("Carregando") ? "bg-text-3" : "bg-danger";
 
-  // o OpenReel só tem inglês: traduzimos por fora (iframe da mesma origem), sem alterar o editor
-  const stopTranslate = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => () => stopTranslate.current?.(), []);
-  const translateEditor = () => {
-    stopTranslate.current?.();
-    if (new URLSearchParams(window.location.search).has("sem-traducao")) return; // para depurar o editor em inglês
+  // o OpenReel é uma dependência isolada: a tradução e a captura de arquivos importados são feitas por fora (iframe da mesma origem)
+  const stopHooks = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stopHooks.current?.(), []);
+  const onEditorLoad = () => {
+    stopHooks.current?.();
     const doc = frame.current?.contentDocument;
-    if (doc?.body) stopTranslate.current = attachTranslator(doc);
+    if (!doc?.body) return;
+    const stops = [capturePicks(doc, (files) => (picks.current = [...picks.current, ...files].slice(-50)))];
+    if (!new URLSearchParams(window.location.search).has("sem-traducao")) stops.push(attachTranslator(doc)); // ?sem-traducao=1 mostra o editor em inglês
+    stopHooks.current = () => stops.forEach((stop) => stop());
   };
 
   async function rename() {
@@ -146,7 +185,7 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
         <VersionsMenu projectId={projectId} currentRevision={() => revision.current} />
         <button onClick={() => exporter.current?.open()} className="rounded-[11px] bg-accent px-5 py-[9px] font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Exportar</button>
       </header>
-      {src && <iframe ref={frame} title="Editor de vídeo" src={src} onLoad={translateEditor} className="h-full w-full border-0" />}
+      {src && <iframe ref={frame} title="Editor de vídeo" src={src} onLoad={onEditorLoad} className="h-full w-full border-0" />}
       <ExportDialog ref={exporter} projectId={projectId} name={name} getProject={() => base.current} waitSaved={waitSaved} balance={me?.credits ?? null} onSpent={refresh} />
     </div>
   );

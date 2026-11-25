@@ -172,7 +172,7 @@ export function buildFfmpegPlan(doc: Project, resolve: (assetId: string) => stri
           vLabel = next;
           vi++;
         }
-        const hasAudio = asset ? (asset.kind === "audio" || asset.hasAudio !== false) : false;
+        const hasAudio = asset ? asset.kind !== "image" && (asset.kind === "audio" || asset.hasAudio !== false) : false; // imagem nunca tem áudio
         if (!track.muted && hasAudio) {
           const f: string[] = [`atrim=start=${secs(c.inMs)}:end=${secs(c.outMs)}`, "asetpts=PTS-STARTPTS", ...atempoChain(speed)];
           const vol = c.volume ?? 1;
@@ -202,7 +202,8 @@ export function buildFfmpegPlan(doc: Project, resolve: (assetId: string) => stri
 
   const args = [
     "-hide_banner", "-loglevel", "error", "-y",
-    ...inputs.flatMap((id) => ["-i", resolve(id)]),
+    // imagem é um quadro só: repete na taxa do projeto, e o trim do clipe corta o tempo que ela fica na tela
+    ...inputs.flatMap((id) => [...(assets.get(id)?.kind === "image" ? ["-loop", "1", "-framerate", String(fps)] : []), "-i", resolve(id)]),
     "-filter_complex", chains.join(";"),
     "-map", "[vout]", "-map", "[aout]",
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", String(fps),

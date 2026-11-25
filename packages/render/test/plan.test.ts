@@ -48,3 +48,43 @@ describe("buildFfmpegPlan", () => {
     expect(filter).toContain("between(t,0,2.4)");
   });
 });
+
+describe("mídia importada pelo usuário", () => {
+  const withImage = () => {
+    const p = doc();
+    p.assets.push({ id: "img1", kind: "image", origin: "upload", storageKey: "uploads/u/logo.png", createdBy: { kind: "user", actor: "user" } } as any);
+    p.tracks.push({ id: "t_img", kind: "video", name: "Logo", muted: false, locked: false, clips: [{ type: "media", id: "ci", assetId: "img1", startMs: 1000, inMs: 0, outMs: 3000, createdBy: { kind: "user", actor: "user" } }] } as any);
+    return p;
+  };
+
+  it("imagem repete o quadro (-loop 1 antes do -i dela) e o vídeo do corte não", () => {
+    const plan = buildFfmpegPlan(withImage(), resolve, opts);
+    const i = plan.args.indexOf("/media/img1.mp4");
+    expect(plan.args.slice(i - 5, i + 1)).toEqual(["-loop", "1", "-framerate", String((withImage() as any).format.fps), "-i", "/media/img1.mp4"]);
+    const first = plan.args.indexOf("-i");
+    expect(plan.args[first - 1]).not.toBe("1"); // a primeira entrada (o corte) não repete
+    expect(plan.args.filter((a) => a === "-loop")).toHaveLength(1);
+  });
+
+  it("imagem não tem áudio: o filtro nunca pede [n:a] dela, mesmo sem hasAudio no asset", () => {
+    const plan = buildFfmpegPlan(withImage(), resolve, opts);
+    const filter = plan.args[plan.args.indexOf("-filter_complex") + 1]!;
+    const idx = plan.inputs.indexOf("img1");
+    expect(idx).toBeGreaterThan(-1);
+    expect(filter).toContain(`[${idx}:v]`);
+    expect(filter).not.toContain(`[${idx}:a]`);
+  });
+
+  it("áudio importado numa trilha de áudio entra na mistura (amix) sem pedir vídeo dele", () => {
+    const p = doc();
+    p.assets.push({ id: "mus", kind: "audio", origin: "upload", storageKey: "uploads/u/musica.mp3", createdBy: { kind: "user", actor: "user" } } as any);
+    p.tracks.push({ id: "t_mus", kind: "audio", name: "Música", muted: false, locked: false, clips: [{ type: "media", id: "cm", assetId: "mus", startMs: 0, inMs: 0, outMs: 20000, volume: 0.4, createdBy: { kind: "user", actor: "user" } }] } as any);
+    const plan = buildFfmpegPlan(p, resolve, opts);
+    const filter = plan.args[plan.args.indexOf("-filter_complex") + 1]!;
+    const idx = plan.inputs.indexOf("mus");
+    expect(filter).toContain(`[${idx}:a]`);
+    expect(filter).not.toContain(`[${idx}:v]`);
+    expect(filter).toContain("volume=0.4");
+    expect(plan.args.filter((a) => a === "-loop")).toHaveLength(0);
+  });
+});

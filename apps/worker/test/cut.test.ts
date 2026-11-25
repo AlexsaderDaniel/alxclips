@@ -95,6 +95,19 @@ describe("cutMoment", () => {
     expect(readFileSync(file).length).toBeGreaterThan(1000);
   }, 60_000);
 
+  it("o corte tem um quadro-chave por segundo (o editor decodifica a partir do último: com o intervalo longo de ~8 s a prévia trava ao pular e arrastar)", async () => {
+    const r = await cutMoment(deps(), await moment(10_000, 30_000));
+    if ("expired" in r) throw new Error("não devia expirar");
+    const asset = (await pool.query("SELECT storage_key FROM assets WHERE id = $1", [r.assetId])).rows[0];
+    const file = join(dir, "gop.mp4");
+    writeFileSync(file, await s3.get(asset.storage_key));
+    const keys = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey", "-show_entries", "frame=pts_time", "-of", "csv=p=0", file])
+      .toString().trim().split(/\r?\n/).map(Number);
+    expect(keys.length).toBeGreaterThanOrEqual(28); // ~30 s de corte
+    const gaps = keys.slice(1).map((k, i) => k - keys[i]!);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(1.1);
+  }, 60_000);
+
   it("guarda uma miniatura JPEG do meio do corte em thumbs/<assetId>.jpg", async () => {
     const r = await cutMoment(deps(), await moment(10_000, 30_000));
     if ("expired" in r) throw new Error("não devia expirar");

@@ -12,7 +12,7 @@ import { useMe } from "@/components/app-shell";
 import { ChevronDown, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
 import type { Project } from "@alx/project";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, Kbd } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
@@ -38,6 +38,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "discarded", label: "Descartados" },
 ];
 const REALTIME_URL = process.env.NEXT_PUBLIC_REALTIME_URL ?? "ws://localhost:3001/ws";
+const UNDO_MS = 4200;
 const tabOf = (m: Moment): Tab => (m.state === "approved" ? "approved" : m.state === "discarded" ? "discarded" : "pending");
 
 function whyDetail(reason: string, hasChat: boolean, base: number, peak: number): string {
@@ -63,12 +64,14 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const [playT, setPlayT] = useState(0);
   const [confirmDel, setConfirmDel] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [exportFor, setExportFor] = useState<{ projectId: string; name: string; doc: Project } | null>(null);
   const exporter = useRef<ExportDialogHandle>(null);
   const player = useRef<PlayerHandle>(null);
   const latestId = useRef<string | null>(null);
   const tabRef = useRef(tab);
   tabRef.current = tab;
+  const queue = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; fire: () => void }>());
   const listRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -76,7 +79,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     const r = await fetch("/api/moments");
     if (!r.ok) return setLoading(false);
     const list: Moment[] = await r.json();
-    setAll(list);
+    setAll((cur) => list.map((m) => (queue.current.has(m.id) ? (cur.find((x) => x.id === m.id) ?? m) : m)));
     const first = list.find((m) => m.state === "pending");
     if (first && !latestId.current) latestId.current = first.id;
     setLoading(false);
@@ -101,6 +104,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
         const m: Moment = data.moment;
         if (m.state === "pending") latestId.current = m.id;
         setAll((cur) => {
+          if (queue.current.has(m.id)) return cur;
           if (cur.some((x) => x.id === m.id)) return cur.map((x) => (x.id === m.id ? { ...x, ...m } : x));
           setNewCount((n) => n + 1);
           setFresh((f) => new Set(f).add(m.id));
@@ -243,6 +247,56 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     [list, selectedId],
   );
 
+  /** Marca na hora, avisa com "Desfazer" e só manda ao servidor depois de 4 s (o servidor não tem "desfazer"). */
+  const decide = useCallback(
+    (kind: "approve" | "discard") => {
+      if (!selected || queue.current.has(selected.id)) return;
+      if (kind === "approve" && (selected.state === "approved" || selected.state === "discarded")) return; // descartado: use Restaurar
+      if (kind === "approve" && (selected.state === "expired" || !selected.assetId)) return toast("Esse corte ainda não está pronto para aprovar.");
+      if (kind === "discard" && selected.state === "discarded") return;
+      const id = selected.id;
+      const prev = selected.state;
+      const i = list.findIndex((m) => m.id === id);
+      const next = list[i + 1] ?? list[i - 1] ?? null;
+      const set = (state: string) => setAll((cur) => cur.map((m) => (m.id === id ? { ...m, state } : m)));
+      const fire = () => {
+        queue.current.delete(id);
+        void fetch(`/api/moments/${id}/${kind}`, { method: "POST", keepalive: true }).then(async (r) => {
+          if (r.ok) return refresh();
+          set(prev);
+          toast(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Não foi possível concluir.");
+        });
+      };
+      set(kind === "approve" ? "approved" : "discarded");
+      setSelectedId(next?.id ?? null);
+      queue.current.set(id, { timer: setTimeout(fire, UNDO_MS), fire });
+      toast(kind === "approve" ? "Corte aprovado" : "Corte descartado", () => {
+        clearTimeout(queue.current.get(id)?.timer);
+        queue.current.delete(id);
+        set(prev);
+        setSelectedId(id);
+      });
+    },
+    [selected, list, toast, refresh],
+  );
+
+  // sair da tela confirma as decisões que ainda esperavam o "Desfazer"
+  useEffect(() => {
+    const q = queue.current;
+    return () => {
+      for (const { timer, fire } of q.values()) {
+        clearTimeout(timer);
+        fire();
+      }
+    };
+  }, []);
+
+  /** Descartar sempre pergunta antes, para não descartar sem querer (botão ou tecla D). */
+  const askDiscard = useCallback(() => {
+    if (!selected || selected.state === "discarded" || queue.current.has(selected.id)) return;
+    setConfirmDiscard(true);
+  }, [selected]);
+
   /** Excluir de vez (com confirmação): some da lista, o vídeo e o projeto são apagados. */
   const removeCut = async () => {
     if (!selected) return;
@@ -251,6 +305,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     const r = await fetch(`/api/moments/${id}`, { method: "DELETE" });
     setDeleting(false);
     if (!r.ok) return toast("Não foi possível excluir. Tente de novo.");
+    clearTimeout(queue.current.get(id)?.timer);
+    queue.current.delete(id);
     const i = list.findIndex((m) => m.id === id);
     const next = list[i + 1] ?? list[i - 1] ?? null;
     setAll((cur) => cur.filter((m) => m.id !== id));
@@ -302,11 +358,13 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      if (confirmDel) return; // com uma janela aberta, os atalhos da tela ficam parados
+      if (confirmDiscard || confirmDel) return; // com uma janela aberta, os atalhos da tela ficam parados
       const t = ev.target as HTMLElement;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "slider") return;
       const k = ev.key.toLowerCase();
-      if (k === "j") move(1);
+      if (k === "a") decide("approve");
+      else if (k === "d") askDiscard();
+      else if (k === "j") move(1);
       else if (k === "k") move(-1);
       else if (k === "arrowleft" || k === "arrowright") {
         ev.preventDefault();
@@ -319,7 +377,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [move, confirmDel]);
+  }, [decide, move, askDiscard, confirmDiscard, confirmDel]);
 
   const seeNew = () => {
     setNewCount(0);
@@ -327,7 +385,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const canRestore = !!selected && selected.state === "discarded" && !!selected.assetId;
+  const canApprove = !!selected && selected.state === "pending" && !!selected.assetId;
+  const canRestore =!!selected && selected.state === "discarded" && !!selected.assetId;
   const changed = s !== 0 || e !== dur;
 
   return (
@@ -389,8 +448,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           <div className="flex h-full items-center justify-center text-[15px] text-text-3">Os cortes aparecem aqui assim que a IA encontrar um pico.</div>
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
-              <div className="min-w-[240px] flex-1">
+            <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
+              <div className="min-w-[200px] flex-1">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                   <span className="font-display text-[21px] font-bold">@{selected.channelLogin}</span>
                   <ReasonChip reason={selected.reason} />
@@ -400,12 +459,22 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                   </span>
                 </div>
               </div>
-              <button onClick={() => setConfirmDel(true)} className="flex items-center gap-2 rounded-xl px-3 py-2.5 font-semibold text-text-2 hover:bg-danger/10 hover:text-danger-text" title="Excluir este corte de vez">
-                <Trash2 size={16} aria-hidden /> Excluir
+              <button onClick={() => setConfirmDel(true)} className="flex items-center rounded-xl p-2.5 text-text-2 hover:bg-danger/10 hover:text-danger-text" title="Excluir este corte de vez" aria-label="Excluir este corte">
+                <Trash2 size={17} aria-hidden />
               </button>
               {canRestore && (
                 <button onClick={() => void restoreCut()} className="flex items-center gap-2 rounded-xl bg-accent px-[18px] py-2.5 font-extrabold text-white hover:bg-accent-hover active:translate-y-px">
                   <Undo2 size={16} aria-hidden /> Restaurar
+                </button>
+              )}
+              {(selected.state === "pending" || selected.state === "expired" || selected.state === "approved") && (
+                <button onClick={askDiscard} className="flex items-center gap-[9px] rounded-xl border border-line-2 px-4 py-2.5 font-bold hover:border-danger hover:bg-danger/10 hover:text-[#ffb0b0]">
+                  Descartar <Kbd className="hidden 2xl:inline-block">D</Kbd>
+                </button>
+              )}
+              {canApprove && (
+                <button onClick={() => decide("approve")} className="flex items-center gap-[9px] rounded-xl bg-success px-[18px] py-2.5 font-extrabold text-[#06210f] hover:bg-success-text active:translate-y-px">
+                  ✓ Aprovar <Kbd className="hidden border-0 bg-[#06210f]/20 text-[#06210f] 2xl:inline-block">A</Kbd>
                 </button>
               )}
               {selected.assetId && selected.state !== "expired" && (selected.state === "pending" || selected.state === "approved") && (
@@ -463,6 +532,19 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           waitSaved={async () => undefined} balance={me?.credits ?? null} onSpent={refresh}
         />
       )}
+
+      <Modal open={confirmDiscard && !!selected} onClose={() => setConfirmDiscard(false)} title="Descartar corte" className="w-[440px] bg-[#18181b] p-[26px]">
+        <div className="mb-2 font-display text-[22px] font-bold">Você deseja descartar este corte?</div>
+        <p className="mb-[22px] text-text-2">
+          {selected?.state === "approved"
+            ? "Esse corte já foi aprovado. Ao descartar, ele vai para Descartados e o projeto some de Projetos até você restaurar."
+            : "Ele vai para Descartados e fica guardado por alguns dias. Se foi sem querer, é só restaurar."}
+        </p>
+        <div className="flex justify-end gap-2.5">
+          <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" onClick={() => setConfirmDiscard(false)}>Não, manter</Button>
+          <Button variant="danger" className="rounded-xl px-6 py-[11px] font-extrabold" onClick={() => { setConfirmDiscard(false); decide("discard"); }}>Sim, descartar</Button>
+        </div>
+      </Modal>
 
       <Modal open={confirmDel && !!selected} onClose={() => !deleting && setConfirmDel(false)} title="Excluir corte" className="w-[440px] bg-[#18181b] p-[26px]">
         <div className="mb-2 font-display text-[22px] font-bold">Excluir este corte?</div>

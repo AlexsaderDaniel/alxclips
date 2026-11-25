@@ -87,7 +87,8 @@ export async function cutMoment(d: CutDeps, momentId: string): Promise<CutResult
       "-v", "error", "-y",
       "-f", "concat", "-safe", "0", "-i", list,
       "-ss", ((from - first.s) / 1000).toFixed(3), "-t", (available / 1000).toFixed(3),
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+      // quadro-chave a cada 1 s: o editor decodifica a partir do último, e com o intervalo padrão (~8 s) a prévia trava ao pular e arrastar
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-force_key_frames", "expr:gte(t,n_forced*1)",
       "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out,
     ]);
     const video = await probeVideo(out);
