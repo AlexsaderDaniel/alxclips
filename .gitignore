@@ -22,3 +22,7 @@ apps/web/public/design-ref
 tools/whisper/venv/
 tools/whisper/models/
 tools/whisper/samples/
+# texto em voz (Piper): ambiente e vozes ficam fora do git
+tools/tts/venv/
+tools/tts/models/
+tools/tts/out/
