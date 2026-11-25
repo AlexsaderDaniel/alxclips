@@ -3,15 +3,16 @@ new file mode 100644
 index 0000000..457561e
 --- /dev/null
 +++ b/apps/web/src/alx-bridge.ts
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,119 @@
 +/**
 + * ALXclips: ponte entre o editor (dentro de um iframe) e a página que o hospeda.
 + * Protocolo (origem verificada nos dois lados; a origem do host vem em ?host=):
-+ *   host -> editor  { type: "alx:load", project, media: { [mediaId]: url } }
++ *   host -> editor  { type: "alx:load", project, media: { [mediaId]: url } } e { type: "alx:trim", trims }
 + *   editor -> host  { type: "alx:ready" } e { type: "alx:change", project }  (change com debounce de 1 s)
 + */
 +import { useProjectStore } from "./stores/project-store";
 +import { autoSaveManager } from "./services/auto-save";
++import { useTimelineStore } from "./stores/timeline-store";
 +
 +const params = new URLSearchParams(window.location.search);
 +const hostOrigin = params.get("host");
@@ -36,6 +37,24 @@ index 0000000..457561e
 +    });
 +  };
 +  new MutationObserver(hide).observe(document.documentElement, { childList: true, subtree: true });
++  // Barra de posição da prévia com o vídeo tocando: a reprodução sobrescreve o pulo. Pausa enquanto a pessoa clica ou arrasta e retoma ao soltar.
++  document.addEventListener(
++    "pointerdown",
++    (e) => {
++      if (!(e.target as HTMLElement | null)?.closest?.(".workspace-preview-scrub")) return;
++      const tl = useTimelineStore.getState();
++      if (tl.playbackState !== "playing") return;
++      tl.pause();
++      const resume = () => {
++        window.removeEventListener("pointerup", resume, true);
++        window.removeEventListener("pointercancel", resume, true);
++        setTimeout(() => useTimelineStore.getState().play(), 0);
++      };
++      window.addEventListener("pointerup", resume, true);
++      window.addEventListener("pointercancel", resume, true);
++    },
++    true,
++  );
 +  let loading = false;
 +  let timer: ReturnType<typeof setTimeout> | undefined;
 +  let lastSent = "";
@@ -71,7 +90,12 @@ index 0000000..457561e
 +
 +  window.addEventListener("message", async (e) => {
 +    if (e.origin !== hostOrigin || e.source !== window.parent) return;
-+    const data = e.data as { type?: string; project?: any; media?: Record<string, string> };
++    const data = e.data as { type?: string; project?: any; media?: Record<string, string>; trims?: { clipId: string; inPoint?: number; outPoint?: number }[] };
++    // host -> editor  { type: "alx:trim", trims: [{ clipId, inPoint?, outPoint? }] }: aparar clipes (segundos da fonte), com desfazer
++    if (data?.type === "alx:trim") {
++      for (const t of data.trims ?? []) await useProjectStore.getState().trimClip(t.clipId, t.inPoint, t.outPoint);
++      return;
++    }
 +    if (data?.type !== "alx:load" || !data.project) return;
 +    loading = true;
 +    try {

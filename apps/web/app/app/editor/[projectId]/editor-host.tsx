@@ -8,6 +8,7 @@ import { useMe } from "@/components/app-shell";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
 import { VersionsMenu } from "@/components/editor/versions-menu";
 import { useToast } from "@/components/ui/toast";
+import { audioTrimsToFit, clipIds } from "@/lib/audio-fit";
 import { assetFromUpload, capturePicks, newMediaItems, takePick } from "@/lib/editor-import";
 import { attachTheme } from "@/lib/editor-theme";
 import { attachTranslator } from "@/lib/editor-translate";
@@ -34,6 +35,7 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
   const uploading = useRef(new Set<string>());
   const lastChange = useRef<unknown>(null);
   const assetsDirty = useRef(false);
+  const knownClips = useRef<Set<string> | null>(null); // clipes que já existiam: só os novos podem ser encurtados
   const [status, setStatus] = useState("Carregando o editor…");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [src, setSrc] = useState<string | null>(null);
@@ -128,6 +130,17 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
         setStatus("Salvando…");
         void save(m.project);
         void importNew(m.project as OpenReelProject);
+        // áudio novo (música importada) que passa do fim do vídeo é encurtado: senão o projeto, a barra da prévia e o render duram o áudio todo
+        const now = clipIds(m.project as never);
+        if (!knownClips.current) knownClips.current = now;
+        else {
+          const trims = audioTrimsToFit(m.project as never, knownClips.current);
+          now.forEach((id) => knownClips.current!.add(id));
+          if (trims.length) {
+            frame.current?.contentWindow?.postMessage({ type: "alx:trim", trims }, window.location.origin);
+            toast("Encurtei o áudio para terminar junto com o vídeo. Dá para esticar de novo na linha do tempo (ou desfazer com Ctrl+Z).");
+          }
+        }
       } else if (m.type === "alx:error") {
         setStatus(`Erro no editor: ${m.message}`);
       }
