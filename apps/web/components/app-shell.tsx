@@ -32,8 +32,7 @@ const APP_NAV = (pending: number): NavItem[] => [
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { href: "/admin/mes", label: "Visão do mês", icon: ICON.a1 },
-  { href: "/admin/pagar", label: "A pagar", icon: ICON.a2 },
+  { href: "/admin/financeiro", label: "Financeiro", icon: ICON.a1 },
   { href: "/admin/clientes", label: "Uso por cliente", icon: ICON.a3 },
   { href: "/admin/monitores", label: "Monitores ao vivo", icon: ICON.a4 },
   { href: "/admin/jobs", label: "Jobs e filas", icon: ICON.a5 },
@@ -129,7 +128,7 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
               </div>
             </Link>
             {me?.role === "admin" && (
-              <Link href="/admin/mes" className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-[13px] text-text-3 hover:bg-[#232328] hover:text-text">
+              <Link href="/admin/financeiro" className="flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-[13px] text-text-3 hover:bg-[#232328] hover:text-text">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={ICON.admin} /></svg>Admin
               </Link>
             )}
@@ -154,7 +153,7 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
                 <div className="font-bold">{me?.login}</div>
                 <div className="text-xs text-text-3">Conta Twitch · plano {me?.plan.name}</div>
               </div>
-              {me?.role === "admin" && <Link href="/admin/mes" onClick={() => setMenu(false)} className="block rounded-lg px-2.5 py-2 text-text hover:bg-surface-3 hover:text-text">Painel admin</Link>}
+              {me?.role === "admin" && <Link href="/admin/financeiro" onClick={() => setMenu(false)} className="block rounded-lg px-2.5 py-2 text-text hover:bg-surface-3 hover:text-text">Painel admin</Link>}
               <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); router.refresh(); }}
                 className="block w-full rounded-lg px-2.5 py-2 text-left text-[#ff8f8f] hover:bg-surface-3">Sair</button>
             </div>

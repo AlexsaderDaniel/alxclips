@@ -31,8 +31,7 @@ O painel responde a uma pergunta por tela: quanto entrou, quanto já gastei, qua
 
 | Tela | O que mostra | Fonte |
 | --- | --- | --- |
-| Visão do mês | receita, custo total, margem e comparação com o mês anterior | pagamentos, `cost_events`, `fixed_costs` |
-| A pagar | gasto acumulado do mês por provedor (voz, vídeo por IA, VPS, armazenamento), previsão até o fim do mês e saldo pré-pago restante | `cost_events`, `fixed_costs` |
+| Financeiro | receita, custo total, margem e comparação com o mês anterior; gasto acumulado do mês por provedor (voz, vídeo por IA, VPS, armazenamento), previsão até o fim do mês e limite; últimos 6 meses; registro de custo fixo. Troca de mês pelas setas (`?mes=AAAA-MM`). Substitui as antigas "Visão do mês" e "A pagar" (as rotas antigas redirecionam) | pagamentos, `cost_events`, `fixed_costs` |
 | Uso por cliente | custo e receita por cliente, maiores consumidores e clientes com margem negativa | `cost_events`, `credit_ledger` |
 | Monitores ao vivo | lives monitoradas agora, saúde dos workers, cortes por hora e falhas | `monitors`, `moments` |
 | Jobs e filas | renders e chamadas de IA pendentes, falhas e tentativas | `jobs` |
