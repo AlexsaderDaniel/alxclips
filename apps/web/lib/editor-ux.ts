@@ -83,8 +83,12 @@ export function uxCss(): string {
 .alx-preview-toggle[aria-pressed="true"] i::after { transform: translateX(11px); }
 /* a prévia se ajusta sozinha e a qualidade é automática: sem "Ajustar" (zoom) nem "Resolução total" (qualidade da reprodução); a resolução do vídeo está no botão Resolução */
 [aria-label="Zoom da prévia"], [aria-label="Preview Zoom"], [aria-label="Qualidade da reprodução"], [aria-label="Playback quality"] { display: none !important; }
-/* vão do botão "Formato" (a largura é ajustada pela página) */
-.alx-format-slot { flex: none; display: block; width: 150px; height: 28px; margin-right: 6px; }
+/* botão "Resolução" da barra do player */
+.alx-format-slot { flex: none; display: block; margin-right: 6px; }
+.alx-format-btn { display: inline-flex; align-items: center; gap: 6px; width: auto !important; min-width: 0 !important; height: 28px; padding: 0 10px; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--fg); background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.alx-format-btn::before { content: "▭"; color: var(--accent); }
+.alx-format-btn:hover { background: var(--bg-3); }
+.alx-format-btn[aria-expanded="true"] { border-color: var(--accent); }
 /* passo a passo: área destacada */
 .alx-tour-hi { outline: 3px solid var(--accent) !important; outline-offset: -3px; box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 `;
@@ -93,7 +97,7 @@ export function uxCss(): string {
 type Rows = () => [string, string][];
 
 /** Aplica o jeito simples no documento do editor e continua aplicando ao que ele redesenha. `refresh` atualiza o painel Detalhes. */
-export function attachUx(doc: Document, getRows: Rows): { stop: () => void; refresh: () => void } {
+export function attachUx(doc: Document, getRows: Rows, onFormat?: () => void): { stop: () => void; refresh: () => void } {
   const style = doc.createElement("style");
   style.id = "alx-ux";
   style.textContent = uxCss();
@@ -184,11 +188,20 @@ export function attachUx(doc: Document, getRows: Rows): { stop: () => void; refr
       });
       lib.querySelector(":scope > .workspace-panel-heading")?.after(b) ?? lib.prepend(b);
     }
-    // vão no espaço vazio da barra de controles do player: o botão "Formato" (da página, por cima do iframe) fica ali; ele ajusta a largura do vão
-    const icons = doc.querySelector(".workspace-preview-controls > div:last-child")?.lastElementChild; // a última linha (a primeira é a barra de posição)
+    // botão "Resolução" no espaço vazio da barra de controles do player (dentro do editor, para andar junto com o layout sem atraso); o painel é da página
+    const icons = onFormat ? doc.querySelector(".workspace-preview-controls > div:last-child")?.lastElementChild : null; // a última linha (a primeira é a barra de posição)
     if (icons && !icons.querySelector(":scope > .alx-format-slot")) {
       const slot = doc.createElement("span");
       slot.className = "alx-format-slot";
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.className = "alx-format-btn";
+      b.textContent = "Resolução";
+      b.title = "Resolução, proporção, fps e qualidade";
+      b.setAttribute("aria-label", "Formato do vídeo");
+      b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", () => onFormat?.());
+      slot.append(b);
       icons.prepend(slot);
     }
     const empty = doc.querySelector(".workspace-inspector-empty");

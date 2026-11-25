@@ -14,13 +14,14 @@ const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 const Label = ({ children }: { children: React.ReactNode }) => <div className="mb-1.5 mt-3.5 text-[12px] font-bold uppercase tracking-wide text-text-3">{children}</div>;
 
-type Spot = { left: number; top: number; height: number };
+type Spot = { left: number; top: number; width: number; height: number };
 
 /**
- * Onde o botão aparece: no espaço vazio da barra de controles do player (um vão `.alx-format-slot` reservado dentro do editor, criado em
- * `attachUx`) ou, se o editor mudar e o vão não existir mais, no cabeçalho. "wait" = ainda procurando (não pisca no cabeçalho antes de achar).
+ * Onde fica o botão: dentro do editor, no espaço vazio da barra de controles do player (um vão `.alx-format-slot` com o botão, criado em
+ * `attachUx`, que anda junto com o layout sem atraso) ou, se o editor mudar e o vão não existir, no cabeçalho da página.
+ * Aqui só se acompanha a posição do vão, para o painel abrir ao lado dele. "wait" = ainda procurando (não pisca no cabeçalho antes de achar).
  */
-function useSpot(getDoc: () => Document | null, btn: React.RefObject<HTMLElement | null>): { mode: "wait" | "slot" | "header"; spot: Spot | null } {
+function useSpot(getDoc: () => Document | null): { mode: "wait" | "slot" | "header"; spot: Spot | null } {
   const [state, setState] = useState<{ mode: "wait" | "slot" | "header"; spot: Spot | null }>({ mode: "wait", spot: null });
   useEffect(() => {
     const t0 = Date.now();
@@ -31,31 +32,29 @@ function useSpot(getDoc: () => Document | null, btn: React.RefObject<HTMLElement
       const fr = doc?.defaultView?.frameElement as HTMLElement | null | undefined;
       const r = slot?.getBoundingClientRect();
       if (slot && fr && r && r.width > 0) {
-        const w = btn.current?.offsetWidth;
-        if (w && Math.abs(slot.offsetWidth - w) > 1) slot.style.width = `${w}px`; // o vão acompanha a largura do botão
         const f = fr.getBoundingClientRect();
-        const spot = { left: Math.round(f.left + r.left), top: Math.round(f.top + r.top), height: Math.round(r.height) };
-        setState((s) => (s.mode === "slot" && s.spot && s.spot.left === spot.left && s.spot.top === spot.top && s.spot.height === spot.height ? s : { mode: "slot", spot }));
+        const spot = { left: Math.round(f.left + r.left), top: Math.round(f.top + r.top), width: Math.round(r.width), height: Math.round(r.height) };
+        setState((s) => (s.mode === "slot" && s.spot && s.spot.left === spot.left && s.spot.top === spot.top && s.spot.width === spot.width && s.spot.height === spot.height ? s : { mode: "slot", spot }));
       } else if (Date.now() - t0 > 4000) {
         setState((s) => (s.mode === "header" ? s : { mode: "header", spot: null }));
       }
     };
-    // a cada quadro: o vão se mexe junto com a janela e com o arrasto dos painéis, sem atraso (só atualiza o estado se a posição mudou)
     const loop = () => {
       tick();
       raf = requestAnimationFrame(loop);
     };
     loop();
     return () => cancelAnimationFrame(raf);
-  }, [getDoc, btn]);
+  }, [getDoc]);
   return state;
 }
 
-/** Botão "Formato" do editor: proporção, resolução, quadros por segundo e qualidade da exportação. */
-export function FormatPanel({ format, onApply, getDoc }: { format: Format; onApply: (f: Format) => Promise<void>; getDoc: () => Document | null }) {
+/** Botão "Resolução" do editor: proporção, resolução, quadros por segundo e qualidade da exportação. `toggleRef` é o que o botão de dentro do editor chama. */
+export function FormatPanel({ format, onApply, getDoc, toggleRef }: { format: Format; onApply: (f: Format) => Promise<void>; getDoc: () => Document | null; toggleRef: React.MutableRefObject<(() => void) | null> }) {
   const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const { mode, spot } = useSpot(getDoc, trigger);
+  const { mode, spot } = useSpot(getDoc);
+  toggleRef.current = () => setOpen((o) => !o);
+  useEffect(() => getDoc()?.querySelector(".alx-format-btn")?.setAttribute("aria-expanded", String(open)), [open, getDoc, mode]);
   const [busy, setBusy] = useState(false);
   const start = currentChoice(format);
   const [aspect, setAspect] = useState<Aspect>(start.aspect);
@@ -67,15 +66,18 @@ export function FormatPanel({ format, onApply, getDoc }: { format: Format; onApp
 
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && !(e.target as Element).closest?.(".alx-format-btn") && setOpen(false); // o botão do editor abre e fecha sozinho
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+    const docs = [document, getDoc()].filter((d): d is Document => !!d); // clique e Esc valem também dentro do editor
+    docs.forEach((d) => {
+      d.addEventListener("mousedown", away);
+      d.addEventListener("keydown", esc);
+    });
+    return () => docs.forEach((d) => {
+      d.removeEventListener("mousedown", away);
+      d.removeEventListener("keydown", esc);
+    });
+  }, [open, getDoc]);
 
   const next = formatFrom(aspect, res, fps);
   const changed = !sameFormat(next, format);
@@ -89,20 +91,22 @@ export function FormatPanel({ format, onApply, getDoc }: { format: Format; onApp
     }
   }
 
+  if (mode === "wait") return null;
   return (
     <div
       ref={box}
-      className={cn(mode === "header" ? "relative" : "fixed", mode === "slot" && "z-40", mode === "wait" && "pointer-events-none -left-[9999px] top-0")}
-      style={mode === "slot" && spot ? { left: spot.left, top: spot.top, height: spot.height } : undefined}
+      className={cn(mode === "header" ? "relative" : "pointer-events-none fixed z-40")}
+      style={mode === "slot" && spot ? { left: spot.left, top: spot.top, width: spot.width, height: spot.height } : undefined}
     >
-      <button ref={trigger} onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Formato do vídeo" title={`Resolução, proporção, fps e qualidade. Agora: ${formatSummary(format)}`}
-        className={cn("flex items-center rounded-[11px] border border-line-2 bg-surface-2 font-bold text-text hover:bg-surface-3",
-          mode === "header" ? "gap-2 px-3.5 py-[8px] text-[13.5px]" : "h-full gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[12px]")}>
-        <span aria-hidden className="text-accent-soft">▭</span> Resolução
-      </button>
+      {mode === "header" && (
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Formato do vídeo" title={`Resolução, proporção, fps e qualidade. Agora: ${formatSummary(format)}`}
+          className="flex items-center gap-2 rounded-[11px] border border-line-2 bg-surface-2 px-3.5 py-[8px] text-[13.5px] font-bold text-text hover:bg-surface-3">
+          <span aria-hidden className="text-accent-soft">▭</span> Resolução
+        </button>
+      )}
       {open && (
         <div role="dialog" aria-label="Formato do vídeo"
-          className={cn("absolute z-50 w-[400px] rounded-2xl border border-line-2 bg-surface-2 p-4 shadow-2xl",
+          className={cn("pointer-events-auto absolute z-50 w-[400px] rounded-2xl border border-line-2 bg-surface-2 p-4 shadow-2xl",
             mode === "header" ? "right-0 top-[calc(100%+8px)]" : cn("bottom-[calc(100%+4px)] overflow-y-auto", spot && spot.left < 360 ? "left-0" : "right-0"))}
           style={mode === "slot" && spot ? { maxHeight: Math.max(240, spot.top - 16) } : undefined}>
           <div className="font-display text-[17px] font-bold">Formato do vídeo</div>
