@@ -12,6 +12,8 @@ import { audioTrimsToFit, clipIds } from "@/lib/audio-fit";
 import { assetFromUpload, capturePicks, deletedMedia, newMediaItems, takePick } from "@/lib/editor-import";
 import { attachTheme } from "@/lib/editor-theme";
 import { attachTranslator } from "@/lib/editor-translate";
+import { attachUx, projectDetails } from "@/lib/editor-ux";
+import { EditorTour } from "@/components/editor/editor-tour";
 import { canonicalJson, editorSrc, trustedEditorMessage, type LoadMessage } from "@/lib/editor-bridge";
 
 type Props = {
@@ -38,6 +40,11 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
   const knownClips = useRef<Set<string> | null>(null); // clipes que já existiam: só os novos podem ser encurtados
   // mídia que estava na biblioteca na última leitura (para notar o que foi excluído); começa pelo projeto aberto, porque o editor só avisa quando algo muda
   const libraryIds = useRef(new Set((orProject.mediaLibrary?.items ?? []).map((i) => i.id)));
+  // painel Detalhes do editor: última versão do projeto, nome atual e a função que o redesenha
+  const shown = useRef(project);
+  const nameNow = useRef(title);
+  const ux = useRef<{ refresh: () => void } | null>(null);
+  const openTour = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState("Carregando o editor…");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [src, setSrc] = useState<string | null>(null);
@@ -59,6 +66,8 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
       try {
         const { project: next, warnings: w } = fromOpenReel(orChange as OpenReelProject, base.current);
         setWarnings(w);
+        shown.current = next;
+        ux.current?.refresh();
         // abrir o editor também dispara "change" (ele normaliza o projeto): sem mudança real, não grava (a não ser que haja mídia nova a registrar)
         if (!assetsDirty.current && canonicalJson({ ...next, revision: 0 }) === canonicalJson({ ...base.current, revision: 0 })) {
           setStatus("Salvo");
@@ -169,8 +178,11 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
     stopHooks.current?.();
     const doc = frame.current?.contentDocument;
     if (!doc?.body) return;
+    const uxHook = attachUx(doc, () => projectDetails(shown.current, nameNow.current));
+    ux.current = uxHook;
     const stops = [
       attachTheme(doc),
+      uxHook.stop,
       capturePicks(
         doc,
         (files) => (picks.current = [...picks.current, ...files].slice(-50)),
@@ -181,12 +193,16 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
     stopHooks.current = () => stops.forEach((stop) => stop());
   };
 
+  nameNow.current = name;
   async function rename() {
     const t = name.trim();
     if (!t) return setName(savedName.current);
     if (t === savedName.current) return;
     const r = await fetch(`/api/projects/${projectId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: t }) });
-    if (r.ok) savedName.current = t;
+    if (r.ok) {
+      savedName.current = t;
+      ux.current?.refresh();
+    }
     else {
       setName(savedName.current);
       toast("Não foi possível renomear o projeto.");
@@ -215,9 +231,11 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
           </div>
         )}
         <VersionsMenu projectId={projectId} currentRevision={() => revision.current} />
-        <button onClick={() => exporter.current?.open()} className="rounded-[11px] bg-accent px-5 py-[9px] font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Exportar</button>
+        <button onClick={() => openTour.current?.()} title="Como usar o editor" aria-label="Como usar o editor" className="flex h-9 w-9 items-center justify-center rounded-full border border-line-2 text-[15px] font-bold text-text-2 hover:bg-surface-3 hover:text-text">?</button>
+        <button id="alx-export-btn" onClick={() => exporter.current?.open()} className="rounded-[11px] bg-accent px-5 py-[9px] font-extrabold text-white hover:bg-accent-hover active:translate-y-px">Exportar</button>
       </header>
       {src && <iframe ref={frame} title="Editor de vídeo" src={src} onLoad={onEditorLoad} className="h-full w-full border-0" />}
+      <EditorTour getDoc={() => frame.current?.contentDocument ?? null} openRef={openTour} />
       <ExportDialog ref={exporter} projectId={projectId} name={name} getProject={() => base.current} waitSaved={waitSaved} balance={me?.credits ?? null} onSpent={refresh} />
     </div>
   );
