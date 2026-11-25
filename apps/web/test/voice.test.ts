@@ -41,8 +41,12 @@ describe("texto da voz", () => {
     expect(wavDurationMs(Buffer.from("isso não é um wav"))).toBe(0);
   });
 
-  it("há vozes em português para escolher, com a mais natural primeiro", () => {
-    expect(VOICES.map((v) => v.id)).toEqual(["pf_dora", "pm_alex", "pm_santa", "pt_BR-faber-medium"]);
+  it("as vozes são do Piper em português do Brasil e têm nome para a tela", () => {
+    expect(VOICES.length).toBeGreaterThan(0);
+    for (const v of VOICES) {
+      expect(v.id).toMatch(/^pt_BR-[a-z]+-(low|medium)$/);
+      expect(v.label).not.toBe("");
+    }
   });
 });
 
@@ -56,13 +60,13 @@ describe("POST /api/voice", () => {
   const calls: [string, string][] = [];
 
   it("devolve o áudio em WAV com a duração; usa a voz pedida (padrão: a primeira)", async () => {
-    const res = await handleVoice(await req({ text: "  Olá, mundo!  ", voice: "pm_alex" }), { secret: SECRET, synth: ok });
+    const res = await handleVoice(await req({ text: "  Olá, mundo!  ", voice: "pt_BR-faber-medium" }), { secret: SECRET, synth: ok });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("audio/wav");
     expect(res.headers.get("x-duration-ms")).toBe("2000");
     expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(44);
     await handleVoice(await req({ text: "Sem voz" }), { secret: SECRET, synth: ok });
-    expect(calls).toEqual([["Olá, mundo!", "pm_alex"], ["Sem voz", "pf_dora"]]);
+    expect(calls).toEqual([["Olá, mundo!", "pt_BR-faber-medium"], ["Sem voz", VOICES[0]!.id]]);
   });
 
   it("sem sessão => 401; texto vazio, longo ou voz desconhecida => 422 sem chamar a voz", async () => {
@@ -82,8 +86,8 @@ describe("POST /api/voice", () => {
 });
 
 describe("voz local de verdade (Piper/Kokoro), só se estiver instalada", () => {
-  it.skipIf(!existsSync(localPython()))("gera um WAV real com a voz pf_dora", async () => {
-    const wav = await localSynth()("Teste rápido da voz.", "pf_dora");
+  it.skipIf(!existsSync(localPython()))("gera um WAV real com a voz do Piper", async () => {
+    const wav = await localSynth()("Teste rápido da voz.", VOICES[0]!.id);
     expect(wav.subarray(0, 4).toString()).toBe("RIFF");
     expect(wavDurationMs(wav)).toBeGreaterThan(800);
   }, 60_000);

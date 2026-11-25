@@ -26,7 +26,7 @@ export const localPython = (): string =>
 
 let line: Promise<unknown> = Promise.resolve();
 
-/** Voz local de rascunho (Kokoro/Piper, sem API): chama tools/tts/sintetizar.py. Um pedido por vez (usa o processador). */
+/** Voz local de rascunho (Piper, sem API): chama tools/tts/sintetizar.py. Um pedido por vez (usa o processador). */
 export function localSynth(timeoutMs = 60_000): Synth {
   return (text, voice) => {
     const job = line.then(async () => {

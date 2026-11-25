@@ -1,32 +1,30 @@
-# Texto em voz (teste local)
+# Texto em voz (rascunho local, Piper)
 
-Teste da ferramenta "texto em voz" sem API paga. Mais para frente a voz passa a poder vir da ElevenLabs (decisão do dono, 25/11/2026): por isso o resto do app deve falar com um "provedor de voz" e não com um motor direto.
+Voz de rascunho sem API paga. Mais para frente a voz passa a poder vir da ElevenLabs (decisão do dono, 25/11/2026): por isso o resto do app fala com um "provedor de voz" (`apps/web/lib/voice.ts`, tipo `Synth`) e não com o Piper direto.
 
-## Motores
-
-- **Kokoro** (padrão, mais natural): licença Apache-2.0, vozes pt-BR `pf_dora` (feminina), `pm_alex` e `pm_santa` (masculinas). Modelo int8 de 88 MB + vozes de 27 MB. ~6 s de áudio em ~2 s no processador.
-- **Piper** (mais robótico, mais leve): voz `pt_BR-faber-medium` (CC0, 60 MB). O programa é GPL-3.0: como ferramenta separada no servidor não há problema; se o app for distribuído para instalar na máquina das pessoas, rever.
+O dono escolheu o **Piper** como voz de rascunho (o Kokoro, mais natural, foi testado e deixado de lado).
 
 ## Instalar (uma vez)
 
 ```powershell
 python -m venv tools\tts\venv
 tools\tts\venv\Scripts\python.exe -m pip install piper-tts
-tools\tts\venv\Scripts\python.exe -m pip install --ignore-requires-python kokoro-onnx
 ```
 
-O `kokoro-onnx` declara Python < 3.14, mas roda no 3.14 (testado), por isso o `--ignore-requires-python`.
+Vozes em `tools/tts/models` (cada voz = `.onnx` + `.onnx.json`, de `https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/<voz>/<qualidade>/`):
+- `pt_BR-faber-medium` (CC0, 60 MB), a que está instalada.
+- Outras em português do Brasil: `cadu/medium` (CC0), `jeff/medium` (CC0), `edresson/low` (CC BY 4.0, pede atribuição).
 
-Arquivos em `tools/tts/models` (baixe e coloque lá):
-- `kokoro-v1.0.int8.onnx` e `voices-v1.0.bin`, de `https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/`
-- `pt_BR-faber-medium.onnx` e `pt_BR-faber-medium.onnx.json`, de `https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/`
+Para uma voz nova aparecer no site, baixe os dois arquivos para `tools/tts/models` e acrescente a voz em `VOICES` (`apps/web/lib/voice-options.ts`).
+
+O programa Piper (`piper-tts`) é GPL-3.0: rodando como ferramenta separada no servidor não há problema; se o app for distribuído para instalar na máquina das pessoas, rever.
 
 ## Usar
 
 ```powershell
-tools\tts\venv\Scripts\python.exe tools\tts\sintetizar.py "Seu texto aqui" tools\tts\out\saida.wav pf_dora
+tools\tts\venv\Scripts\python.exe tools\tts\sintetizar.py "Seu texto aqui" tools\tts\out\saida.wav pt_BR-faber-medium
 ```
 
-Imprime a duração em segundos. Conferido transcrevendo o áudio de volta com o Whisper: as três vozes do Kokoro voltaram com o texto igual ao original.
+Imprime a duração em segundos. Medido: frase de 6,4 s de áudio em ~3 s (com o carregamento da voz), no processador.
 
 `venv`, `models` e `out` ficam fora do git.
