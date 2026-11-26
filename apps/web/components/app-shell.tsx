@@ -29,7 +29,7 @@ const APP_NAV = (pending: number): NavItem[] => [
   { href: "/app/cortes", label: "Cortes", icon: ICON.cortes, badge: pending },
   { href: "/app/projetos", label: "Projetos", icon: ICON.projetos },
   { href: "/app/voz", label: "Voz IA", icon: ICON.voz },
-  { href: "/app/ia", label: "Geração de IA", icon: ICON.ia, soon: true },
+  { href: "/app/ia", label: "Vídeo IA", icon: ICON.ia, soon: true },
   { href: "/app/creditos", label: "Créditos", icon: ICON.creditos },
   { href: "/app/planos", label: "Planos", icon: ICON.planos },
 ];
@@ -48,7 +48,7 @@ function pageTitle(path: string, admin: boolean): string {
   if (path.startsWith("/app/cortes")) return "Cortes";
   if (path.startsWith("/app/projetos")) return "Projetos";
   if (path.startsWith("/app/voz")) return "Voz IA";
-  if (path.startsWith("/app/ia")) return "Geração de IA";
+  if (path.startsWith("/app/ia")) return "Vídeo IA";
   if (path.startsWith("/app/creditos")) return "Créditos";
   if (path.startsWith("/app/planos")) return "Planos";
   return "Monitores";

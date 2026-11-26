@@ -1,6 +1,6 @@
 # Criador de Vídeos com IA: prompt original do dono (guardado)
 
-Guardado em 25/11/2026. **Adiado de propósito:** o dono decidiu deixar esta ferramenta para quando a plataforma estiver dando retorno financeiro. Por enquanto o site só mostra a aba "Geração de IA" com o selo "Em breve" (`/app/ia`).
+Guardado em 25/11/2026. **Adiado de propósito:** o dono decidiu deixar esta ferramenta para quando a plataforma estiver dando retorno financeiro. Por enquanto o site só mostra a aba "Vídeo IA" com o selo "Em breve" (`/app/ia`).
 
 O diagnóstico, as tecnologias gratuitas e o plano em fases que eu preparei a partir deste prompt estão em `docs/superpowers/specs/2026-11-25-criador-de-videos-ia-design.md`. A **Voz IA** (texto em voz, local) já está pronta e foi o primeiro passo desta ideia.
 

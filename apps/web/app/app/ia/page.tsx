@@ -8,13 +8,13 @@ const COMING = [
   { icon: Clapperboard, title: "Direto para o editor", text: "O vídeo montado abre no mesmo editor do ALXclips, com zoom, transições e música, pronto para ajustar e exportar." },
 ];
 
-/** Aba "Geração de IA": avisa que a criação de vídeo com IA está a caminho (ainda sem data) e aponta para o que já funciona. */
+/** Aba "Vídeo IA": avisa que a criação de vídeo com IA está a caminho (ainda sem data) e aponta para o que já funciona. */
 export default function IaPage() {
   return (
     <div className="mx-auto max-w-[960px] px-10 pb-16 pt-11">
       <div className="relative overflow-hidden rounded-[26px] bg-[linear-gradient(120deg,#16246e_0%,#2f5bff_55%,#5b8cff_100%)] px-9 py-10 text-white shadow-[0_10px_40px_-14px_rgba(47,91,255,0.6)]">
         <span className="rounded-full bg-white/20 px-3 py-1 text-[12px] font-extrabold uppercase tracking-[.08em]">Em breve</span>
-        <h1 className="mb-2 mt-4 font-display text-[36px] font-extrabold leading-[1.1] tracking-[-0.025em]">Geração de IA</h1>
+        <h1 className="mb-2 mt-4 font-display text-[36px] font-extrabold leading-[1.1] tracking-[-0.025em]">Vídeo IA</h1>
         <p className="max-w-[560px] text-[16px] leading-relaxed text-white/85">Transforme um roteiro em vídeo: a IA planeja as cenas, cria as imagens e monta o projeto para você editar. Estamos construindo, e vai chegar aos poucos.</p>
       </div>
 
