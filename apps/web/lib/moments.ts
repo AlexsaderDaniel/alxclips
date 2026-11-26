@@ -3,6 +3,7 @@ import type { MomentView } from "@alx/db";
 import { proxyKey, thumbKey, type S3Like } from "@alx/storage";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
+import { makeThumb } from "./make-thumb";
 
 export type MomentDeps = {
   pool: Pool; secret?: string; s3: S3Like; adjustMarginMs: number;
@@ -291,13 +292,20 @@ export function handleAssetThumb(req: Request, assetId: string, d: MomentDeps): 
   return guard(async () => {
     const s = await requireUser(req, d.secret);
     if (!isUuid(assetId)) return json(404, { error: "Miniatura não encontrada." });
-    const a = (await d.pool.query("SELECT 1 FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
+    const a = (await d.pool.query("SELECT kind, storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
     if (!a) return json(404, { error: "Miniatura não encontrada." });
     let body: Buffer;
     try {
       body = await d.s3.get(thumbKey(assetId));
     } catch {
-      return json(404, { error: "Miniatura não encontrada." });
+      // sem miniatura do worker (arquivo enviado pela pessoa): gera agora e guarda para as próximas
+      if (a.kind !== "video" && a.kind !== "image") return json(404, { error: "Miniatura não encontrada." });
+      try {
+        body = await makeThumb(await d.s3.get(a.storage_key), a.kind);
+        await d.s3.put(thumbKey(assetId), body);
+      } catch {
+        return json(404, { error: "Miniatura não encontrada." });
+      }
     }
     return new Response(new Uint8Array(body), { status: 200, headers: { "content-type": "image/jpeg", "content-length": String(body.length), "cache-control": "private, max-age=86400" } });
   });

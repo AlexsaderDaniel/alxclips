@@ -376,6 +376,27 @@ describe("miniatura do corte", () => {
     expect((await handleAssetThumb(await as(b, "http://x/"), c.assetId, d())).status).toBe(404);
     expect((await handleAssetThumb(new Request("http://x/"), c.assetId, d())).status).toBe(401);
   });
+
+  it("vídeo enviado pela pessoa (sem miniatura do worker): gera a miniatura na hora e guarda", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const { mkdtempSync, readFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "alx-thumb-"));
+    const mp4 = join(dir, "v.mp4");
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10:duration=2", "-pix_fmt", "yuv420p", "-y", mp4]);
+    const u = await seedUser(pool);
+    const assetId = randomUUID();
+    const key = `uploads/${u}/${assetId}.mp4`;
+    await s3.put(key, readFileSync(mp4));
+    await pool.query("INSERT INTO assets (id, user_id, kind, origin, storage_key, size_bytes) VALUES ($1,$2,'video','upload',$3,1)", [assetId, u, key]);
+    const r = await handleAssetThumb(await as(u, "http://x/"), assetId, d());
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("image/jpeg");
+    const b = Buffer.from(await r.arrayBuffer());
+    expect([b[0], b[1]]).toEqual([0xff, 0xd8]);
+    expect((await s3.get(thumbKey(assetId))).length).toBe(b.length); // ficou guardada para as próximas
+  });
 });
 
 describe("bytes do arquivo", () => {
