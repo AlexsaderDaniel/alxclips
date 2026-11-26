@@ -468,7 +468,7 @@ index 72ab3f6..4010c80 100644
                    className={`absolute left-0 flex items-center border-b border-bg-2 text-[11px] ${
                      isSelected ? "bg-accent/15" : "hover:bg-bg-2"
 diff --git a/apps/web/src/components/editor/timeline/ClipComponent.tsx b/apps/web/src/components/editor/timeline/ClipComponent.tsx
-index ad61ef9..4447398 100644
+index ad61ef9..a2e4b6b 100644
 --- a/apps/web/src/components/editor/timeline/ClipComponent.tsx
 +++ b/apps/web/src/components/editor/timeline/ClipComponent.tsx
 @@ -1,6 +1,7 @@
@@ -479,7 +479,25 @@ index ad61ef9..4447398 100644
  import { useEditorWorkspaceStore } from "../../../stores/editor-workspace-store";
  import { useTimelineTouchGesture, listenTimelineGesture } from "./touch-gestures";
  import { TimelineTouchMoveHandle } from "./TimelineTouchMoveHandle";
-@@ -644,6 +645,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+@@ -164,6 +165,8 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+   const [isPendingDrag, setIsPendingDrag] = useState(false);
+   const [dragOffset, setDragOffset] = useState(0);
+   const [dragYOffset, setDragYOffset] = useState(0);
++  // ALX: posição horizontal "ao vivo" do clipe arrastado (o mouse manda; o projeto confirma depois), sem atraso
++  const [dragTime, setDragTime] = useState<number | null>(null);
+   const [isInvalidDrop, setIsInvalidDrop] = useState(false);
+   const [isTrimming, setIsTrimming] = useState(false);
+   const [trimEdge, setTrimEdge] = useState<"left" | "right" | null>(null);
+@@ -353,7 +356,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+     dragActivationEventRef.current = null;
+     pendingDropRef.current = { time: clip.startTime };
+     dragPendingRef.current = { active: true, startX: e.clientX, startY: e.clientY };
+-    setDragYOffset(0);
++    setDragYOffset(0); setDragTime(null);
+     setIsInvalidDrop(false);
+ 
+     // If this clip is part of a multi-selection, snapshot the other
+@@ -644,6 +647,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
  
      let animationFrameId: number | null = null;
      const dragBatchKey = `drag-${clip.id}-${Date.now()}`;
@@ -487,7 +505,7 @@ index ad61ef9..4447398 100644
  
      const scrollLoop = () => {
        if (!timelineRef.current) {
-@@ -668,6 +670,18 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+@@ -668,6 +672,18 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
          timeline.scrollTop += AUTO_SCROLL_SPEED;
        }
  
@@ -506,7 +524,7 @@ index ad61ef9..4447398 100644
        animationFrameId = requestAnimationFrame(scrollLoop);
      };
  
-@@ -684,6 +698,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+@@ -684,6 +700,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
        dropModifiersRef.current = { altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey };
        mousePositionRef.current.x = e.clientX;
        mousePositionRef.current.y = e.clientY;
@@ -514,7 +532,15 @@ index ad61ef9..4447398 100644
  
        const rect = clipRef.current?.parentElement?.getBoundingClientRect();
        const timelineRect = timelineRef.current?.getBoundingClientRect();
-@@ -829,6 +844,14 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+@@ -707,6 +724,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+       const scrollDelta = currentScrollTop - dragStartRef.current.scrollTop;
+       const yDelta = (e.clientY - dragStartRef.current.mouseY) + scrollDelta;
+       setDragYOffset(yDelta);
++      setDragTime(snapResult.time);
+ 
+       const scrollTop = timelineRef.current?.scrollTop || 0;
+       const mouseY = e.clientY - timelineRect.top + scrollTop - trackTopInset;
+@@ -829,10 +847,18 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
            await revertDrop(error instanceof Error ? error.message : "The drop could not be resolved.");
          }
        }
@@ -529,6 +555,29 @@ index ad61ef9..4447398 100644
        await closeDragGroup();
  
        setIsDragging(false);
+-      setDragYOffset(0);
++      setDragYOffset(0); setDragTime(null);
+       setIsInvalidDrop(false);
+       onSnapIndicator(null);
+       multiDragSnapshotRef.current = [];
+@@ -849,7 +875,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+       moveCommitRafRef.current = null;
+       pendingCommitRef.current = null;
+       setIsDragging(false);
+-      setDragYOffset(0);
++      setDragYOffset(0); setDragTime(null);
+       setIsInvalidDrop(false);
+       onSnapIndicator(null);
+       multiDragSnapshotRef.current = [];
+@@ -1060,7 +1086,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+           }`}
+           style={{
+             transform: isDragging
+-              ? `translate(${left}px, ${dragYOffset}px)`
++              ? `translate(${dragTime !== null ? dragTime * pixelsPerSecond : left}px, ${dragYOffset}px)`
+               : `translateX(${left}px)`,
+             cursor: tool === "blade" ? "crosshair" : undefined,
+             backgroundColor: clipLabel
 diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
 index 9591055..4f97554 100644
 --- a/apps/web/src/main.tsx
