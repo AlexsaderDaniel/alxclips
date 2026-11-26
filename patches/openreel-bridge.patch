@@ -199,7 +199,7 @@ index a65cf24..83f0eb2 100644
      };
      if (view === "list") {
 diff --git a/apps/web/src/components/editor/Timeline.tsx b/apps/web/src/components/editor/Timeline.tsx
-index 2c742ac..b63ddd4 100644
+index 2c742ac..a1313f4 100644
 --- a/apps/web/src/components/editor/Timeline.tsx
 +++ b/apps/web/src/components/editor/Timeline.tsx
 @@ -81,6 +81,7 @@ import {
@@ -248,6 +248,15 @@ index 2c742ac..b63ddd4 100644
      },
      [],
    );
+@@ -1066,8 +1080,6 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
+         <TLTool title="Slide (U)" active={tool === "slide"} onClick={() => useEditorWorkspaceStore.getState().setTimelineTool("slide")}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 7h6v10H9zM3 12h3M18 12h3M4.5 10.5 3 12l1.5 1.5M19.5 10.5 21 12l-1.5 1.5" /></svg></TLTool>
+         <TLTool title="Rate stretch (Shift+R)" active={tool === "stretch"} onClick={() => useEditorWorkspaceStore.getState().setTimelineTool("stretch")}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 5v14M20 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3" /></svg></TLTool>
+         <span className="workspace-toolbar-divider" />
+-        <TLTool title="Track select forward (A)" active={tool === "trackSelectForward"} onClick={() => useEditorWorkspaceStore.getState().setTimelineTool("trackSelectForward")}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 5v14M8 12h12M16 8l4 4-4 4" /></svg></TLTool>
+-        <TLTool title="Track select backward (Shift+A)" active={tool === "trackSelectBackward"} onClick={() => useEditorWorkspaceStore.getState().setTimelineTool("trackSelectBackward")}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 5v14M16 12H4M8 8l-4 4 4 4" /></svg></TLTool>
+         <TLTool title="Hand tool (H)" active={tool === "hand"} onClick={() => useEditorWorkspaceStore.getState().setTimelineTool("hand")}><Hand size={16} /></TLTool>
+         <TLTool title="Zoom tool (Z)" active={tool === "zoom"} onClick={() => useEditorWorkspaceStore.getState().setTimelineTool("zoom")}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="11" cy="11" r="6.5" /><path d="M20.5 20.5 16 16M11 8.5v5M8.5 11h5" /></svg></TLTool>
+         <span className="workspace-toolbar-divider" />
 diff --git a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 index ba9057d..d2e81f7 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
@@ -604,6 +613,20 @@ index 0cb2d14..1ee94b5 100644
      if (!timelineItem && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return false;
    }
    return true;
+diff --git a/apps/web/src/stores/editor-workspace-store.ts b/apps/web/src/stores/editor-workspace-store.ts
+index 2012656..706f44c 100644
+--- a/apps/web/src/stores/editor-workspace-store.ts
++++ b/apps/web/src/stores/editor-workspace-store.ts
+@@ -96,7 +96,8 @@ export const useEditorWorkspaceStore = create<{
+   setMulticamSourceOpen: (open: boolean) => void;
+ }>((set, get) => ({
+   timelineTool: "select",
+-  setTimelineTool: (timelineTool) => set({ timelineTool }),
++  // ALX: "selecionar trilha" (tecla A / Shift+A) marcava o clipe clicado e todos os seguintes; nunca fica ativa
++  setTimelineTool: (timelineTool) => set({ timelineTool: timelineTool.startsWith("trackSelect") ? "select" : timelineTool }),
+   targetTracks: {},
+   setTargetTrack: (kind, trackId) =>
+     set((state) => {
 diff --git a/apps/web/src/stores/ui-store.ts b/apps/web/src/stores/ui-store.ts
 index c804baa..96955d1 100644
 --- a/apps/web/src/stores/ui-store.ts
