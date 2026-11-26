@@ -488,3 +488,35 @@ index 9591055..4f97554 100644
  import App from "./App";
  import "./index.css";
  import { AppProviders } from "./components/AppProviders";
+diff --git a/apps/web/src/stores/ui-store.ts b/apps/web/src/stores/ui-store.ts
+index c804baa..96955d1 100644
+--- a/apps/web/src/stores/ui-store.ts
++++ b/apps/web/src/stores/ui-store.ts
+@@ -209,12 +209,13 @@ const DEFAULT_SHORTCUTS: KeyboardShortcuts = {
+ 
+ const DEFAULT_SNAP_SETTINGS: SnapSettings = {
+   enabled: true,
+-  snapToGrid: true,
++  // ALX: arraste fluido como no CapCut: sem encaixe na grade de 1 s e ímã curto (10 px) só nos cortes/marcadores/cabeça de leitura
++  snapToGrid: false,
+   snapToClips: true,
+   snapToPlayhead: true,
+   snapToMarkers: true,
+   gridSize: 1, // 1 second
+-  snapThreshold: 40,
++  snapThreshold: 10,
+ };
+ 
+ const DEFAULT_PANELS: Record<PanelId, PanelState> = {
+@@ -641,9 +642,10 @@ export const useUIStore = create<UIState>()(
+       }),
+       {
+         name: "openreel-ui-preferences",
+-        version: 3,
++        version: 4,
+         migrate: (persisted: unknown, version: number) => {
+           const state = persisted as Record<string, unknown>;
++          if (version < 4) state.snapSettings = DEFAULT_SNAP_SETTINGS; // ALX: novo encaixe curto e sem grade
+           if (version === 0) {
+             state.snapSettings = DEFAULT_SNAP_SETTINGS;
+           }
