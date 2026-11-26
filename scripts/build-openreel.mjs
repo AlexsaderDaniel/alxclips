@@ -31,6 +31,8 @@ run("git", ["checkout", "--force", sha]);
 run("git", ["reset", "--hard", sha]);
 run("git", ["clean", "-fdq", "apps/web/src"]);
 run("git", ["apply", "--whitespace=nowarn", patch]);
+// Trilha principal magnética: o arquivo-fonte (testado no repositório) entra no editor ao lado da ponte
+copyFileSync(join(ROOT, "patches", "alx-magnet.ts"), join(cache, "apps", "web", "src", "alx-magnet.ts"));
 
 // Sem scripts de pós-instalação das dependências (nada de código de terceiros rodando na instalação).
 run("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"]);

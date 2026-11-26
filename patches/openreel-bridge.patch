@@ -161,6 +161,56 @@ index 0000000..13ef38c
 +
 +  post({ type: "alx:ready" });
 +}
+diff --git a/apps/web/src/components/editor/Timeline.tsx b/apps/web/src/components/editor/Timeline.tsx
+index 2c742ac..b63ddd4 100644
+--- a/apps/web/src/components/editor/Timeline.tsx
++++ b/apps/web/src/components/editor/Timeline.tsx
+@@ -81,6 +81,7 @@ import {
+   type TrackLayerFilter,
+ } from "./timeline/track-layer-filter";
+ import { getTrackDragAutoScrollDelta } from "./timeline/track-drag-auto-scroll";
++import { magnetMoves } from "../../alx-magnet";
+ import {
+   moveLinkedCaptions,
+ } from "../../utils/linked-caption-edit";
+@@ -490,7 +491,8 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
+     for (const clip of allTextClips) owner.set(clip.id, clip.trackId);
+     for (const clip of allShapeClips) owner.set(clip.id, clip.trackId);
+     const next = new Map<string, string[]>();
+-    for (const id of selectedClipIds) {
++    // ALX: só o item clicado fica destacado (como no CapCut); os parceiros ligados (áudio do vídeo) continuam sendo editados junto.
++    for (const id of explicitClipIds) {
+       const trackId = owner.get(id);
+       if (!trackId) continue;
+       const ids = next.get(trackId);
+@@ -506,7 +508,7 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
+     }
+     laneSelectionRef.current = next;
+     return next;
+-  }, [selectedClipIds, tracks, allTextClips, allShapeClips]);
++  }, [explicitClipIds, tracks, allTextClips, allShapeClips]);
+   const timelineDuration = useMemo(() => {
+     let maxEnd = 0;
+     for (const track of tracks) {
+@@ -913,6 +915,18 @@ export const Timeline: React.FC<{ onOpenMedia?: () => void }> = ({ onOpenMedia }
+       await useProjectStore
+         .getState()
+         .placeMediaClip(mediaId, trackId || undefined, startTime);
++      // ALX: trilha principal magnética também ao soltar da biblioteca (o vídeo vai para o início, sem vão)
++      try {
++        const tracks = useProjectStore.getState().getFullProject().timeline.tracks;
++        const main = tracks.find((t) => t.type === "video");
++        if (main?.clips[0]) {
++          for (const m of magnetMoves(tracks, main.clips[0].id)) {
++            if (!(await moveLinkedTimelineClips(m.clipId, m.startTime))) await useProjectStore.getState().moveClip(m.clipId, m.startTime);
++          }
++        }
++      } catch {
++        /* conforto: se falhar, o clipe fica onde foi solto */
++      }
+     },
+     [],
+   );
 diff --git a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx b/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
 index ba9057d..d2e81f7 100644
 --- a/apps/web/src/components/editor/panels/effect-previews/EffectPreviewRuntime.tsx
@@ -365,6 +415,68 @@ index 8297868..d02d7c1 100644
      }
      window.finish();
      return window;
+diff --git a/apps/web/src/components/editor/timeline/ClipComponent.tsx b/apps/web/src/components/editor/timeline/ClipComponent.tsx
+index ad61ef9..4447398 100644
+--- a/apps/web/src/components/editor/timeline/ClipComponent.tsx
++++ b/apps/web/src/components/editor/timeline/ClipComponent.tsx
+@@ -1,6 +1,7 @@
+ import { trackIdAtOffset } from "./track-hit-test";
+ import { useChannelWaveform } from "./use-channel-waveform";
+ import { setDragResolvesOverlap } from "../../../stores/project/drag-placement";
++import { magnetMoves } from "../../../alx-magnet";
+ import { useEditorWorkspaceStore } from "../../../stores/editor-workspace-store";
+ import { useTimelineTouchGesture, listenTimelineGesture } from "./touch-gestures";
+ import { TimelineTouchMoveHandle } from "./TimelineTouchMoveHandle";
+@@ -644,6 +645,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+ 
+     let animationFrameId: number | null = null;
+     const dragBatchKey = `drag-${clip.id}-${Date.now()}`;
++    const lastDragEventRef: { current: MouseEvent | null } = { current: null };
+ 
+     const scrollLoop = () => {
+       if (!timelineRef.current) {
+@@ -668,6 +670,18 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+         timeline.scrollTop += AUTO_SCROLL_SPEED;
+       }
+ 
++      // ALX: rolagem horizontal ao arrastar perto da borda esquerda/direita (como no CapCut)
++      const mouseX = mousePositionRef.current.x;
++      const maxScrollLeft = timeline.scrollWidth - timeline.clientWidth;
++      let dx = 0;
++      if (mouseX - timelineRect.left < AUTO_SCROLL_THRESHOLD && timeline.scrollLeft > 0) dx = -AUTO_SCROLL_SPEED;
++      else if (timelineRect.right - mouseX < AUTO_SCROLL_THRESHOLD && timeline.scrollLeft < maxScrollLeft) dx = AUTO_SCROLL_SPEED;
++      if (dx !== 0 && lastDragEventRef.current) {
++        timeline.scrollLeft = Math.max(0, Math.min(maxScrollLeft, timeline.scrollLeft + dx));
++        // o mouse parado não gera movimento: reaplica o último para o clipe acompanhar a rolagem
++        handleMouseMove(lastDragEventRef.current);
++      }
++
+       animationFrameId = requestAnimationFrame(scrollLoop);
+     };
+ 
+@@ -684,6 +698,7 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+       dropModifiersRef.current = { altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey };
+       mousePositionRef.current.x = e.clientX;
+       mousePositionRef.current.y = e.clientY;
++      lastDragEventRef.current = e;
+ 
+       const rect = clipRef.current?.parentElement?.getBoundingClientRect();
+       const timelineRect = timelineRef.current?.getBoundingClientRect();
+@@ -829,6 +844,14 @@ const ClipComponentImpl: React.FC<ClipComponentProps> = ({
+           await revertDrop(error instanceof Error ? error.message : "The drop could not be resolved.");
+         }
+       }
++      // ALX: trilha principal magnética (fecha os vãos da primeira trilha de vídeo), dentro do mesmo desfazer
++      try {
++        for (const m of magnetMoves(useProjectStore.getState().getFullProject().timeline.tracks, clip.id)) {
++          await onMoveClip(m.clipId, m.startTime, undefined);
++        }
++      } catch {
++        /* o encaixe é só conforto: se falhar, o clipe fica onde foi solto */
++      }
+       await closeDragGroup();
+ 
+       setIsDragging(false);
 diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
 index 9591055..4f97554 100644
 --- a/apps/web/src/main.tsx
