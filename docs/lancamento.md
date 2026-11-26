@@ -97,4 +97,29 @@ O login é **só pela Twitch** (conta do Google nova não entra), mas conta da T
 | 10 | Fluxo oficial da Twitch (canais autorizados), **se** for a decisão do item 0 | G |
 | 11 | Painel de saúde no admin (site, worker, tempo real, banco, disco, tarefas e monitores com erro) e reparo automático só com ações seguras (religar serviço, repetir tarefa; nunca apaga dados nem muda código). Se não resolver, grava um relatório do erro, do que tentou e do que não deu, sem senhas nem tokens, para o Claude ler (pedido do dono, 26/11) | G |
 
+| # | Tarefa extra | Tamanho |
+|---|---|---|
+| 12 | Planos pagos da seção 8 (fazer antes da tarefa 9): limites por plano, Voz IA cobrando créditos, 30 fps e ferramentas bloqueadas no Starter, promoção de lançamento | G |
+
 O item 10 sobe para o começo da fila se o advogado disser que o modo B não pode.
+
+## 8. Planos e preços (decididos pelo dono em 26/11/2026, ainda não implementados)
+
+| | Starter | Pro | Editor | Studio |
+|---|---|---|---|---|
+| Preço por mês | R$ 29,90 | R$ 69,90 | R$ 119,90 | R$ 199,90 |
+| Promoção de lançamento (-20%) | R$ 23,90 | R$ 55,90 | R$ 95,90 | R$ 159,90 |
+| Monitores ao mesmo tempo | 2 | 3 | 4 | 5 |
+| Horas monitoradas por mês (somadas entre os monitores) | 30 | 80 | 160 | 300 |
+| Créditos por mês | 150 | 400 | 900 | 1.800 |
+| Armazenamento | 3 GB | 7 GB | 12 GB | 20 GB |
+| Exportação em 1080p | 30 fps | até 60 fps | até 60 fps | até 60 fps |
+| Cortar com IA | silêncio e legendas | tudo | tudo | tudo |
+| Voz IA (1 crédito a cada 100 letras) | sim | sim | sim | sim |
+| Vídeo com IA | em breve | em breve | em breve | em breve |
+
+- **Promoção:** 20% nos 3 primeiros meses, para os 5 primeiros assinantes no total, na semana de lançamento. A página mostra as condições e o preço depois dela.
+- **10 monitores:** só "em breve" (a VPS prevista aguenta uns 10 a 12 simultâneos, somando todos os clientes; estimativa).
+- **Teste grátis:** 1 monitor, 10 h no total, 7 dias, 50 créditos.
+- **Vídeo com IA:** quando existir e tiver API, os valores são revistos.
+- **Conta:** custo fixo previsto de R$ 264/mês, sem contador; 2 Starter + 2 Pro + 1 Editor rendem cerca de R$ 284 (com a promoção, cerca de R$ 227), já tirando 11% de taxas e imposto.
