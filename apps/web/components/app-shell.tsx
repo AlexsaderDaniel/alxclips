@@ -21,13 +21,15 @@ const MeCtx = createContext<{ me: Me | null; refresh: () => void }>({ me: null, 
 /** Conta atual (saldo, plano, limites). Atualiza sozinha a cada 15 s e quando uma tela pede `refresh()`. */
 export const useMe = () => useContext(MeCtx);
 
-type NavItem = { href: string; label: string; icon: string; badge?: number };
+/** `soon`: funcionalidade que ainda vai chegar (aparece no menu com o selo "Em breve"). */
+type NavItem = { href: string; label: string; icon: string; badge?: number; soon?: boolean };
 
 const APP_NAV = (pending: number): NavItem[] => [
   { href: "/app", label: "Monitores", icon: ICON.monitores },
   { href: "/app/cortes", label: "Cortes", icon: ICON.cortes, badge: pending },
   { href: "/app/projetos", label: "Projetos", icon: ICON.projetos },
   { href: "/app/voz", label: "Voz IA", icon: ICON.voz },
+  { href: "/app/ia", label: "Geração de IA", icon: ICON.ia, soon: true },
   { href: "/app/creditos", label: "Créditos", icon: ICON.creditos },
   { href: "/app/planos", label: "Planos", icon: ICON.planos },
 ];
@@ -46,6 +48,7 @@ function pageTitle(path: string, admin: boolean): string {
   if (path.startsWith("/app/cortes")) return "Cortes";
   if (path.startsWith("/app/projetos")) return "Projetos";
   if (path.startsWith("/app/voz")) return "Voz IA";
+  if (path.startsWith("/app/ia")) return "Geração de IA";
   if (path.startsWith("/app/creditos")) return "Créditos";
   if (path.startsWith("/app/planos")) return "Planos";
   return "Monitores";
@@ -113,8 +116,9 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
                 className={cn("flex items-center gap-[11px] rounded-[10px] px-2.5 py-[9px] text-sm font-semibold hover:bg-[#232328] hover:text-text", on ? "bg-accent/15 text-accent-soft" : "text-text-2")}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={n.icon} /></svg>
-                <span className="flex-1">{n.label}</span>
+                <span className="flex-1 whitespace-nowrap">{n.label}</span>
                 {!!n.badge && <span className="rounded-full bg-accent px-[7px] py-px text-[11px] font-extrabold text-white">{n.badge}</span>}
+                {n.soon && <span className="flex-none whitespace-nowrap rounded-full bg-white/10 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-text-2">Em breve</span>}
               </Link>
             );
           })}

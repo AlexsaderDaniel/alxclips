@@ -2,7 +2,7 @@
 
 Origem: pedido do dono (25/11/2026). Regra de ouro: **orçamento R$ 0,00** (só ferramentas gratuitas, open source e locais; nada de API paga, cartão ou teste com cobrança automática) e **arquitetura pronta para trocar por APIs pagas depois, sem reconstruir**.
 
-Estado: **proposta para aprovação**. Nada foi construído ainda.
+Estado: **adiado** (25/11/2026): o dono decidiu deixar esta ferramenta para quando a plataforma estiver dando retorno financeiro. Nada foi construído, só a aba "Geração de IA" com o selo "Em breve" (`/app/ia`) e a **Voz IA**, que já funciona. O prompt original está guardado em `docs/futuro/criador-de-videos-ia-prompt.md`; o plano abaixo fica pronto para retomar.
 
 ## 1. Diagnóstico do que já existe
 
