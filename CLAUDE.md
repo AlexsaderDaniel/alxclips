@@ -10,7 +10,7 @@ SaaS em pt-BR em que o clipador cola o link de uma live da Twitch, a IA detecta 
 - Mensagem de commit curta, em português, no estilo `feat:`, `fix:`, `docs:`.
 - Se o dono pedir para desfazer ou mudar algo, faça um commit novo; não reescreva a história nem use `--force`.
 - Nunca commite `.env`, chaves, tokens, nem o ID/e-mail pessoal do dono. O `.env` é local e está no `.gitignore`; só o `.env.example` vai para o repositório.
-- O repositório é público: https://github.com/AlexsaderDaniel/alxclips
+- O repositório (https://github.com/AlexsaderDaniel/alxclips) deve ficar **privado** (decisão do dono, 26/11/2026; a troca é feita no site do GitHub). Mesmo privado, nunca commite segredos.
 
 ## Regras do produto
 
