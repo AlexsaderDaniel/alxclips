@@ -161,6 +161,43 @@ index 0000000..13ef38c
 +
 +  post({ type: "alx:ready" });
 +}
+diff --git a/apps/web/src/components/editor/AssetsPanel.tsx b/apps/web/src/components/editor/AssetsPanel.tsx
+index f0242bf..e9f18dd 100644
+--- a/apps/web/src/components/editor/AssetsPanel.tsx
++++ b/apps/web/src/components/editor/AssetsPanel.tsx
+@@ -371,7 +371,7 @@ const MediaThumbnail: React.FC<{
+         tabIndex={0}
+         aria-label={`Select media ${item.name}`}
+         aria-pressed={isSelected}
+-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpenInSource(); } else if (e.key === " ") { e.preventDefault(); onSelect(); } }}
++        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpenInSource(); } }}
+         draggable
+         onDragStart={onDragStart}
+         onClick={onSelect}
+@@ -498,7 +498,7 @@ const MediaThumbnail: React.FC<{
+         tabIndex={0}
+         aria-label={`Select media ${item.name}`}
+         aria-pressed={isSelected}
+-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpenInSource(); } else if (e.key === " ") { e.preventDefault(); onSelect(); } }}
++        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpenInSource(); } }}
+         draggable
+         onDragStart={onDragStart}
+         onClick={onSelect}
+diff --git a/apps/web/src/components/editor/MediaBrowserPanel.tsx b/apps/web/src/components/editor/MediaBrowserPanel.tsx
+index a65cf24..83f0eb2 100644
+--- a/apps/web/src/components/editor/MediaBrowserPanel.tsx
++++ b/apps/web/src/components/editor/MediaBrowserPanel.tsx
+@@ -217,10 +217,6 @@ export function MediaBrowserPanel() {
+       onDoubleClick: () => onActivate(entry),
+       onKeyDown: (event: React.KeyboardEvent) => {
+         if (event.key === "Enter") onActivate(entry);
+-        else if (event.key === " ") {
+-          event.preventDefault();
+-          store.select(entry.id, "replace", orderedIds);
+-        }
+       },
+     };
+     if (view === "list") {
 diff --git a/apps/web/src/components/editor/Timeline.tsx b/apps/web/src/components/editor/Timeline.tsx
 index 2c742ac..b63ddd4 100644
 --- a/apps/web/src/components/editor/Timeline.tsx
@@ -415,6 +452,21 @@ index 8297868..d02d7c1 100644
      }
      window.finish();
      return window;
+diff --git a/apps/web/src/components/editor/project-panel/MediaListView.tsx b/apps/web/src/components/editor/project-panel/MediaListView.tsx
+index 72ab3f6..4010c80 100644
+--- a/apps/web/src/components/editor/project-panel/MediaListView.tsx
++++ b/apps/web/src/components/editor/project-panel/MediaListView.tsx
+@@ -336,10 +336,6 @@ export const MediaListView: React.FC<MediaListViewProps> = ({
+                   onDoubleClick={() => onOpenInSource(item)}
+                   onKeyDown={(event) => {
+                     if (event.key === "Enter") onOpenInSource(item);
+-                    else if (event.key === " ") {
+-                      event.preventDefault();
+-                      onSelectItem(item, event, orderedItemIds);
+-                    }
+                   }}
+                   className={`absolute left-0 flex items-center border-b border-bg-2 text-[11px] ${
+                     isSelected ? "bg-accent/15" : "hover:bg-bg-2"
 diff --git a/apps/web/src/components/editor/timeline/ClipComponent.tsx b/apps/web/src/components/editor/timeline/ClipComponent.tsx
 index ad61ef9..4447398 100644
 --- a/apps/web/src/components/editor/timeline/ClipComponent.tsx
@@ -488,6 +540,21 @@ index 9591055..4f97554 100644
  import App from "./App";
  import "./index.css";
  import { AppProviders } from "./components/AppProviders";
+diff --git a/apps/web/src/services/keyboard-shortcuts.ts b/apps/web/src/services/keyboard-shortcuts.ts
+index 0cb2d14..1ee94b5 100644
+--- a/apps/web/src/services/keyboard-shortcuts.ts
++++ b/apps/web/src/services/keyboard-shortcuts.ts
+@@ -105,7 +105,9 @@ export function hasShortcutFocus(event: KeyboardEvent): boolean {
+   const control = target.closest('button, a[href], [role="button"], [role="tab"]');
+   if (control) {
+     const timelineItem = control.matches('[role="button"]:not(button)') && control.closest('[data-tour="timeline"]');
+-    if ([" ", "Enter"].includes(event.key)) return false;
++    if (event.key === "Enter") return false;
++    // ALX: Espaço é só play/pause, mesmo com um botão/aba/item em foco; tira o foco para o botão não ser "clicado" no keyup
++    if (event.key === " " && control instanceof HTMLElement) control.blur();
+     if (!timelineItem && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return false;
+   }
+   return true;
 diff --git a/apps/web/src/stores/ui-store.ts b/apps/web/src/stores/ui-store.ts
 index c804baa..96955d1 100644
 --- a/apps/web/src/stores/ui-store.ts
