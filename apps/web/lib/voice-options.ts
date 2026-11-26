@@ -2,8 +2,13 @@
 
 export type VoiceOption = { id: string; label: string; hint: string };
 
-/** Vozes locais de rascunho (Piper), em português do Brasil. O `id` é o nome do modelo em tools/tts/models. */
+/**
+ * Vozes locais de rascunho, em português do Brasil. Masculinas: Piper (`id` = nome do modelo em tools/tts/models).
+ * Femininas: Kokoro (`id` = "kokoro:<nome>", receitas em tools/tts/sintetizar.py), porque o Piper não tem voz feminina em pt-BR.
+ */
 export const VOICES: VoiceOption[] = [
+  { id: "kokoro:dora", label: "Dora", hint: "feminina" },
+  { id: "kokoro:bia", label: "Bia", hint: "feminina" },
   { id: "pt_BR-faber-medium", label: "Faber", hint: "masculina" },
   { id: "pt_BR-cadu-medium", label: "Cadu", hint: "masculina" },
   { id: "pt_BR-jeff-medium", label: "Jeff", hint: "masculina" },
@@ -13,7 +18,7 @@ export const VOICES: VoiceOption[] = [
 export const SAMPLE_TEXT = "Olá, essa é a minha voz.";
 
 /** Arquivo público da amostra de uma voz (gerado por scripts/make-voice-samples.ts). */
-export const sampleUrl = (voiceId: string): string => `/voice-samples/${voiceId}.mp3`;
+export const sampleUrl = (voiceId: string): string => `/voice-samples/${voiceId.replace(":", "-")}.mp3`;
 
 /** Limite de texto por pedido (rascunho local; a voz premium terá os limites e o preço dela). */
 export const MAX_CHARS = 1000;

@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { SAMPLE_TEXT, VOICES } from "../apps/web/lib/voice-options";
+import { SAMPLE_TEXT, sampleUrl, VOICES } from "../apps/web/lib/voice-options";
 
 const root = path.resolve(import.meta.dirname, "..");
 const python = path.join(root, "tools", "tts", "venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
@@ -14,8 +14,8 @@ const out = path.join(root, "apps", "web", "public", "voice-samples");
 mkdirSync(out, { recursive: true });
 const tmp = mkdtempSync(path.join(tmpdir(), "alx-amostra-"));
 for (const v of VOICES) {
-  const wav = path.join(tmp, `${v.id}.wav`);
-  const mp3 = path.join(out, `${v.id}.mp3`);
+  const wav = path.join(tmp, `${v.id.replace(":", "-")}.wav`);
+  const mp3 = path.join(out, path.basename(sampleUrl(v.id)));
   execFileSync(python, [path.join(root, "tools", "tts", "sintetizar.py"), SAMPLE_TEXT, wav, v.id], { stdio: "pipe" });
   execFileSync("ffmpeg", ["-v", "error", "-y", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "4", mp3], { stdio: "pipe" });
   console.log(`${v.id}: ${Math.round(statSync(mp3).size / 1024)} KB`);

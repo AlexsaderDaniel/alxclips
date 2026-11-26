@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { cleanText, MAX_CHARS, VOICES, wavDurationMs } from "../lib/voice-options";
 import { handleVoice, localPython, localSynth } from "../lib/voice";
@@ -41,12 +42,13 @@ describe("texto da voz", () => {
     expect(wavDurationMs(Buffer.from("isso não é um wav"))).toBe(0);
   });
 
-  it("as vozes são do Piper em português do Brasil e têm nome para a tela", () => {
-    expect(VOICES.length).toBeGreaterThan(0);
+  it("as vozes são do Piper (masculinas, pt_BR-nome-qualidade) ou do Kokoro (femininas, kokoro:nome) e têm nome para a tela", () => {
     for (const v of VOICES) {
-      expect(v.id).toMatch(/^pt_BR-[a-z]+-(low|medium)$/);
+      expect(v.id).toMatch(/^(pt_BR-[a-z]+-(low|medium)|kokoro:[a-z]+)$/);
       expect(v.label).not.toBe("");
     }
+    expect(VOICES.filter((v) => v.hint === "feminina").length).toBeGreaterThanOrEqual(2);
+    expect(VOICES.filter((v) => v.hint === "masculina").length).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -85,10 +87,19 @@ describe("POST /api/voice", () => {
   });
 });
 
-describe("voz local de verdade (Piper/Kokoro), só se estiver instalada", () => {
-  it.skipIf(!existsSync(localPython()))("gera um WAV real com a voz do Piper", async () => {
-    const wav = await localSynth()("Teste rápido da voz.", VOICES[0]!.id);
+describe("voz local de verdade (Piper e Kokoro), só se estiver instalada", () => {
+  const models = path.join(path.dirname(localPython()), "..", "..", "models");
+  it.skipIf(!existsSync(localPython()))("gera um WAV real com uma voz do Piper (masculina)", async () => {
+    const wav = await localSynth()("Teste rápido da voz.", "pt_BR-faber-medium");
     expect(wav.subarray(0, 4).toString()).toBe("RIFF");
     expect(wavDurationMs(wav)).toBeGreaterThan(800);
   }, 60_000);
+
+  it.skipIf(!existsSync(localPython()) || !existsSync(path.join(models, "kokoro-v1.0.int8.onnx")))("gera um WAV real com as duas vozes femininas do Kokoro", async () => {
+    for (const id of ["kokoro:dora", "kokoro:bia"]) {
+      const wav = await localSynth()("Teste rápido da voz.", id);
+      expect(wav.subarray(0, 4).toString(), id).toBe("RIFF");
+      expect(wavDurationMs(wav), id).toBeGreaterThan(800);
+    }
+  }, 90_000);
 });

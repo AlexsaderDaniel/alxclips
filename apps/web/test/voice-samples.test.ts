@@ -6,6 +6,7 @@ import { SAMPLE_TEXT, sampleUrl, VOICES } from "../lib/voice-options";
 describe("amostras de voz (a pessoa ouve antes de gastar créditos)", () => {
   it("sampleUrl aponta para o arquivo público da voz", () => {
     expect(sampleUrl("pt_BR-cadu-medium")).toBe("/voice-samples/pt_BR-cadu-medium.mp3");
+    expect(sampleUrl("kokoro:dora")).toBe("/voice-samples/kokoro-dora.mp3"); // sem os dois pontos no nome do arquivo (Windows)
   });
 
   it("o texto da amostra é curto", () => {

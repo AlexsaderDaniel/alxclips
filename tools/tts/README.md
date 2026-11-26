@@ -2,7 +2,11 @@
 
 Voz de rascunho sem API paga. Mais para frente a voz passa a poder vir da ElevenLabs (decisão do dono, 25/11/2026): por isso o resto do app fala com um "provedor de voz" (`apps/web/lib/voice.ts`, tipo `Synth`) e não com o Piper direto.
 
-O dono escolheu o **Piper** como voz de rascunho (o Kokoro, mais natural, foi testado e deixado de lado).
+Motores: **Piper** para as vozes masculinas (Faber, Cadu, Jeff) e **Kokoro** só para as **femininas** (Dora e Bia), porque o Piper não tem voz feminina em português do Brasil. A Bia é a Dora misturada com outra voz feminina do Kokoro (receita em `sintetizar.py`, `KOKORO`); todas falam português. O dono aprovou o Kokoro só para as femininas.
+
+Kokoro (Apache-2.0): `pip install --ignore-requires-python kokoro-onnx` (declara Python < 3.14, mas roda no 3.14) e, em `tools/tts/models`, `kokoro-v1.0.int8.onnx` (88 MB) e `voices-v1.0.bin` (27 MB) de `https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/`. Ids no app: `kokoro:dora`, `kokoro:bia`.
+
+Amostras: depois de mexer nas vozes, `pnpm exec tsx scripts/make-voice-samples.ts` regenera `apps/web/public/voice-samples`.
 
 ## Instalar (uma vez)
 
