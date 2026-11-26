@@ -42,12 +42,20 @@ describe("recordCost", () => {
 });
 
 describe("priceOf", () => {
-  it("usa o valor padrão e respeita MONITOR_HOUR_COST_USD", () => {
-    delete process.env.MONITOR_HOUR_COST_USD;
-    expect(priceOf("vps", "monitor_hour")).toEqual({ unit: "hour", unitCostUsd: 0.01 });
+  it("sem preço no .env o custo é zero (não há VPS contratada: nada de valor inventado), mas a unidade continua sendo medida", () => {
+    for (const k of ["MONITOR_HOUR_COST_USD", "RENDER_SECOND_COST_USD", "CUT_SECOND_COST_USD"]) delete process.env[k];
+    expect(priceOf("vps", "monitor_hour")).toEqual({ unit: "hour", unitCostUsd: 0 });
+    expect(priceOf("vps", "render_second")).toEqual({ unit: "second", unitCostUsd: 0 });
+    expect(priceOf("vps", "cut_second")).toEqual({ unit: "second", unitCostUsd: 0 });
+  });
+
+  it("respeita MONITOR_HOUR_COST_USD e CUT_SECOND_COST_USD quando definidos (com a VPS real)", () => {
     process.env.MONITOR_HOUR_COST_USD = "0.05";
     expect(priceOf("vps", "monitor_hour").unitCostUsd).toBe(0.05);
     delete process.env.MONITOR_HOUR_COST_USD;
+    process.env.CUT_SECOND_COST_USD = "0.001";
+    expect(priceOf("vps", "cut_second").unitCostUsd).toBe(0.001);
+    delete process.env.CUT_SECOND_COST_USD;
   });
 
   it("respeita RENDER_SECOND_COST_USD", () => {
