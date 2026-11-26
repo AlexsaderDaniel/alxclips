@@ -22,6 +22,7 @@ SaaS em pt-BR em que o clipador cola o link de uma live da Twitch, a IA detecta 
 ## Comandos
 
 - `pnpm --filter @alx/web dev` (site em localhost:3000), `pnpm worker`, `pnpm realtime`
+- `ligar-tudo.cmd` (dois cliques, ou `.\ligar-tudo.cmd`): abre o Docker se preciso, sobe banco/Redis/S3, liga site, worker e tempo real (cada um na sua janela; fechar a janela desliga) e abre o site; o que já está ligado fica. `-Simular` só mostra o estado. Se você (Claude) subir os serviços em segundo plano, eles morrem com a sessão; pelo script, não.
 - `npx --no-install tsc --noEmit -p tsconfig.json` e `-p apps/web/tsconfig.json`
 - `npx --no-install vitest run` (suíte inteira; o banco de teste é `alx_test`)
 - `pnpm e2e:full` (fluxo completo com Twitch falsa; feche o `next dev` antes)
