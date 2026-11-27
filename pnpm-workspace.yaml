@@ -3,7 +3,7 @@ packages:
   - "apps/*"
 allowBuilds:
   esbuild: false
-  msgpackr-extract: set this to true or false
+  msgpackr-extract: false
 minimumReleaseAgeExclude:
   - iron-session@9.1.1
   - '@aws-sdk/client-s3@3.1176.0'
