@@ -92,7 +92,7 @@ O login é **só pela Twitch** (conta do Google nova não entra), mas conta da T
 | 5 | Páginas públicas, termos com aceite, rascunho dos textos para o advogado | M |
 | 6 | Minha conta (excluir e baixar dados) e Remover conteúdo | M |
 | 7 | Mensagem de erro da exportação dizendo qual arquivo falta | P |
-| 8 | Guia de deploy e publicação na VPS (quando contratar) | G |
+| 8 | Guia de deploy e publicação na VPS (escolhida em 26/11: StayCloud 4 vCPU, 8 GB, 100 GB, Ubuntu; conferir se já foi contratada) | G |
 | 9 | Pix manual no admin; depois Asaas com webhook | P, depois G |
 | 10 | Fluxo oficial da Twitch (canais autorizados), **se** for a decisão do item 0 | G |
 | 11 | Painel de saúde no admin (site, worker, tempo real, banco, disco, tarefas e monitores com erro) e reparo automático só com ações seguras (religar serviço, repetir tarefa; nunca apaga dados nem muda código). Se não resolver, grava um relatório do erro, do que tentou e do que não deu, sem senhas nem tokens, para o Claude ler (pedido do dono, 26/11) | G |
