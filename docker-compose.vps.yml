@@ -8,4 +8,6 @@ services:
     restart: unless-stopped
   s3:
     ports: !override ["127.0.0.1:9000:9000"]
+    environment:
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-alxalxalx}
     restart: unless-stopped

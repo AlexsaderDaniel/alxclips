@@ -9,7 +9,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { S3Like } from "./types";
 
-export type S3Config = { endpoint: string; region: string; accessKey: string; secretKey: string; bucket: string };
+export type S3Config = { endpoint: string; region: string; accessKey: string; secretKey: string; bucket: string; publicEndpoint?: string };
 
 export function s3ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): S3Config {
   return {
@@ -18,16 +18,16 @@ export function s3ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): S3Config 
     accessKey: env.S3_ACCESS_KEY || "alx",
     secretKey: env.S3_SECRET_KEY || "alxalxalx",
     bucket: env.S3_BUCKET || "alxclips",
+    publicEndpoint: env.S3_PUBLIC_ENDPOINT || undefined,
   };
 }
 
 export function createS3(cfg: S3Config): S3Like & { ensureBucket(): Promise<void> } {
-  const client = new S3Client({
-    endpoint: cfg.endpoint,
-    region: cfg.region,
-    forcePathStyle: true,
-    credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey },
-  });
+  const at = (endpoint: string) =>
+    new S3Client({ endpoint, region: cfg.region, forcePathStyle: true, credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey } });
+  const client = at(cfg.endpoint);
+  // só assina: o navegador usa o endereço público, o servidor continua falando com o local
+  const signer = cfg.publicEndpoint ? at(cfg.publicEndpoint) : client;
   return {
     async ensureBucket() {
       try {
@@ -47,7 +47,7 @@ export function createS3(cfg: S3Config): S3Like & { ensureBucket(): Promise<void
       await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
     },
     signedGetUrl(key, ttlSec) {
-      return getSignedUrl(client, new GetObjectCommand({ Bucket: cfg.bucket, Key: key }), { expiresIn: ttlSec });
+      return getSignedUrl(signer, new GetObjectCommand({ Bucket: cfg.bucket, Key: key }), { expiresIn: ttlSec });
     },
   };
 }
