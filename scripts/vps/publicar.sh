@@ -16,6 +16,12 @@ definir S3_PUBLIC_ENDPOINT "https://$host"
 
 command -v caddy >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy >/dev/null
 sed "s/ENDERECO/$host/g" scripts/vps/Caddyfile > /etc/caddy/Caddyfile
+# www.<endereço> leva ao endereço principal, se estiver no DNS
+! getent hosts "www.$host" >/dev/null || printf '
+www.%s {
+	redir https://%s{uri} permanent
+}
+' "$host" "$host" >> /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || { echo "Caddyfile inválido"; exit 1; }
 sh scripts/vps/instalar.sh
 ufw allow 80/tcp >/dev/null
