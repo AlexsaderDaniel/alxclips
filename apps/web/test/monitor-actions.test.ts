@@ -35,9 +35,10 @@ async function monitor(userId: string, o: { status?: string; login?: string; det
 }
 const d = () => ({ pool, secret: SECRET });
 
-describe("plano beta: até 5 lives ao mesmo tempo", () => {
-  it("o plano beta permite 5 monitores simultâneos", async () => {
-    expect((await pool.query("SELECT max_concurrent_monitors m FROM plans WHERE id = 'beta'")).rows[0].m).toBe(5);
+describe("monitores ao mesmo tempo", () => {
+  it("1 por pessoa no beta; 4 no plano da equipe (administrador)", async () => {
+    const r = await pool.query("SELECT id, max_concurrent_monitors m FROM plans WHERE id IN ('beta','equipe') ORDER BY id");
+    expect(r.rows).toEqual([{ id: "beta", m: 1 }, { id: "equipe", m: 4 }]);
   });
 });
 

@@ -10,6 +10,7 @@ let pool: Pool;
 beforeAll(async () => {
   pool = await resetTestDb();
   await migrate(pool);
+  await pool.query("UPDATE plans SET max_concurrent_monitors = 5 WHERE id = 'beta'"); // vários monitores por pessoa nestes testes
 });
 afterAll(async () => {
   await pool.end();
@@ -31,6 +32,16 @@ const helix: Helix = {
 const deps = (modeB = true) => ({ pool, helix, captureModeBEnabled: modeB });
 
 describe("startMonitor", () => {
+  it("dois pedidos ao mesmo tempo não furam o limite de monitores", async () => {
+    await pool.query("UPDATE plans SET max_concurrent_monitors = 1 WHERE id = 'beta'");
+    const u = await seedUser(pool);
+    await Promise.all(Array.from({ length: 8 }, () => pool.query("SELECT pg_sleep(0.05)"))); // conexões já abertas: os pedidos correm juntos
+    const r = await Promise.all(["canal_x", "canal_y", "canal_z"].map((c) => startMonitor(deps(), u, c)));
+    await pool.query("UPDATE plans SET max_concurrent_monitors = 5 WHERE id = 'beta'");
+    expect(r.filter((x) => "monitorId" in x)).toHaveLength(1);
+    expect((await pool.query("SELECT 1 FROM monitors WHERE user_id = $1", [u])).rowCount).toBe(1);
+  });
+
   it("link inv�lido => link_invalido", async () => {
     const u = await seedUser(pool);
     expect(await startMonitor(deps(), u, "twitch.tv/videos/123")).toEqual({ error: "link_invalido" });

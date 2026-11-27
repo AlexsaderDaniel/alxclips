@@ -9,6 +9,7 @@ let pool: Pool;
 beforeAll(async () => {
   pool = await resetTestDb();
   await migrate(pool);
+  await pool.query("UPDATE plans SET max_concurrent_monitors = 5 WHERE id = 'beta'"); // vários monitores por pessoa nestes testes
 });
 afterAll(async () => {
   await pool.end();

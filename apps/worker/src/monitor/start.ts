@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { checkMonitorStart } from "@alx/credits";
 import { parseChannelLink, type HelixCore } from "@alx/twitch";
 
@@ -8,7 +8,7 @@ export type StartResult =
   | { monitorId: string; status: "waiting_live" | "pending" }
   | { error: StartError; detail?: string };
 
-async function defaultProfileId(pool: Pool, userId: string): Promise<string> {
+async function defaultProfileId(pool: PoolClient, userId: string): Promise<string> {
   const found = await pool.query("SELECT id FROM cut_profiles WHERE user_id = $1 AND is_default", [userId]);
   if (found.rows[0]) return found.rows[0].id;
   const made = await pool.query(
@@ -41,33 +41,41 @@ export async function startMonitor(
     if (!c || c.own_channel_id !== channel.id || !c.can_download_clips) return { error: "modo_a_indisponivel" };
   }
 
-  const check = await checkMonitorStart(pool, userId);
-  if (!check.ok) return check.reason === "paused" ? { error: "limite_de_custo" } : { error: "limite", detail: check.reason };
-
   // detecção por volume precisa do vídeo do buffer; no modo A só existe o chat
   const detection = mode === "buffer" ? (opts.detection ?? "chat") : "chat";
   const stream = await helix.getStream(channel.id);
   const status = stream ? "pending" : "waiting_live";
-  // estilo de corte: perfil só deste monitor (não é o padrão do usuário); sai de volta se o monitor não for criado
-  const own = !opts.profileId && opts.profile ? await createOwnProfile(pool, userId, channel.login, opts.profile) : null;
-  const profileId = opts.profileId ?? own ?? (await defaultProfileId(pool, userId));
+
+  // um pedido por vez por pessoa: sem a trava, pedidos juntos passavam todos pelo limite
+  const db = await pool.connect();
   try {
-    const r = await pool.query(
+    await db.query("BEGIN");
+    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`monitor:${userId}`]);
+    const check = await checkMonitorStart(db, userId);
+    if (!check.ok) return check.reason === "paused" ? { error: "limite_de_custo" } : { error: "limite", detail: check.reason };
+
+    // estilo de corte: perfil só deste monitor (não é o padrão do usuário)
+    const profileId = opts.profileId ?? (opts.profile ? await createOwnProfile(db, userId, channel.login, opts.profile) : await defaultProfileId(db, userId));
+    const r = await db.query(
       `INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, detection_mode, sensitivity, avatar_url)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [userId, channel.id, channel.login, mode, profileId, status, detection, opts.sensitivity ?? null, (channel as { profileImageUrl?: string }).profileImageUrl ?? null],
     );
+    await db.query("COMMIT");
     return { monitorId: r.rows[0].id, status };
   } catch (err) {
-    if (own) await pool.query("DELETE FROM cut_profiles WHERE id = $1", [own]).catch(() => undefined);
     if ((err as { code?: string }).code === "23505") return { error: "limite", detail: "ja_monitorando" };
     throw err;
+  } finally {
+    // depois do COMMIT não faz nada; nos outros casos desfaz tudo, inclusive o perfil criado
+    await db.query("ROLLBACK").catch(() => undefined);
+    db.release();
   }
 }
 
 export type ProfileSpec = { minDurationMs: number; maxDurationMs: number; padBeforeMs: number; padAfterMs: number; minGapMs: number; aspect: "9:16" | "16:9" };
 
-async function createOwnProfile(pool: Pool, userId: string, channel: string, p: ProfileSpec): Promise<string> {
+async function createOwnProfile(pool: PoolClient, userId: string, channel: string, p: ProfileSpec): Promise<string> {
   return (
     await pool.query(
       `INSERT INTO cut_profiles (user_id, name, min_duration_ms, max_duration_ms, pad_before_ms, pad_after_ms, min_gap_ms, aspect, is_default)

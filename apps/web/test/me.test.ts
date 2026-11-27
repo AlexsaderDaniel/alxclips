@@ -47,7 +47,7 @@ describe("GET /api/me", () => {
       login: "alice",
       role: "user",
       credits: 42,
-      plan: { id: "beta", name: "Beta fechado", includedHours: 100, maxConcurrentMonitors: 5, maxAutoCutsPerHour: 10 },
+      plan: { id: "beta", name: "Beta fechado", includedHours: 100, maxConcurrentMonitors: 1, maxAutoCutsPerHour: 10 },
       usedHours: 1.5,
       pendingMoments: 2,
       activeMonitors: 1,
