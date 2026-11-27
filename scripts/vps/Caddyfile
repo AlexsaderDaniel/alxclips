@@ -7,38 +7,41 @@ ENDERECO {
 		Referrer-Policy strict-origin-when-cross-origin
 	}
 
-	# pedidos que mudam algo, e o tempo real, só vindos do próprio site
-	@escritaDeFora {
-		not method GET HEAD
-		header Origin *
-		not header Origin https://ENDERECO
-	}
-	respond @escritaDeFora 403
-	@tempoRealDeFora {
-		path /ws
-		not header Origin https://ENDERECO
-	}
-	respond @tempoRealDeFora 403
-
-	# arquivos: só leitura de um link assinado; nada de listar ou escrever
-	@arquivo {
-		method GET HEAD
-		path_regexp ^/alxclips/.+
-		query X-Amz-Signature=*
-	}
-	handle @arquivo {
-		reverse_proxy 127.0.0.1:9000
-	}
-	handle /alxclips* {
-		respond 404
-	}
-	handle /ws {
-		reverse_proxy 127.0.0.1:3001
-	}
-	handle {
-		request_body {
-			max_size 110MB
+	# route: vale a ordem escrita (sem ele o Caddy roda os "handle" antes dos "respond" e os bloqueios não valem)
+	route {
+		# pedidos que mudam algo, e o tempo real, só vindos do próprio site
+		@escritaDeFora {
+			not method GET HEAD
+			header Origin *
+			not header Origin https://ENDERECO
 		}
-		reverse_proxy 127.0.0.1:3000
+		respond @escritaDeFora 403
+		@tempoRealDeFora {
+			path /ws
+			not header Origin https://ENDERECO
+		}
+		respond @tempoRealDeFora 403
+
+		# arquivos: só leitura de um link assinado; nada de listar ou escrever
+		@arquivo {
+			method GET HEAD
+			path_regexp ^/alxclips/.+
+			query X-Amz-Signature=*
+		}
+		handle @arquivo {
+			reverse_proxy 127.0.0.1:9000
+		}
+		handle /alxclips* {
+			respond 404
+		}
+		handle /ws {
+			reverse_proxy 127.0.0.1:3001
+		}
+		handle {
+			request_body {
+				max_size 110MB
+			}
+			reverse_proxy 127.0.0.1:3000
+		}
 	}
 }
