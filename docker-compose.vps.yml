@@ -1,0 +1,11 @@
+# Só na VPS: portas presas ao próprio servidor (o Docker passa por cima do ufw) e volta sozinho após reinício.
+services:
+  postgres:
+    ports: !override ["127.0.0.1:5433:5432"]
+    restart: unless-stopped
+  redis:
+    ports: !override ["127.0.0.1:6380:6379"]
+    restart: unless-stopped
+  s3:
+    ports: !override ["127.0.0.1:9000:9000"]
+    restart: unless-stopped
