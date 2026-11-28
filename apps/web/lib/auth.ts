@@ -58,7 +58,7 @@ export async function handleConnectChannel(req: Request, d: AuthDeps): Promise<R
 
 export async function handleCallback(req: Request, d: AuthDeps): Promise<Response> {
   const q = new URL(req.url).searchParams;
-  if (q.get("error")) return redirect("/login?erro=negado");
+  if (q.get("error")) return redirect("/?erro=negado");
 
   const given = q.get("state");
   const rawState = readCookie(req, STATE_COOKIE);
@@ -114,5 +114,5 @@ export async function handleCallback(req: Request, d: AuthDeps): Promise<Respons
 }
 
 export async function handleLogout(_req: Request, d: AuthDeps): Promise<Response> {
-  return redirect("/login", [cookieHeader(SESSION_COOKIE, "", { maxAgeSec: 0, secure: d.cfg.secureCookies })]);
+  return redirect("/", [cookieHeader(SESSION_COOKIE, "", { maxAgeSec: 0, secure: d.cfg.secureCookies })]);
 }

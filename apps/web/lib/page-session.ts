@@ -9,10 +9,10 @@ export async function getPageSession(): Promise<Session | null> {
   return value ? getSession(new Request("http://local/", { headers: { cookie: `${SESSION_COOKIE}=${value}` } })) : null;
 }
 
-/** Devolve a sessão ou manda para o login. */
+/** Devolve a sessão ou manda para a página inicial (onde se entra). */
 export async function requirePageSession(role?: "admin"): Promise<Session> {
   const s = await getPageSession();
-  if (!s) redirect("/login");
+  if (!s) redirect("/");
   if (role === "admin" && s.role !== "admin") redirect("/app");
   return s;
 }

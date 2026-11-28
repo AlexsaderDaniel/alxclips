@@ -160,7 +160,7 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
                 <div className="text-xs text-text-3">Conta Twitch · plano {me?.plan.name}</div>
               </div>
               {me?.role === "admin" && <Link href="/admin/financeiro" onClick={() => setMenu(false)} className="block rounded-lg px-2.5 py-2 text-text hover:bg-surface-3 hover:text-text">Painel admin</Link>}
-              <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.push("/login"); router.refresh(); }}
+              <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.push("/"); router.refresh(); }}
                 className="block w-full rounded-lg px-2.5 py-2 text-left text-[#ff8f8f] hover:bg-surface-3">Sair</button>
             </div>
           )}

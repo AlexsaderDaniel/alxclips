@@ -89,7 +89,7 @@ describe("callback", () => {
   it("usuário negou na Twitch => volta ao login com aviso", async () => {
     const res = await handleCallback(new Request("http://localhost:3000/api/auth/callback?error=access_denied&state=x"), { pool, cfg });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/login?erro=negado");
+    expect(res.headers.get("location")).toBe("/?erro=negado");
   });
 
   it("primeiro login cria usuário no plano beta, abre sessão e vai a /app", async () => {
@@ -150,7 +150,7 @@ describe("sessão", () => {
 
   it("logout apaga o cookie e volta ao login", async () => {
     const res = await handleLogout(new Request("http://localhost:3000/api/auth/logout", { method: "POST" }), { pool, cfg });
-    expect(res.headers.get("location")).toBe("/login");
+    expect(res.headers.get("location")).toBe("/");
     expect(res.headers.getSetCookie().join(";")).toMatch(/alx_session=;.*Max-Age=0/);
   });
 });

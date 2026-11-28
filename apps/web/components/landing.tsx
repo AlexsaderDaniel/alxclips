@@ -39,7 +39,7 @@ const LONGEST = Math.max(...STYLE_OPTIONS.map((s) => s.spec.maxDurationMs));
 const NAV = "hidden font-semibold text-text-2 hover:text-text sm:block";
 
 /** Página pública de apresentação (/ sem sessão). Funciona do celular ao computador. */
-export function Landing() {
+export function Landing({ erro }: { erro?: string }) {
   return (
     <div data-landing className="text-[15px]">
       <RevealOnScroll />
@@ -64,6 +64,7 @@ export function Landing() {
               O ALXclips acompanha o chat e o volume da live e entrega cortes prontos, com nota e motivo. Você aprova, edita e exporta.
             </p>
             <div style={at(3)} className="alx-rise">
+              {erro === "negado" && <p role="alert" className="mb-4 text-danger-text">Você cancelou o login na Twitch. Tente de novo quando quiser.</p>}
               <TwitchButton />
               <p className="mt-4 text-[13px] text-text-3">Sem formulário, sem senha. Painel e editor para usar no computador.</p>
             </div>

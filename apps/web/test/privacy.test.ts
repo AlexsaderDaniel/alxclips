@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import LoginPage from "../app/login/page";
 import PrivacyPage from "../app/privacidade/page";
 import { Landing } from "../components/landing";
 
@@ -19,8 +18,7 @@ describe("política de privacidade (/privacidade)", () => {
     }
   });
 
-  it("a página inicial e o login levam até ela", async () => {
+  it("a página inicial leva até ela", () => {
     expect(renderToStaticMarkup(createElement(Landing))).toContain('href="/privacidade"');
-    expect(renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))).toContain('href="/privacidade"');
   });
 });

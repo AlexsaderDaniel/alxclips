@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Cole o link de uma live da Twitch, receba cortes com nota e motivo, edite no navegador e exporte em MP4.",
 };
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams?: Promise<{ erro?: string }> } = {}) {
   if (await getPageSession()) redirect("/app");
-  return <Landing />;
+  return <Landing erro={(await searchParams)?.erro} />;
 }

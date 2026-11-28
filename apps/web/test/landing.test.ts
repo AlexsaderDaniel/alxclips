@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import Home from "../app/page";
+import LoginPage from "../app/login/page";
+import { handleCallback, handleLogout } from "../lib/auth";
+import { requirePageSession } from "../lib/page-session";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const cookie = vi.hoisted(() => ({ value: undefined as string | undefined }));
@@ -63,6 +66,22 @@ describe("página inicial (/)", () => {
   it("cada passo e cada recurso tem a sua miniatura animada", async () => {
     const html = await page();
     for (const art of ["link", "picos", "revisao", "exportacao", "editor", "silencio", "voz"]) expect(html).toContain(`data-art="${art}"`);
+  });
+
+  it("sair, sessão vencida e o antigo /login levam todos a esta página", async () => {
+    const saiu = await handleLogout(new Request("http://local/api/auth/logout", { method: "POST" }), { cfg: { secureCookies: false } } as never);
+    expect(saiu.headers.get("location")).toBe("/");
+    const cancelou = await handleCallback(new Request("http://local/api/auth/callback?error=access_denied"), {} as never);
+    expect(cancelou.headers.get("location")).toBe("/?erro=negado");
+    await expect(requirePageSession()).rejects.toMatchObject({ digest: expect.stringContaining(";/;") });
+    await expect(LoginPage({ searchParams: Promise.resolve({}) })).rejects.toMatchObject({ digest: expect.stringContaining(";/;") });
+    await expect(LoginPage({ searchParams: Promise.resolve({ erro: "negado" }) })).rejects.toMatchObject({ digest: expect.stringContaining(";/?erro=negado;") });
+  });
+
+  it("avisa quem cancelou o login na Twitch", async () => {
+    const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ erro: "negado" }) }));
+    expect(html).toContain("Você cancelou o login na Twitch");
+    expect(await page()).not.toContain("Você cancelou o login na Twitch");
   });
 
   it("só promete o que existe: sem preço, sem plano grátis, avisa que não é da Twitch", async () => {
