@@ -137,6 +137,7 @@ export function Landing() {
         <div className={`${WRAP} flex flex-col gap-3 py-8 md:flex-row md:items-center md:justify-between`}>
           <Logo />
           <p className="text-[13px] text-text-3">O ALXclips é um serviço independente e não é afiliado à Twitch.</p>
+          <a href="/privacidade" className="text-[13px] font-semibold text-text-2 hover:text-text">Política de privacidade</a>
         </div>
       </footer>
     </div>

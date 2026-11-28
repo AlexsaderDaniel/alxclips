@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <TwitchButton />
           <p className="mt-4 text-[13px] text-text-3">Usamos o login da Twitch só para identificar sua conta. Sem formulário, sem senha.</p>
         </div>
-        <p className="text-xs text-text-3">Comece grátis no plano Free</p>
+        <a href="/privacidade" className="w-fit text-xs text-text-3 hover:text-text">Política de privacidade</a>
       </div>
       <div className="relative flex items-center justify-center gap-[18px] overflow-hidden p-8" aria-hidden>
         <DecorThumbs />
