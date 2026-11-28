@@ -60,6 +60,9 @@
     -webkit-font-smoothing: antialiased;
     min-width: 1024px;
   }
+  /* A página inicial é a única feita para celular; o app continua com largura mínima de computador. */
+  body:has([data-landing]) { min-width: 0; }
+  html:has([data-landing]) { scroll-behavior: smooth; }
   button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
   input, select, textarea { font: inherit; color: inherit; }
   a { color: var(--color-accent-soft); text-decoration: none; }

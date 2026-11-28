@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { ASPECT_OPTIONS } from "@/lib/export-format";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 import type { Aspect } from "@alx/project";
+import { Mascot } from "@/components/ui/mascot";
 
 type Project = { hasClip: boolean; assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
 type Sort = "recentes" | "nome" | "situacao";
@@ -176,7 +177,7 @@ export function ProjetosPanel() {
       {list !== null && shown.length === 0 && (
         <div className="py-[70px] text-center text-text-2">
           {list.length === 0 ? (
-            <>Seus projetos aparecem aqui quando você abrir um corte no editor e editar, ou criar um projeto. <Link href="/app/cortes">Ver cortes</Link></>
+            <><Mascot pose="dormindo" className="mx-auto mb-4 h-[120px] w-auto" />Seus projetos aparecem aqui quando você abrir um corte no editor e editar, ou criar um projeto. <Link href="/app/cortes">Ver cortes</Link></>
           ) : "Nenhum projeto com esse nome ou canal."}
         </div>
       )}

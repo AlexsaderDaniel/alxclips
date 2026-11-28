@@ -1,12 +1,5 @@
+import { DecorThumbs, TwitchButton } from "@/components/hero-parts";
 import { Logo } from "@/components/ui/logo";
-import { gradient } from "@/lib/gradient";
-
-// Miniaturas decorativas (gradientes abstratos, sem pessoas).
-const COLUMNS: { shift: string; thumbs: { hue: number; a: number; tag?: string }[] }[] = [
-  { shift: "-translate-y-[70px]", thumbs: [{ hue: 18, a: 3, tag: "94 · Pico de chat" }, { hue: 10, a: 12 }] },
-  { shift: "translate-y-[50px]", thumbs: [{ hue: 5, a: 21 }, { hue: 30, a: 8, tag: "88 · Risada" }] },
-  { shift: "-translate-y-[120px]", thumbs: [{ hue: 22, a: 14 }, { hue: 40, a: 27 }] },
-];
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
@@ -22,29 +15,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             A IA acompanha o chat em tempo real e entrega cortes prontos, com nota e motivo. Você só aprova e exporta.
           </p>
           {erro === "negado" && <p role="alert" className="mb-4 text-danger-text">Você cancelou o login na Twitch. Tente de novo quando quiser.</p>}
-          <a
-            href="/api/auth/login"
-            className="inline-flex items-center gap-3 rounded-[14px] bg-accent px-[26px] py-4 text-[17px] font-bold text-white shadow-[0_10px_30px_rgba(47,91,255,.28)] transition hover:-translate-y-px hover:bg-accent-hover hover:text-white active:translate-y-px"
-          >
-            <span className="relative inline-block h-[18px] w-5 rounded-[5px] bg-white" aria-hidden>
-              <span className="absolute -bottom-1 left-1 border-4 border-transparent border-l-white border-t-white" />
-            </span>
-            Entrar com Twitch
-          </a>
+          <TwitchButton />
           <p className="mt-4 text-[13px] text-text-3">Usamos o login da Twitch só para identificar sua conta. Sem formulário, sem senha.</p>
         </div>
         <p className="text-xs text-text-3">Comece grátis no plano Free</p>
       </div>
       <div className="relative flex items-center justify-center gap-[18px] overflow-hidden p-8" aria-hidden>
-        {COLUMNS.map((c, i) => (
-          <div key={i} className={`flex -rotate-3 flex-col gap-[18px] ${c.shift}`}>
-            {c.thumbs.map((t, j) => (
-              <div key={j} className="relative h-[320px] w-[180px] rounded-2xl" style={{ background: gradient(t.hue, t.a) }}>
-                {t.tag && <span className="absolute bottom-2.5 left-2.5 rounded-full bg-bg/80 px-2 py-[3px] text-xs font-bold">{t.tag}</span>}
-              </div>
-            ))}
-          </div>
-        ))}
+        <DecorThumbs />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,#0a0a0b_0%,transparent_30%)]" />
       </div>
     </div>

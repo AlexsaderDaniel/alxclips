@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { mmss } from "@/lib/gradient";
 import { ASPECT_OPTIONS, formatSummary, QUALITY_OPTIONS, readQuality } from "@/lib/export-format";
+import { Mascot } from "@/components/ui/mascot";
 
 type Phase =
   | { k: "idle" }
@@ -136,7 +137,7 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
       )}
       {phase.k === "done" && (
         <>
-          <Icon tone="success">✓</Icon>
+          <Mascot pose="comemorando" className="mb-3 h-[110px] w-auto" />
           <Title>Pronto</Title>
           <div className="mb-1.5 text-text-2">{slug(name)}_{aspect.replace(":", "x")}.mp4</div>
           <div className="mb-[22px] text-[13px] text-text-3">{phase.spent} {phase.spent === 1 ? "crédito usado" : "créditos usados"}. Seu saldo: <b className="text-text">{balance ?? "…"}</b></div>
@@ -160,7 +161,7 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
       )}
       {phase.k === "fail" && (
         <>
-          <Icon tone="danger">×</Icon>
+          <Mascot pose="confuso" className="mb-3 h-[110px] w-auto" />
           <Title>A exportação falhou</Title>
           <div role="alert" className="mb-1.5 text-text-2">{phase.message}</div>
           <div className="mb-[22px] text-[13px] text-text-3">Seu saldo continua em {balance ?? "…"}. O projeto não foi alterado.</div>

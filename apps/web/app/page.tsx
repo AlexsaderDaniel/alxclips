@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Landing } from "@/components/landing";
+import { getPageSession } from "@/lib/page-session";
 
-export default function Home() {
-  redirect("/app");
+export const metadata: Metadata = {
+  title: "ALXclips: cortes das melhores partes da live",
+  description: "Cole o link de uma live da Twitch, receba cortes com nota e motivo, edite no navegador e exporte em MP4.",
+};
+
+export default async function Home() {
+  if (await getPageSession()) redirect("/app");
+  return <Landing />;
 }

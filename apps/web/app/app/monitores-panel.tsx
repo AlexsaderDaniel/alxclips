@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { ADVANCED_LIMITS, STYLE_OPTIONS, type Advanced, type CutStyle } from "@/lib/cut-styles";
 import { ChannelAvatar } from "@/components/monitors/channel-avatar";
 import { SensitivitySlider } from "@/components/monitors/sensitivity-slider";
+import { Mascot } from "@/components/ui/mascot";
 
 type Monitor = {
   id: string; channelLogin: string; status: MonitorStatus; captureMode: string; detectionMode: "chat" | "audio" | "both";
@@ -240,7 +241,7 @@ export function MonitoresPanel() {
 
       {empty && (
         <div className="mt-7 flex items-center gap-11 rounded-[22px] border-[1.5px] border-dashed border-line-2 px-10 py-11">
-          <div className="h-[150px] w-[150px] flex-none rounded-full bg-[radial-gradient(circle,#2f5bff_0_7%,transparent_8%),repeating-radial-gradient(circle,transparent_0_14px,#2c2c32_15px_16px)]" aria-hidden />
+          <Mascot pose="dormindo" className="h-[160px] w-auto flex-none" />
           <div>
             <div className="mb-2 font-display text-2xl font-bold">Nenhum monitor ainda</div>
             <div className="mb-[18px] max-w-[480px] text-[15px] text-text-2">Cole o link de uma live da Twitch acima. Enquanto você faz outra coisa, a IA fica de olho no chat.</div>

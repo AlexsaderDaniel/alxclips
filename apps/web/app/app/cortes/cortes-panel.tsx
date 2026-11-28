@@ -18,6 +18,7 @@ import { ReasonChip } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { mmss } from "@/lib/gradient";
+import { Mascot } from "@/components/ui/mascot";
 
 type Tab = "pending" | "approved" | "discarded";
 type Detail = {
@@ -435,7 +436,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           {!loading && list.map((m) => <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)} onPick={() => select(m.id)} />)}
           {!loading && list.length === 0 && (
             <div className="mx-2.5 mt-[60px] text-center text-text-2">
-              <div className="mx-auto mb-[18px] h-[84px] w-[84px] rounded-full bg-[radial-gradient(circle,#2f5bff_0_6%,transparent_7%),repeating-radial-gradient(circle,transparent_0_11px,#2c2c32_12px_13px)]" aria-hidden />
+              <Mascot pose="dormindo" className="mx-auto mb-[18px] h-[110px] w-auto" />
               <div className="mb-1.5 font-display text-[19px] font-bold text-text">{tab === "pending" ? "Nada por aqui ainda." : tab === "approved" ? "Nenhum corte aprovado." : "Nenhum corte descartado."}</div>
               <div>{channel ? `Nenhum corte de @${channel} nesta aba. Escolha “Todos os canais” para ver os outros.` : tab === "pending" ? "Estamos de olho no chat." : "Quando você decidir um corte, ele aparece aqui."}</div>
             </div>

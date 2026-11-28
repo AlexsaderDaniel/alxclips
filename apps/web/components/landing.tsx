@@ -1,0 +1,144 @@
+import { STYLE_OPTIONS } from "@/lib/cut-styles";
+import { DecorThumbs, TwitchButton } from "./hero-parts";
+import { Logo } from "./ui/logo";
+import { Mascot } from "./ui/mascot";
+
+// Só recursos que existem hoje: ao mudar o produto, atualize os textos daqui.
+const STEPS = [
+  { title: "Cole o link da live", text: "Informe o canal da Twitch, escolha o tamanho dos cortes e o formato: 9:16 ou 16:9." },
+  { title: "Os momentos são marcados", text: "Pelo chat, pelo volume da live ou pelos dois. Passou algo sem marcação? O botão Cortar agora guarda os últimos 45 segundos." },
+  { title: "Você revisa", text: "Cada corte chega com nota e motivo. Ajuste o começo e o fim, aprove ou descarte." },
+  { title: "Edite e exporte", text: "Abra o corte no editor, finalize do seu jeito e baixe o vídeo em MP4." },
+];
+
+const FEATURES = [
+  { title: "Editor no navegador", text: "Linha do tempo em português, formatos 9:16, 16:9, 1:1 e 4:5, em 720p ou 1080p, a até 60 quadros por segundo." },
+  { title: "Cortar com IA", text: "Atalhos no editor para cortar silêncios, encontrar cortes de cena e separar destaques." },
+  { title: "Voz IA", text: "Escreva um roteiro de até 1000 letras e gere a narração em português, com cinco vozes para escolher." },
+];
+
+const FAQ = [
+  { q: "Preciso criar uma conta?", a: "Não há formulário nem senha nova: você entra com a sua conta da Twitch." },
+  { q: "Preciso instalar alguma coisa?", a: "Não. Tudo roda no navegador." },
+  { q: "Funciona no celular?", a: "Esta página, sim. O painel e o editor foram feitos para a tela do computador." },
+  { q: "Os cortes aparecem na hora?", a: "Nos primeiros 1 a 2 minutos o monitor só aprende o ritmo normal da live. Depois disso ele começa a marcar os momentos." },
+  { q: "Por quanto tempo os cortes ficam guardados?", a: "O vídeo da live fica guardado só por alguns minutos. Cortes que não forem aprovados em 48 horas são apagados." },
+  { q: "Posso cortar qualquer live?", a: "Use apenas lives que você tem direito ou permissão para cortar e publicar." },
+];
+
+const H2 = "font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.025em] text-balance md:text-4xl";
+const CARD = "rounded-card border border-line bg-surface p-6";
+const WRAP = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
+const NAV = "hidden font-semibold text-text-2 hover:text-text sm:block";
+
+/** Página pública de apresentação (/ sem sessão). Funciona do celular ao computador. */
+export function Landing() {
+  return (
+    <div data-landing className="text-[15px]">
+      <div className="bg-[radial-gradient(120%_90%_at_85%_10%,#101a3d_0%,#0a0a0b_55%)]">
+        <header className={`${WRAP} flex items-center justify-between gap-4 py-5`}>
+          <Logo size="lg" />
+          <nav aria-label="Página" className="flex items-center gap-6">
+            <a href="#como-funciona" className={NAV}>Como funciona</a>
+            <a href="#preco" className={NAV}>Preço</a>
+            <a href="#duvidas" className={NAV}>Dúvidas</a>
+            <a href="/api/auth/login" className="rounded-control border border-line-2 bg-surface-2 px-4 py-2.5 font-bold text-text hover:border-accent hover:text-text">Entrar</a>
+          </nav>
+        </header>
+
+        <section className={`${WRAP} grid items-center gap-6 pt-8 lg:min-h-[640px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] lg:pt-0`}>
+          <div className="min-w-0">
+            <p className="mb-5 w-fit rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[13px] font-bold text-accent-soft">Beta aberto · sem cobrança</p>
+            <h1 className="mb-[22px] font-display text-[44px] font-extrabold leading-none tracking-[-0.035em] md:text-[60px] md:leading-[.98] lg:text-[54px] xl:text-[68px]">
+              <span className="block">Cole a live.</span> A gente acha os <span className="text-accent-soft">melhores momentos.</span>
+            </h1>
+            <p className="mb-9 max-w-[480px] text-lg leading-normal text-text-2">
+              O ALXclips acompanha o chat e o volume da live e entrega cortes prontos, com nota e motivo. Você aprova, edita e exporta.
+            </p>
+            <TwitchButton />
+            <p className="mt-4 text-[13px] text-text-3">Sem formulário, sem senha. Painel e editor para usar no computador.</p>
+          </div>
+          <div className="relative min-w-0">
+            {/* máscara (e não um véu escuro) para as bordas sumirem sobre o fundo azulado */}
+            <div className="flex h-[340px] items-center justify-center overflow-hidden opacity-60 [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_82%,transparent)] lg:h-[640px]" aria-hidden>
+              <div className="flex shrink-0 gap-3 lg:scale-[.72] lg:gap-[18px] xl:scale-[.88]">
+                <DecorThumbs />
+              </div>
+            </div>
+            <Mascot pose="joinha" className="absolute inset-x-0 bottom-0 mx-auto h-[300px] w-auto drop-shadow-[0_20px_40px_rgba(47,91,255,.35)] lg:bottom-10 lg:h-[500px]" />
+          </div>
+        </section>
+      </div>
+
+      <main>
+        <section id="como-funciona" className={`${WRAP} scroll-mt-6 py-16 md:py-24`}>
+          <h2 className={`${H2} mb-8`}>Da live ao MP4 em quatro passos</h2>
+          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className={CARD}>
+                <span className="mb-4 flex h-8 w-8 items-center justify-center rounded-full bg-accent font-extrabold text-white" aria-hidden>{i + 1}</span>
+                <h3 className="mb-2 font-display text-xl font-bold">{s.title}</h3>
+                <p className="leading-relaxed text-text-2">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+          <h3 className="mb-4 mt-12 font-display text-2xl font-bold">Três estilos de corte</h3>
+          <ul className="grid gap-4 md:grid-cols-3">
+            {STYLE_OPTIONS.map((s) => (
+              <li key={s.v} className="rounded-card border border-line px-6 py-4">
+                <b className="font-display text-lg">{s.label}</b>
+                <span className="block text-text-2">{s.sub}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={`${WRAP} pb-16 md:pb-24`}>
+          <h2 className={`${H2} mb-8`}>Depois do corte, tudo no mesmo lugar</h2>
+          <ul className="grid gap-4 md:grid-cols-3">
+            {FEATURES.map((f) => (
+              <li key={f.title} className={CARD}>
+                <h3 className="mb-2 font-display text-xl font-bold">{f.title}</h3>
+                <p className="leading-relaxed text-text-2">{f.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="preco" className={`${WRAP} scroll-mt-6 pb-16 md:pb-24`}>
+          <div className="rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
+            <h2 className={`${H2} mb-4`}>Em beta, sem cobrança</h2>
+            <p className="max-w-[640px] text-lg leading-relaxed text-text-2">
+              Hoje o ALXclips não cobra nada; planos pagos em breve. Exportar um vídeo usa créditos (1 a cada 10 segundos). Contas novas começam sem créditos: durante o beta eles são liberados pela equipe.
+            </p>
+          </div>
+        </section>
+
+        <section id="duvidas" className={`${WRAP} scroll-mt-6 pb-16 md:pb-24`}>
+          <h2 className={`${H2} mb-6`}>Dúvidas</h2>
+          <div className="max-w-[760px]">
+            {FAQ.map((f) => (
+              <details key={f.q} className="border-b border-line">
+                <summary className="cursor-pointer py-4 text-base font-bold">{f.q}</summary>
+                <p className="pb-5 leading-relaxed text-text-2">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className={`${WRAP} flex flex-col items-center pb-20 text-center md:pb-28`}>
+          <Mascot pose="comemorando" className="mb-6 h-[180px] w-auto md:h-[220px]" />
+          <h2 className={`${H2} mb-7 max-w-[620px]`}>Deixe o monitor de olho na live enquanto você faz outra coisa.</h2>
+          <TwitchButton />
+        </section>
+      </main>
+
+      <footer className="border-t border-line">
+        <div className={`${WRAP} flex flex-col gap-3 py-8 md:flex-row md:items-center md:justify-between`}>
+          <Logo />
+          <p className="text-[13px] text-text-3">O ALXclips é um serviço independente e não é afiliado à Twitch.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
