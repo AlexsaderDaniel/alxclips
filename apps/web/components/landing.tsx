@@ -61,16 +61,18 @@ export function Landing() {
           <div className="min-w-0">
             <div className="relative">
               {/* máscara (e não um véu escuro) para as bordas sumirem sobre o fundo azulado */}
-              <div className="flex h-[340px] items-center justify-center overflow-hidden opacity-60 [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_82%,transparent)] lg:h-[640px]" aria-hidden>
+              <div className="flex h-[400px] items-center justify-center overflow-hidden opacity-60 [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_82%,transparent)] lg:h-[640px]" aria-hidden>
                 <div className="flex shrink-0 gap-3 lg:scale-[.72] lg:gap-[18px] xl:scale-[.88]">
                   <DecorThumbs />
                 </div>
               </div>
               <Mascot pose="joinha" className="absolute inset-x-0 bottom-0 mx-auto h-[300px] w-auto drop-shadow-[0_20px_40px_rgba(47,91,255,.35)] lg:bottom-10 lg:h-[500px]" />
+              {/* balão de fala: o quadradinho girado é o bico, apontando para o boné */}
+              <p className="absolute right-0 top-4 w-[215px] rounded-[22px] bg-white px-4 py-3 text-sm font-semibold leading-snug text-bg shadow-popover lg:top-8 lg:w-[230px] lg:text-[15px]">
+                <b className="text-accent">Oi, eu sou o Alxinho!</b> Eu fico de olho na live pra você.
+                <span className="absolute -bottom-[7px] left-7 h-4 w-4 rotate-45 rounded-[3px] bg-white" aria-hidden />
+              </p>
             </div>
-            <p className="mx-auto mt-2 w-fit max-w-full rounded-full border border-accent/40 bg-accent/15 px-4 py-2 text-center font-semibold text-text lg:-mt-6">
-              <b className="text-accent-soft">Oi, eu sou o Alxinho!</b> Eu fico de olho na live pra você.
-            </p>
           </div>
         </section>
       </div>
