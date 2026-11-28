@@ -100,22 +100,41 @@
   .alx-bar { animation: alxBar 8s both infinite; }
   .alx-toast { animation: alxToast 8s both infinite; }
 
-  /* entrada ao rolar: presa à rolagem, sem JavaScript.
-     shortcut: navegador sem animation-timeline (Firefox hoje) mostra tudo parado; usar IntersectionObserver se isso pesar */
-  @supports (animation-timeline: view()) {
-    .alx-reveal {
-      animation: alxRise linear both;
-      animation-timeline: view();
-      animation-range: entry calc(var(--i, 0) * 12%) entry calc(60% + var(--i, 0) * 12%);
-    }
-    .alx-step {
-      animation: alxStep linear both;
-      animation-timeline: view();
-      animation-range: cover calc(18% + var(--i, 0) * 6%) cover calc(24% + var(--i, 0) * 6%);
-    }
-  }
+  /* seções de baixo: o JavaScript (landing-reveal.tsx) marca "off" o que está fora da tela e "on" quando aparece */
+  [data-reveal="off"] { opacity: 0; }
+  [data-reveal="on"] { animation: alxEnter 0.7s calc(var(--i, 0) * 150ms) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  /* o número de cada passo acende depois que o cartão entra: 1, 2, 3, 4 */
+  [data-reveal="off"] .alx-step { background-color: var(--color-surface-3); }
+  [data-reveal="on"] .alx-step { animation: alxStep 0.5s calc(0.6s + var(--i, 0) * 0.35s) both; }
+
+  /* miniaturas dos cartões: ciclos curtos que não param */
+  .alx-type { animation: alxType 4.5s steps(18) infinite; }
+  .alx-eq { animation: alxEq 1.4s ease-in-out infinite alternate both; }
+  .alx-mark { animation: alxMark 1.4s ease-in-out infinite; }
+  .alx-trim { animation: alxTrim 4s ease-in-out infinite; }
+  .alx-ok { animation: alxOk 4s both infinite; }
+  .alx-fill { animation: alxFill 4s ease-in-out infinite; }
+  .alx-head { animation: alxHead 4s linear infinite; }
+  .alx-silence { animation: alxSilence 4s ease-in-out infinite; }
+  .alx-grow { animation: alxGrow 3.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite; }
+  .alx-glow { animation: alxGlow 3s ease-in-out infinite; }
+  [data-reveal="on"].alx-glow { animation: alxEnter 0.7s both, alxGlow 3s 0.7s ease-in-out infinite; }
+  .alx-faq[open] > p { animation: alxEnter 0.35s both; }
+  .alx-jump { animation: alxJump 2.4s ease-in-out infinite; }
 }
 
+@keyframes alxEnter { from { opacity: 0; transform: translateY(48px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes alxType { 0% { width: 0; } 55%, 92% { width: 18ch; } 100% { width: 0; } }
+@keyframes alxEq { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+@keyframes alxMark { 0%, 100% { transform: scale(0.6); box-shadow: 0 0 0 0 rgba(95, 211, 141, 0.6); } 50% { transform: scale(1); box-shadow: 0 0 0 8px rgba(95, 211, 141, 0); } }
+@keyframes alxTrim { 0%, 8% { left: 4%; right: 4%; } 45%, 88% { left: 22%; right: 18%; } 100% { left: 4%; right: 4%; } }
+@keyframes alxOk { 0%, 50% { opacity: 0; transform: scale(0.4); } 60%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.4); } }
+@keyframes alxFill { 0% { transform: scaleX(0); } 55%, 92% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes alxHead { from { left: 4%; } to { left: 94%; } }
+@keyframes alxSilence { 0%, 30% { width: 8px; margin: 0; opacity: 1; } 50%, 85% { width: 0; margin: 0 -1.5px; opacity: 0; } 100% { width: 8px; margin: 0; opacity: 1; } }
+@keyframes alxGrow { 0% { transform: scaleX(0); } 35%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes alxGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(47, 91, 255, 0); } 50% { box-shadow: 0 0 44px 2px rgba(47, 91, 255, 0.4); } }
+@keyframes alxJump { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-22px) rotate(-3deg); } 85% { transform: translateY(0); } 92% { transform: translateY(-6px); } }
 @keyframes alxRise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @keyframes alxPop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
 @keyframes alxFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }

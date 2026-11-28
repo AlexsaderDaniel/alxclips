@@ -46,11 +46,23 @@ describe("página inicial (/)", () => {
     expect(html).toContain("Corte pronto");
   });
 
-  it("só anima para quem não desligou movimento, e a entrada ao rolar só onde o navegador entende", () => {
+  it("só anima para quem não desligou movimento", () => {
     const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
     const [antes, movimento = ""] = css.split("@media (prefers-reduced-motion: no-preference)");
-    expect(antes).not.toMatch(/\.alx-(chat|bar|toast|hop|float|pop|rise|reveal|step)\b/);
-    expect(movimento).toContain("@supports (animation-timeline: view())");
+    const classes = /\.alx-(chat|bar|toast|hop|float|pop|rise|step|type|eq|mark|trim|ok|fill|head|silence|grow|glow|jump)\b/;
+    expect(antes).not.toMatch(classes);
+    expect(movimento).toContain('[data-reveal="off"]');
+  });
+
+  it("as seções de baixo entram ao rolar, sem esconder nada de quem está sem JavaScript", async () => {
+    const html = await page();
+    expect(html.match(/data-reveal=""/g)?.length ?? 0).toBeGreaterThan(10);
+    expect(html).not.toContain('data-reveal="off"');
+  });
+
+  it("cada passo e cada recurso tem a sua miniatura animada", async () => {
+    const html = await page();
+    for (const art of ["link", "picos", "revisao", "exportacao", "editor", "silencio", "voz"]) expect(html).toContain(`data-art="${art}"`);
   });
 
   it("só promete o que existe: sem preço, sem plano grátis, avisa que não é da Twitch", async () => {

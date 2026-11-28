@@ -1,6 +1,8 @@
 import { STYLE_OPTIONS } from "@/lib/cut-styles";
 import { TwitchButton } from "./hero-parts";
+import { DurationBar, FEATURE_ART, STEP_ART } from "./landing-art";
 import { LiveDemo } from "./landing-live";
+import { RevealOnScroll } from "./landing-reveal";
 import { Logo } from "./ui/logo";
 import { Mascot } from "./ui/mascot";
 
@@ -28,16 +30,19 @@ const FAQ = [
 ];
 
 const H2 = "font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.025em] text-balance md:text-4xl";
-const CARD = "alx-reveal rounded-card border border-line bg-surface p-6 transition hover:-translate-y-1 hover:border-accent";
-// posição do item no grupo: escalona a entrada ao rolar
+const CARD = "rounded-card border border-line bg-surface p-6 transition hover:-translate-y-1 hover:border-accent";
+// posição do item no grupo: escalona as entradas
 const at = (i: number) => ({ "--i": i }) as React.CSSProperties;
 const WRAP = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
+// régua das faixas de duração dos estilos
+const LONGEST = Math.max(...STYLE_OPTIONS.map((s) => s.spec.maxDurationMs));
 const NAV = "hidden font-semibold text-text-2 hover:text-text sm:block";
 
 /** Página pública de apresentação (/ sem sessão). Funciona do celular ao computador. */
 export function Landing() {
   return (
     <div data-landing className="text-[15px]">
+      <RevealOnScroll />
       <div className="bg-[radial-gradient(120%_90%_at_85%_10%,#101a3d_0%,#0a0a0b_55%)]">
         <header className={`${WRAP} flex items-center justify-between gap-4 py-5`}>
           <Logo size="lg" />
@@ -69,32 +74,35 @@ export function Landing() {
 
       <main>
         <section id="como-funciona" className={`${WRAP} scroll-mt-6 py-16 md:py-24`}>
-          <h2 className={`${H2} mb-8`}>Da live ao MP4 em quatro passos</h2>
+          <h2 data-reveal="" className={`${H2} mb-8`}>Da live ao MP4 em quatro passos</h2>
           <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((s, i) => (
-              <li key={s.title} style={at(i)} className={CARD}>
+              <li key={s.title} data-reveal="" style={at(i)} className={CARD}>
+                {STEP_ART[i]}
                 <span className="alx-step mb-4 flex h-8 w-8 items-center justify-center rounded-full bg-accent font-extrabold text-white" aria-hidden>{i + 1}</span>
                 <h3 className="mb-2 font-display text-xl font-bold">{s.title}</h3>
                 <p className="leading-relaxed text-text-2">{s.text}</p>
               </li>
             ))}
           </ol>
-          <h3 className="mb-4 mt-12 font-display text-2xl font-bold">Três estilos de corte</h3>
+          <h3 data-reveal="" className="mb-4 mt-12 font-display text-2xl font-bold">Três estilos de corte</h3>
           <ul className="grid gap-4 md:grid-cols-3">
             {STYLE_OPTIONS.map((s, i) => (
-              <li key={s.v} style={at(i)} className="alx-reveal rounded-card border border-line px-6 py-4">
+              <li key={s.v} data-reveal="" style={at(i)} className="rounded-card border border-line px-6 py-4">
                 <b className="font-display text-lg">{s.label}</b>
                 <span className="block text-text-2">{s.sub}</span>
+                <DurationBar min={s.spec.minDurationMs} max={s.spec.maxDurationMs} of={LONGEST} />
               </li>
             ))}
           </ul>
         </section>
 
         <section className={`${WRAP} pb-16 md:pb-24`}>
-          <h2 className={`${H2} mb-8`}>Depois do corte, tudo no mesmo lugar</h2>
+          <h2 data-reveal="" className={`${H2} mb-8`}>Depois do corte, tudo no mesmo lugar</h2>
           <ul className="grid gap-4 md:grid-cols-3">
             {FEATURES.map((f, i) => (
-              <li key={f.title} style={at(i)} className={CARD}>
+              <li key={f.title} data-reveal="" style={at(i)} className={CARD}>
+                {FEATURE_ART[i]}
                 <h3 className="mb-2 font-display text-xl font-bold">{f.title}</h3>
                 <p className="leading-relaxed text-text-2">{f.text}</p>
               </li>
@@ -103,7 +111,7 @@ export function Landing() {
         </section>
 
         <section id="preco" className={`${WRAP} scroll-mt-6 pb-16 md:pb-24`}>
-          <div className="alx-reveal rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
+          <div data-reveal="" className="alx-glow rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
             <h2 className={`${H2} mb-4`}>Em beta, sem cobrança</h2>
             <p className="max-w-[640px] text-lg leading-relaxed text-text-2">
               Hoje o ALXclips não cobra nada; planos pagos em breve. Exportar um vídeo usa créditos (1 a cada 10 segundos). Contas novas começam sem créditos: durante o beta eles são liberados pela equipe.
@@ -112,11 +120,11 @@ export function Landing() {
         </section>
 
         <section id="duvidas" className={`${WRAP} scroll-mt-6 pb-16 md:pb-24`}>
-          <h2 className={`${H2} mb-6`}>Dúvidas</h2>
+          <h2 data-reveal="" className={`${H2} mb-6`}>Dúvidas</h2>
           <div className="max-w-[760px]">
-            {FAQ.map((f) => (
-              <details key={f.q} className="border-b border-line">
-                <summary className="cursor-pointer py-4 text-base font-bold">{f.q}</summary>
+            {FAQ.map((f, i) => (
+              <details key={f.q} data-reveal="" style={at(i % 3)} className="alx-faq border-b border-line">
+                <summary className="cursor-pointer py-4 text-base font-bold transition-colors hover:text-accent-soft">{f.q}</summary>
                 <p className="pb-5 leading-relaxed text-text-2">{f.a}</p>
               </details>
             ))}
@@ -124,8 +132,10 @@ export function Landing() {
         </section>
 
         <section className={`${WRAP} flex flex-col items-center pb-20 text-center md:pb-28`}>
-          <Mascot pose="comemorando" className="alx-reveal mb-6 h-[180px] w-auto md:h-[220px]" />
-          <h2 className={`${H2} mb-7 max-w-[620px]`}>Deixe o monitor de olho na live enquanto você faz outra coisa.</h2>
+          <div data-reveal="" className="mb-6">
+            <Mascot pose="comemorando" className="alx-jump h-[180px] w-auto md:h-[220px]" />
+          </div>
+          <h2 data-reveal="" style={at(1)} className={`${H2} mb-7 max-w-[620px]`}>Deixe o monitor de olho na live enquanto você faz outra coisa.</h2>
           <TwitchButton />
         </section>
       </main>
