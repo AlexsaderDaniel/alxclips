@@ -84,6 +84,11 @@ describe("página inicial (/)", () => {
     expect(await page()).not.toContain("Você cancelou o login na Twitch");
   });
 
+  it("o ícone da aba é a logo do site", () => {
+    const ler = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8").trim();
+    expect(ler("../app/icon.svg")).toBe(ler("../public/alx-logo.svg"));
+  });
+
   it("só promete o que existe: sem preço, sem plano grátis, avisa que não é da Twitch", async () => {
     const html = await page();
     expect(html).not.toMatch(/R\$|plano Free|grátis para sempre/i);
