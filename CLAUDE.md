@@ -7,6 +7,7 @@ SaaS em pt-BR em que o clipador cola o link de uma live da Twitch, a IA detecta 
 **Toda alteração do app é commitada e enviada ao GitHub (`git push origin main`) assim que o ajuste é aprovado.**
 
 - Depois de terminar e verificar um ajuste (tsc e testes passando), faça `git add`, `git commit` e `git push` sem perguntar de novo.
+- **Publicar na VPS sem perguntar** (regra do dono, 28/11/2026): quando ele pede para arrumar ou ajustar algo e, depois de testado, é seguro, publique direto (comandos no item VPS), confira o site público e conte o resultado. **Fale com ele antes** se ele só perguntou ou pediu opinião; se pediu para ver antes; se testes/tsc falham ou algo importante não pôde ser verificado; se a mudança tem migração de banco, apaga dados, mexe no servidor/Caddy/firewall/segredos ou publica texto legal ou dado pessoal novo; ou se há monitor gravando live (a instalação reinicia o worker: confira `monitors` com status `running` antes).
 - Mensagem de commit curta, em português, no estilo `feat:`, `fix:`, `docs:`.
 - Se o dono pedir para desfazer ou mudar algo, faça um commit novo; não reescreva a história nem use `--force`.
 - Nunca commite `.env`, chaves, tokens, nem o ID/e-mail pessoal do dono. O `.env` é local e está no `.gitignore`; só o `.env.example` vai para o repositório.
