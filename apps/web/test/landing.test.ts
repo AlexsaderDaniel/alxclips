@@ -35,6 +35,10 @@ describe("página inicial (/)", () => {
     }
   });
 
+  it("apresenta o mascote pelo nome", async () => {
+    expect(await page()).toContain("Oi, eu sou o Alxinho!");
+  });
+
   it("só promete o que existe: sem preço, sem plano grátis, avisa que não é da Twitch", async () => {
     const html = await page();
     expect(html).not.toMatch(/R\$|plano Free|grátis para sempre/i);

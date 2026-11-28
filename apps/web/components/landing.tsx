@@ -58,14 +58,19 @@ export function Landing() {
             <TwitchButton />
             <p className="mt-4 text-[13px] text-text-3">Sem formulário, sem senha. Painel e editor para usar no computador.</p>
           </div>
-          <div className="relative min-w-0">
-            {/* máscara (e não um véu escuro) para as bordas sumirem sobre o fundo azulado */}
-            <div className="flex h-[340px] items-center justify-center overflow-hidden opacity-60 [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_82%,transparent)] lg:h-[640px]" aria-hidden>
-              <div className="flex shrink-0 gap-3 lg:scale-[.72] lg:gap-[18px] xl:scale-[.88]">
-                <DecorThumbs />
+          <div className="min-w-0">
+            <div className="relative">
+              {/* máscara (e não um véu escuro) para as bordas sumirem sobre o fundo azulado */}
+              <div className="flex h-[340px] items-center justify-center overflow-hidden opacity-60 [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_82%,transparent)] lg:h-[640px]" aria-hidden>
+                <div className="flex shrink-0 gap-3 lg:scale-[.72] lg:gap-[18px] xl:scale-[.88]">
+                  <DecorThumbs />
+                </div>
               </div>
+              <Mascot pose="joinha" className="absolute inset-x-0 bottom-0 mx-auto h-[300px] w-auto drop-shadow-[0_20px_40px_rgba(47,91,255,.35)] lg:bottom-10 lg:h-[500px]" />
             </div>
-            <Mascot pose="joinha" className="absolute inset-x-0 bottom-0 mx-auto h-[300px] w-auto drop-shadow-[0_20px_40px_rgba(47,91,255,.35)] lg:bottom-10 lg:h-[500px]" />
+            <p className="mx-auto mt-2 w-fit max-w-full rounded-full border border-accent/40 bg-accent/15 px-4 py-2 text-center font-semibold text-text lg:-mt-6">
+              <b className="text-accent-soft">Oi, eu sou o Alxinho!</b> Eu fico de olho na live pra você.
+            </p>
           </div>
         </section>
       </div>
