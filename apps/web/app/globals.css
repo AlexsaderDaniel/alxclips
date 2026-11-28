@@ -88,6 +88,56 @@
   input[type="range"].alx-range:hover::-webkit-slider-thumb { transform: scale(1.12); }
 }
 
+/* ───── página inicial: movimento ─────
+   Tudo dentro de "no-preference": quem desligou movimento vê o quadro final, parado.
+   A demonstração do topo é um ciclo de 8 s (chat, pico nas barras, pulo do Alxinho, corte pronto). */
+@media (prefers-reduced-motion: no-preference) {
+  .alx-rise { animation: alxRise 0.6s calc(var(--i, 0) * 90ms) both; }
+  .alx-pop { animation: alxPop 0.5s 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+  .alx-float { animation: alxFloat 4s ease-in-out infinite; }
+  .alx-hop { animation: alxHop 8s infinite; }
+  .alx-chat { animation: alxChat 8s infinite; }
+  .alx-bar { animation: alxBar 8s both infinite; }
+  .alx-toast { animation: alxToast 8s both infinite; }
+
+  /* entrada ao rolar: presa à rolagem, sem JavaScript.
+     shortcut: navegador sem animation-timeline (Firefox hoje) mostra tudo parado; usar IntersectionObserver se isso pesar */
+  @supports (animation-timeline: view()) {
+    .alx-reveal {
+      animation: alxRise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 12%) entry calc(60% + var(--i, 0) * 12%);
+    }
+    .alx-step {
+      animation: alxStep linear both;
+      animation-timeline: view();
+      animation-range: cover calc(18% + var(--i, 0) * 6%) cover calc(24% + var(--i, 0) * 6%);
+    }
+  }
+}
+
+@keyframes alxRise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes alxPop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes alxFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes alxHop { 0%, 38%, 52%, 100% { transform: none; } 43% { transform: translateY(-26px); } 47% { transform: translateY(2px); } }
+@keyframes alxChat {
+  0% { transform: translateY(0); opacity: 1; }
+  12% { transform: translateY(-22px); }
+  24% { transform: translateY(-44px); }
+  30% { transform: translateY(-66px); }
+  36% { transform: translateY(-88px); }
+  42%, 92% { transform: translateY(-110px); opacity: 1; }
+  96% { transform: translateY(-110px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+@keyframes alxBar { 0% { transform: scaleY(0.08); } 5%, 82% { transform: scaleY(1); } 90%, 100% { transform: scaleY(0.08); } }
+@keyframes alxToast {
+  0%, 38% { opacity: 0; transform: translateX(-24px) scale(0.9); }
+  44%, 90% { opacity: 1; transform: none; }
+  96%, 100% { opacity: 0; transform: translateY(-12px); }
+}
+@keyframes alxStep { from { background-color: var(--color-surface-3); box-shadow: 0 0 0 0 rgba(47, 91, 255, 0); } to { background-color: var(--color-accent); box-shadow: 0 0 0 6px rgba(47, 91, 255, 0.25); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

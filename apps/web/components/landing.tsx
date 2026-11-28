@@ -1,5 +1,6 @@
 import { STYLE_OPTIONS } from "@/lib/cut-styles";
-import { DecorThumbs, TwitchButton } from "./hero-parts";
+import { TwitchButton } from "./hero-parts";
+import { LiveDemo } from "./landing-live";
 import { Logo } from "./ui/logo";
 import { Mascot } from "./ui/mascot";
 
@@ -27,7 +28,9 @@ const FAQ = [
 ];
 
 const H2 = "font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.025em] text-balance md:text-4xl";
-const CARD = "rounded-card border border-line bg-surface p-6";
+const CARD = "alx-reveal rounded-card border border-line bg-surface p-6 transition hover:-translate-y-1 hover:border-accent";
+// posição do item no grupo: escalona a entrada ao rolar
+const at = (i: number) => ({ "--i": i }) as React.CSSProperties;
 const WRAP = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
 const NAV = "hidden font-semibold text-text-2 hover:text-text sm:block";
 
@@ -48,32 +51,19 @@ export function Landing() {
 
         <section className={`${WRAP} grid items-center gap-6 pt-8 lg:min-h-[640px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] lg:pt-0`}>
           <div className="min-w-0">
-            <p className="mb-5 w-fit rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[13px] font-bold text-accent-soft">Beta aberto · sem cobrança</p>
-            <h1 className="mb-[22px] font-display text-[44px] font-extrabold leading-none tracking-[-0.035em] md:text-[60px] md:leading-[.98] lg:text-[54px] xl:text-[68px]">
+            <p className="alx-rise mb-5 w-fit rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[13px] font-bold text-accent-soft">Beta aberto · sem cobrança</p>
+            <h1 style={at(1)} className="alx-rise mb-[22px] font-display text-[44px] font-extrabold leading-none tracking-[-0.035em] md:text-[60px] md:leading-[.98] lg:text-[54px] xl:text-[68px]">
               <span className="block">Cole a live.</span> A gente acha os <span className="text-accent-soft">melhores momentos.</span>
             </h1>
-            <p className="mb-9 max-w-[480px] text-lg leading-normal text-text-2">
+            <p style={at(2)} className="alx-rise mb-9 max-w-[480px] text-lg leading-normal text-text-2">
               O ALXclips acompanha o chat e o volume da live e entrega cortes prontos, com nota e motivo. Você aprova, edita e exporta.
             </p>
-            <TwitchButton />
-            <p className="mt-4 text-[13px] text-text-3">Sem formulário, sem senha. Painel e editor para usar no computador.</p>
-          </div>
-          <div className="min-w-0">
-            <div className="relative">
-              {/* máscara (e não um véu escuro) para as bordas sumirem sobre o fundo azulado */}
-              <div className="flex h-[400px] items-center justify-center overflow-hidden opacity-60 [mask-image:linear-gradient(180deg,transparent,#000_18%,#000_82%,transparent)] lg:h-[640px]" aria-hidden>
-                <div className="flex shrink-0 gap-3 lg:scale-[.72] lg:gap-[18px] xl:scale-[.88]">
-                  <DecorThumbs />
-                </div>
-              </div>
-              <Mascot pose="joinha" className="absolute inset-x-0 bottom-0 mx-auto h-[300px] w-auto drop-shadow-[0_20px_40px_rgba(47,91,255,.35)] lg:bottom-10 lg:h-[500px]" />
-              {/* balão de fala: o quadradinho girado é o bico, apontando para o boné */}
-              <p className="absolute right-0 top-4 w-[215px] rounded-[22px] bg-white px-4 py-3 text-sm font-semibold leading-snug text-bg shadow-popover lg:top-8 lg:w-[230px] lg:text-[15px]">
-                <b className="text-accent">Oi, eu sou o Alxinho!</b> Eu fico de olho na live pra você.
-                <span className="absolute -bottom-[7px] left-7 h-4 w-4 rotate-45 rounded-[3px] bg-white" aria-hidden />
-              </p>
+            <div style={at(3)} className="alx-rise">
+              <TwitchButton />
+              <p className="mt-4 text-[13px] text-text-3">Sem formulário, sem senha. Painel e editor para usar no computador.</p>
             </div>
           </div>
+          <LiveDemo />
         </section>
       </div>
 
@@ -82,8 +72,8 @@ export function Landing() {
           <h2 className={`${H2} mb-8`}>Da live ao MP4 em quatro passos</h2>
           <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((s, i) => (
-              <li key={s.title} className={CARD}>
-                <span className="mb-4 flex h-8 w-8 items-center justify-center rounded-full bg-accent font-extrabold text-white" aria-hidden>{i + 1}</span>
+              <li key={s.title} style={at(i)} className={CARD}>
+                <span className="alx-step mb-4 flex h-8 w-8 items-center justify-center rounded-full bg-accent font-extrabold text-white" aria-hidden>{i + 1}</span>
                 <h3 className="mb-2 font-display text-xl font-bold">{s.title}</h3>
                 <p className="leading-relaxed text-text-2">{s.text}</p>
               </li>
@@ -91,8 +81,8 @@ export function Landing() {
           </ol>
           <h3 className="mb-4 mt-12 font-display text-2xl font-bold">Três estilos de corte</h3>
           <ul className="grid gap-4 md:grid-cols-3">
-            {STYLE_OPTIONS.map((s) => (
-              <li key={s.v} className="rounded-card border border-line px-6 py-4">
+            {STYLE_OPTIONS.map((s, i) => (
+              <li key={s.v} style={at(i)} className="alx-reveal rounded-card border border-line px-6 py-4">
                 <b className="font-display text-lg">{s.label}</b>
                 <span className="block text-text-2">{s.sub}</span>
               </li>
@@ -103,8 +93,8 @@ export function Landing() {
         <section className={`${WRAP} pb-16 md:pb-24`}>
           <h2 className={`${H2} mb-8`}>Depois do corte, tudo no mesmo lugar</h2>
           <ul className="grid gap-4 md:grid-cols-3">
-            {FEATURES.map((f) => (
-              <li key={f.title} className={CARD}>
+            {FEATURES.map((f, i) => (
+              <li key={f.title} style={at(i)} className={CARD}>
                 <h3 className="mb-2 font-display text-xl font-bold">{f.title}</h3>
                 <p className="leading-relaxed text-text-2">{f.text}</p>
               </li>
@@ -113,7 +103,7 @@ export function Landing() {
         </section>
 
         <section id="preco" className={`${WRAP} scroll-mt-6 pb-16 md:pb-24`}>
-          <div className="rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
+          <div className="alx-reveal rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
             <h2 className={`${H2} mb-4`}>Em beta, sem cobrança</h2>
             <p className="max-w-[640px] text-lg leading-relaxed text-text-2">
               Hoje o ALXclips não cobra nada; planos pagos em breve. Exportar um vídeo usa créditos (1 a cada 10 segundos). Contas novas começam sem créditos: durante o beta eles são liberados pela equipe.
@@ -134,7 +124,7 @@ export function Landing() {
         </section>
 
         <section className={`${WRAP} flex flex-col items-center pb-20 text-center md:pb-28`}>
-          <Mascot pose="comemorando" className="mb-6 h-[180px] w-auto md:h-[220px]" />
+          <Mascot pose="comemorando" className="alx-reveal mb-6 h-[180px] w-auto md:h-[220px]" />
           <h2 className={`${H2} mb-7 max-w-[620px]`}>Deixe o monitor de olho na live enquanto você faz outra coisa.</h2>
           <TwitchButton />
         </section>

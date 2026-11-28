@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import Home from "../app/page";
@@ -37,6 +38,19 @@ describe("página inicial (/)", () => {
 
   it("apresenta o mascote pelo nome", async () => {
     expect(await page()).toContain("Oi, eu sou o Alxinho!");
+  });
+
+  it("mostra a demonstração ao vivo, avisando que é um exemplo", async () => {
+    const html = await page();
+    expect(html).toContain("Live de exemplo");
+    expect(html).toContain("Corte pronto");
+  });
+
+  it("só anima para quem não desligou movimento, e a entrada ao rolar só onde o navegador entende", () => {
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    const [antes, movimento = ""] = css.split("@media (prefers-reduced-motion: no-preference)");
+    expect(antes).not.toMatch(/\.alx-(chat|bar|toast|hop|float|pop|rise|reveal|step)\b/);
+    expect(movimento).toContain("@supports (animation-timeline: view())");
   });
 
   it("só promete o que existe: sem preço, sem plano grátis, avisa que não é da Twitch", async () => {
