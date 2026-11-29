@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 type Entry = { id: number; at: number; delta: number; reason: string; ref: string | null; balance: number };
 type Ledger = {
   balance: number;
-  plan: { name: string; includedHours: number; storageGb: number };
+  plan: { name: string; kind: "legacy" | "trial" | "paid"; includedHours: number; storageGb: number };
   usedHours: number;
   storageUsedGb: number;
   entries: Entry[];
@@ -18,6 +18,11 @@ const TITLE: Record<string, string> = {
   plan_expire: "Créditos do plano que venceram", render: "Exportação", tts: "Voz IA", stt: "Legendas", ai_video: "Vídeo de IA", refund: "Estorno", adjustment: "Ajuste",
 };
 const pt = (n: number) => n.toLocaleString("pt-BR");
+const PERIOD = {
+  legacy: { total: "por mês", now: "neste mês" },
+  trial: { total: "no teste", now: "no teste" },
+  paid: { total: "por ciclo", now: "neste ciclo" },
+};
 const when = (ts: number) => new Date(ts).toLocaleString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(".", "").replace(",", " ·");
 
 function Bar({ label, used, total, unit, color }: { label: string; used: number; total: number; unit: string; color: string }) {
@@ -55,18 +60,18 @@ export function CreditosPanel() {
             <span className="text-xl text-text-2">créditos</span>
           </div>
           <div className="flex items-center gap-3.5 rounded-xl border border-accent/35 bg-accent/10 px-3.5 py-3 text-[13.5px] text-[#b8c8ff]">
-            <span className="flex-1">Seu plano {l.plan.name} inclui {pt(l.plan.includedHours)} h monitoradas por mês. Precisa de mais?</span>
+            <span className="flex-1">Seu plano {l.plan.name} inclui {pt(l.plan.includedHours)} h monitoradas {PERIOD[l.plan.kind].total}. Precisa de mais?</span>
             <Link href="/app/planos" className="rounded-[9px] bg-accent px-3 py-[7px] text-[13px] font-extrabold text-white hover:bg-accent-hover hover:text-white">Ver planos</Link>
           </div>
         </div>
         <div className="flex flex-col gap-[18px] rounded-panel border border-line bg-surface px-[26px] py-6">
           <div className="flex items-baseline justify-between">
             <div className="text-base font-bold">Uso do plano {l.plan.name}</div>
-            <div className="text-[12.5px] text-text-3">neste mês</div>
+            <div className="text-[12.5px] text-text-3">{PERIOD[l.plan.kind].now}</div>
           </div>
           <Bar label="Horas monitoradas" used={l.usedHours} total={l.plan.includedHours} unit="h" color="#2f5bff" />
           <Bar label="Armazenamento" used={l.storageUsedGb} total={l.plan.storageGb} unit="GB" color="#d6d8de" />
-          <div className="text-[12.5px] text-text-3">Acima das {pt(l.plan.includedHours)} h, cada hora monitorada custa 1 crédito.</div>
+          {l.plan.kind !== "legacy" && <div className="text-[12.5px] text-text-3">Acabaram as horas ou o armazenamento, o monitor para. Nada acumula de um ciclo para o outro.</div>}
         </div>
       </div>
 

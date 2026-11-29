@@ -13,7 +13,7 @@ describe("política de privacidade (/privacidade)", () => {
   });
 
   it("só afirma prazos que o código cumpre e avisa o que não é apagado sozinho", () => {
-    for (const t of ["15 minutos", "48 horas", "7 dias", "14 dias", "cópia em qualidade menor", "ANPD", "não guardamos o texto das mensagens"]) {
+    for (const t of ["15 minutos", "48 horas", "1 hora", "7 dias", "14 dias", "cópia em qualidade menor", "vídeos exportados são apagados", "ANPD", "não guardamos o texto das mensagens"]) {
       expect(html()).toContain(t);
     }
   });

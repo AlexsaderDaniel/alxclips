@@ -89,11 +89,13 @@ describe("página inicial (/)", () => {
     expect(ler("../app/icon.svg")).toBe(ler("../public/alx-logo.svg"));
   });
 
-  it("só promete o que existe: sem preço, sem plano grátis, avisa que não é da Twitch", async () => {
+  it("só promete o que existe: planos com pagamento em breve, teste para convidados, não é da Twitch", async () => {
     const html = await page();
-    expect(html).not.toMatch(/R\$|plano Free|grátis para sempre/i);
+    expect(html).not.toMatch(/plano Free|grátis para sempre|assine agora/i);
     expect(html).toContain("não é afiliado à Twitch");
-    expect(html).toContain("planos pagos em breve");
-    expect(html).toContain("liberados pela equipe");
+    expect(html).toContain("Pagamento em breve");
+    expect(html).toContain("liberado pela equipe");
+    expect(html).toContain("29,90");
+    expect(html).toContain("7 dias");
   });
 });

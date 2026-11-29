@@ -81,7 +81,7 @@ export function handleLedger(req: Request, d: Deps): Promise<Response> {
     });
     return json(200, {
       balance,
-      plan: { name: plan.name, includedHours: Math.round(plan.includedMinutes / 60), storageGb: plan.storageGb },
+      plan: { name: plan.name, kind: plan.kind, includedHours: Math.round(plan.includedMinutes / 60), storageGb: plan.storageGb },
       usedHours: Math.round((plan.usedMinutes / 60) * 10) / 10,
       storageUsedGb: Math.round((plan.storageUsedBytes / 1024 ** 3) * 10) / 10,
       entries,

@@ -132,8 +132,8 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
           <>
             <Link href="/app/creditos" className="mb-2.5 block rounded-xl border border-line bg-surface-2 p-3 hover:border-line-2">
               <div className="text-[13px] font-semibold leading-tight text-text">Plano {me?.plan.name ?? "…"}</div>
-              <div className="mb-2.5 mt-1 text-xs text-text-3">{me ? <><b className="font-medium text-text-2">{me.usedHours.toLocaleString("pt-BR")}</b> de {me.plan.includedHours.toLocaleString("pt-BR")} h neste mês</> : "Carregando…"}</div>
-              <div className="h-[5px] overflow-hidden rounded-[9px] bg-line" role="progressbar" aria-label="Horas monitoradas no mês" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100}>
+              <div className="mb-2.5 mt-1 text-xs text-text-3">{me ? <><b className="font-medium text-text-2">{me.usedHours.toLocaleString("pt-BR")}</b> de {me.plan.includedHours.toLocaleString("pt-BR")} h {me.plan.ended ? "· plano encerrado" : me.plan.kind === "trial" ? "no teste" : me.plan.kind === "paid" ? "neste ciclo" : "neste mês"}</> : "Carregando…"}</div>
+              <div className="h-[5px] overflow-hidden rounded-[9px] bg-line" role="progressbar" aria-label="Horas monitoradas do plano" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full rounded-[9px] bg-accent" style={{ width: `${Math.max(usedPct, me && me.usedHours > 0 ? 2 : 0)}%` }} />
               </div>
             </Link>

@@ -1,3 +1,5 @@
+import { PlanCards } from "@/components/plan-cards";
+import { TRIAL } from "@/lib/plan-table";
 import { STYLE_OPTIONS } from "@/lib/cut-styles";
 import { TwitchButton } from "./hero-parts";
 import { DurationBar, FEATURE_ART, STEP_ART } from "./landing-art";
@@ -25,7 +27,7 @@ const FAQ = [
   { q: "Preciso instalar alguma coisa?", a: "Não. Tudo roda no navegador." },
   { q: "Funciona no celular?", a: "Esta página, sim. O painel e o editor foram feitos para a tela do computador." },
   { q: "Os cortes aparecem na hora?", a: "Nos primeiros 1 a 2 minutos o monitor só aprende o ritmo normal da live. Depois disso ele começa a marcar os momentos." },
-  { q: "Por quanto tempo os cortes ficam guardados?", a: "O vídeo da live fica guardado só por alguns minutos. Cortes que não forem aprovados em 48 horas são apagados." },
+  { q: "Por quanto tempo os cortes ficam guardados?", a: "O vídeo da live fica guardado só por alguns minutos. Corte descartado some em 1 hora e pendente em 48 horas. Aprovado, você tem 7 dias para editar ou exportar. O vídeo exportado fica 7 dias para baixar." },
   { q: "Posso cortar qualquer live?", a: "Use apenas lives que você tem direito ou permissão para cortar e publicar." },
 ];
 
@@ -114,9 +116,13 @@ export function Landing({ erro }: { erro?: string }) {
 
         <section id="preco" className={`${WRAP} scroll-mt-6 pb-16 md:pb-24`}>
           <div data-reveal="" className="alx-glow rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
-            <h2 className={`${H2} mb-4`}>Em beta, sem cobrança</h2>
-            <p className="max-w-[640px] text-lg leading-relaxed text-text-2">
-              Hoje o ALXclips não cobra nada; planos pagos em breve. Exportar um vídeo usa créditos (1 a cada 10 segundos). Contas novas começam sem créditos: durante o beta eles são liberados pela equipe.
+            <h2 className={`${H2} mb-4`}>Planos</h2>
+            <p className="mb-6 max-w-[720px] text-lg leading-relaxed text-text-2">
+              Conta nova começa com um teste grátis de {TRIAL.days} dias: {TRIAL.channels} canal, {TRIAL.hours} horas monitoradas e {TRIAL.credits} créditos. Pagamento em breve: por enquanto o plano é liberado pela equipe.
+            </p>
+            <PlanCards />
+            <p className="mt-5 text-[14px] leading-relaxed text-text-2">
+              Exportar 10 segundos usa 1 crédito (30 fps) ou 2 (60 fps); Voz IA usa 1 crédito a cada 100 letras. Horas e créditos não acumulam de um mês para o outro.
             </p>
           </div>
         </section>

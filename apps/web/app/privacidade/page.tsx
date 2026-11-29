@@ -19,7 +19,7 @@ const SECTIONS: { title: string; text?: string[]; items?: string[] }[] = [
       "Dos monitores: o canal acompanhado, a foto do canal, os horários e os ajustes que você escolheu.",
       "Do chat: contamos mensagens, pessoas diferentes falando, risadas e emotes. Os nomes são lidos só para essa contagem e não guardamos o texto das mensagens.",
       "Dos vídeos: trechos da live, os cortes, o áudio e o que for transcrito dele em texto no nosso próprio servidor, seus projetos, os arquivos que você envia e os vídeos exportados.",
-      "Do uso: créditos, exportações, tempo de monitoramento e registros técnicos de erros e de funcionamento.",
+      "Do uso: plano, créditos, exportações, tempo de monitoramento e registros técnicos de erros e de funcionamento.",
     ],
   },
   {
@@ -35,9 +35,10 @@ const SECTIONS: { title: string; text?: string[]; items?: string[] }[] = [
     title: "Por quanto tempo",
     items: [
       "O trecho temporário da live é apagado depois de cerca de 15 minutos.",
-      "Corte que não for aprovado expira em 48 horas. Corte descartado sai em 7 dias.",
-      "Nesses casos o arquivo original é apagado, mas uma cópia em qualidade menor pode continuar guardada no servidor, e os registros do corte (data, canal, nota e transcrição) continuam no banco de dados.",
-      "Cortes aprovados, projetos, arquivos enviados, vídeos exportados e dados da conta ficam guardados até você excluir ou pedir a exclusão. Algumas exclusões só podem ser feitas por pedido.",
+      "Corte descartado é apagado depois de 1 hora; corte não aprovado, depois de 48 horas; corte aprovado, 7 dias depois da aprovação (o prazo para editar ou exportar).",
+      "Os vídeos exportados são apagados 7 dias depois de ficarem prontos.",
+      "Junto com o corte apagamos a cópia em qualidade menor, a miniatura e os arquivos que você enviou para o projeto dele. Os registros do corte (data, canal, nota e transcrição) continuam no banco de dados.",
+      "Projetos criados em branco (com os arquivos enviados para eles) e dados da conta ficam guardados até você excluir ou pedir a exclusão. Algumas exclusões só podem ser feitas por pedido.",
       "O login dura até 14 dias; depois é preciso entrar de novo.",
     ],
   },
@@ -82,7 +83,7 @@ export default function PrivacyPage() {
       <Link href="/" aria-label="Página inicial" className="inline-block"><Logo size="lg" /></Link>
       <main>
         <h1 className="mb-2 mt-10 font-display text-[34px] font-extrabold leading-tight tracking-[-0.025em]">Política de privacidade</h1>
-        <p className="mb-8 text-[13px] text-text-3">Atualizada em 28 de novembro de 2026.</p>
+        <p className="mb-8 text-[13px] text-text-3">Atualizada em 29 de novembro de 2026.</p>
         {SECTIONS.map((s) => (
           <section key={s.title} className="mb-8">
             <h2 className="mb-3 font-display text-xl font-bold">{s.title}</h2>
