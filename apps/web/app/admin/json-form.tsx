@@ -10,12 +10,13 @@ type Field = { name: string; label: string; type?: "text" | "number" | "select" 
 const INPUT = "rounded-[10px] border border-surface-4 bg-bg px-3 py-2 text-sm outline-none focus:border-accent";
 
 /** Formulário simples que envia JSON para uma rota admin e recarrega a página. */
-export function JsonForm({ endpoint, fields, submit, hidden, danger }: { endpoint: string; fields: Field[]; submit: string; hidden?: Record<string, unknown>; danger?: boolean }) {
+export function JsonForm({ endpoint, fields, submit, hidden, danger, method = "POST", confirm }: { endpoint: string; fields: Field[]; submit: string; hidden?: Record<string, unknown>; danger?: boolean; method?: "POST" | "DELETE"; confirm?: string }) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (confirm && !window.confirm(confirm)) return;
     const form = e.currentTarget;
     const fd = new FormData(form);
     const body: Record<string, unknown> = { ...hidden };
@@ -24,7 +25,7 @@ export function JsonForm({ endpoint, fields, submit, hidden, danger }: { endpoin
       body[f.name] = f.type === "number" ? (v === "" || v === null ? undefined : Number(v)) : f.type === "checkbox" ? v === "on" : v;
     }
     setBusy(true);
-    const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(endpoint, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const b = await r.json().catch(() => ({}));
     setBusy(false);
     setMsg({ ok: r.ok, text: r.ok ? "Feito." : (b.error ?? "Não foi possível concluir.") });

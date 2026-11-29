@@ -1,22 +1,36 @@
 import type { Queryable } from "@alx/db";
+import { usageByUser } from "./usage";
 
-/** Usuários com saldo de créditos e monitores ativos (tela "Usuários e créditos"). */
-export async function usersWithBalance(db: Queryable) {
+/**
+ * Usuários com saldo, monitores ativos e, no mês informado, custo, receita e margem (tela "Usuários").
+ * Quem dá prejuízo vem primeiro; depois, os mais novos. `q` procura no canal.
+ */
+export async function usersWithBalance(db: Queryable, o: { month?: string; q?: string } = {}) {
   const rows = (
     await db.query(
       `SELECT u.id, u.twitch_login, u.role, u.status, u.plan_id, u.plan_ends_at, u.created_at,
               COALESCE((SELECT SUM(delta) FROM credit_ledger c WHERE c.user_id = u.id),0)::int AS balance,
               (SELECT count(*)::int FROM monitors m WHERE m.user_id = u.id AND m.status IN ('pending','waiting_live','running','paused')) AS active_monitors
-       FROM users u ORDER BY u.created_at DESC LIMIT 500`,
+       FROM users u
+       WHERE $1::text IS NULL OR position(lower($1) in lower(u.twitch_login)) > 0
+       ORDER BY u.created_at DESC LIMIT 500`,
+      [o.q?.trim() || null],
     )
   ).rows;
-  return rows.map((r) => ({
-    userId: r.id as string, login: r.twitch_login as string, role: r.role as string, status: r.status as string,
-    plan: r.plan_id as string, planEndsAt: r.plan_ends_at ? new Date(r.plan_ends_at).toISOString() : null, balance: r.balance as number, activeMonitors: r.active_monitors as number,
-  }));
+  const usage = new Map((o.month ? await usageByUser(db, o.month) : []).map((x) => [x.userId, x]));
+  return rows
+    .map((r) => {
+      const u = usage.get(r.id as string);
+      return {
+        userId: r.id as string, login: r.twitch_login as string, role: r.role as string, status: r.status as string,
+        plan: r.plan_id as string, planEndsAt: r.plan_ends_at ? new Date(r.plan_ends_at).toISOString() : null, balance: r.balance as number, activeMonitors: r.active_monitors as number,
+        costMicroUsd: u?.costMicroUsd ?? 0, revenueMinor: u?.revenueMinor ?? 0, marginMinor: u?.marginMinor ?? 0,
+      };
+    })
+    .sort((a, b) => Math.min(0, a.marginMinor) - Math.min(0, b.marginMinor));
 }
 
-/** Limites de custo configurados e pausas em vigor (tela "Alertas e limites"). */
+/** Limites de custo, pausas em vigor e avisos dos últimos 30 dias (tela "Operação"). */
 export async function limitsAndPauses(db: Queryable, now: Date = new Date()) {
   const limits = (
     await db.query(
@@ -38,5 +52,21 @@ export async function limitsAndPauses(db: Queryable, now: Date = new Date()) {
     id: r.id as string, scope: r.scope as string, provider: r.provider as string | null, userLogin: r.twitch_login as string | null,
     reason: r.reason as string, createdAt: new Date(r.created_at).toISOString(),
   }));
-  return { limits, pauses };
+  // avisos antigos não guardavam o dono nem o provedor: vêm do limite, se ele ainda existir
+  const alerts = (
+    await db.query(
+      `SELECT a.id, a.created_at, a.data, COALESCE(a.data->>'provider', l.provider) AS provider, u.twitch_login AS who
+       FROM audit_log a
+       LEFT JOIN cost_limits l ON l.id::text = split_part(a.target_id, ':', 1)
+       LEFT JOIN users u ON u.id::text = COALESCE(a.data->>'userId', l.user_id::text)
+       WHERE a.action = 'cost_alert' AND a.created_at > $1::timestamptz - interval '30 days'
+       ORDER BY a.created_at DESC LIMIT 50`,
+      [now.toISOString()],
+    )
+  ).rows.map((r) => ({
+    id: String(r.id), scope: r.data.scope as string, provider: r.provider as string | null, userLogin: r.who as string | null,
+    period: r.data.period as string, limitMicroUsd: Number(r.data.limitMicroUsd), spentMicroUsd: Number(r.data.spentMicroUsd),
+    createdAt: new Date(r.created_at).toISOString(),
+  }));
+  return { limits, pauses, alerts };
 }

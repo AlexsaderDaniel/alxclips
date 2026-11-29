@@ -63,6 +63,19 @@ describe("evaluateLimits e checkPaused", () => {
     expect(await checkPaused(pool, { userId: a }, NOON)).toEqual({ paused: false });
   });
 
+  it("o aviso aparece na lista de alertas (30 dias), com quem, o limite e o gasto, mesmo depois de excluir o limite", async () => {
+    const a = await seedUser(pool);
+    await pool.query("UPDATE users SET twitch_login = 'Ana' WHERE id = $1", [a]);
+    await limit("user", "day", 1_000_000, "alert", { userId: a });
+    await cost(1_500_000, { userId: a });
+    await evaluateLimits(pool, NOON);
+    const alerts = async (now = new Date()) => (await limitsAndPauses(pool, now)).alerts;
+    expect(await alerts()).toMatchObject([{ scope: "user", userLogin: "Ana", period: "day", limitMicroUsd: 1_000_000, spentMicroUsd: 1_500_000 }]);
+    await pool.query("DELETE FROM cost_limits");
+    expect(await alerts()).toHaveLength(1);
+    expect(await alerts(new Date(Date.now() + 31 * 86_400_000))).toEqual([]);
+  });
+
   it("abaixo do limite nada acontece", async () => {
     const a = await seedUser(pool);
     await limit("user", "day", 5_000_000, "pause", { userId: a });

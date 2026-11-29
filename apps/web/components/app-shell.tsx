@@ -40,11 +40,8 @@ const APP_NAV = (pending: number): NavItem[] => [
 
 const ADMIN_NAV: NavItem[] = [
   { href: "/admin/financeiro", label: "Financeiro", icon: ICON.a1 },
-  { href: "/admin/clientes", label: "Uso por cliente", icon: ICON.a3 },
-  { href: "/admin/monitores", label: "Monitores ao vivo", icon: ICON.a4 },
-  { href: "/admin/jobs", label: "Jobs e filas", icon: ICON.a5 },
-  { href: "/admin/usuarios", label: "Usuários e créditos", icon: ICON.a6 },
-  { href: "/admin/alertas", label: "Alertas e limites", icon: ICON.a2 },
+  { href: "/admin/usuarios", label: "Usuários", icon: ICON.a6 },
+  { href: "/admin/operacao", label: "Operação", icon: ICON.a4 },
 ];
 
 function pageTitle(path: string, admin: boolean): string {

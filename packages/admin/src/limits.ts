@@ -42,7 +42,7 @@ export async function evaluateLimits(db: Queryable, now: Date): Promise<{ alerts
         `INSERT INTO audit_log (action, target_type, target_id, data)
          SELECT 'cost_alert', 'cost_limit', $1::text, $2::jsonb
          WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'cost_alert' AND target_id = $1::text)`,
-        [target, JSON.stringify({ scope: l.scope, period: l.period, limitMicroUsd: limit, spentMicroUsd: spent })],
+        [target, JSON.stringify({ scope: l.scope, period: l.period, limitMicroUsd: limit, spentMicroUsd: spent, userId: l.user_id, provider: l.provider })],
       );
       alerts += ins.rowCount ?? 0;
     } else {

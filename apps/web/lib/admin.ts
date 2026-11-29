@@ -104,26 +104,6 @@ export function handlePayment(req: Request, d: AdminDeps): Promise<Response> {
 
 const shortText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= 80;
 
-/** Registra um custo fixo do mês (inclui a mensalidade do VPS). Um por (provedor, item, mês). */
-export function handleFixedCost(req: Request, d: AdminDeps): Promise<Response> {
-  return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
-    const b = await readJson(req);
-    const short = (v: unknown) => typeof v === "string" && v.trim().length > 0 && v.length <= 80;
-    if (!b || !short(b.provider) || !short(b.item)) return bad("Informe o provedor e o item.");
-    if (typeof b.month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month)) return bad("O mês deve estar no formato AAAA-MM.");
-    if (!isInt(b.amountMicroUsd) || b.amountMicroUsd < 0) return bad("Informe o valor em micro-USD (inteiro, zero ou mais).");
-    try {
-      const r = await d.pool.query("INSERT INTO fixed_costs (provider, item, month, amount_micro_usd) VALUES ($1,$2,$3,$4) RETURNING id", [(b.provider as string).trim(), (b.item as string).trim(), `${b.month}-01`, b.amountMicroUsd]);
-      await audit(d.pool, admin.userId, "fixed_cost_add", "fixed_cost", r.rows[0].id, { provider: b.provider, item: b.item, month: b.month, amountMicroUsd: b.amountMicroUsd });
-      return json(201, { id: r.rows[0].id });
-    } catch (err) {
-      if ((err as { code?: string }).code === "23505") return json(409, { error: "Esse custo fixo já foi registrado para o mês." });
-      throw err;
-    }
-  });
-}
-
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const prevMonth = (m: string) => {
@@ -239,6 +219,33 @@ export function handleCreateLimit(req: Request, d: AdminDeps): Promise<Response>
     );
     await audit(d.pool, admin.userId, "cost_limit_add", "cost_limit", r.rows[0].id, b);
     return json(201, { id: r.rows[0].id });
+  });
+}
+
+/** Exclui um limite e libera a pausa que ele tiver criado (senão ela continuaria valendo sem o limite). */
+export function handleDeleteLimit(req: Request, id: string, d: AdminDeps): Promise<Response> {
+  return guard(async () => {
+    const admin = await requireAdmin(req, d.secret);
+    if (!isUuid(id)) return json(404, { error: "Limite não encontrado." });
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      // a pausa é solta antes: ao excluir o limite o banco esquece quem a criou
+      await client.query("UPDATE pauses SET released_at = now() WHERE limit_id = $1 AND released_at IS NULL", [id]);
+      const old = (await client.query("DELETE FROM cost_limits WHERE id = $1 RETURNING scope, provider, user_id, period, limit_micro_usd, action", [id])).rows[0];
+      if (!old) {
+        await client.query("ROLLBACK");
+        return json(404, { error: "Limite não encontrado." });
+      }
+      await client.query("COMMIT");
+      await audit(d.pool, admin.userId, "cost_limit_delete", "cost_limit", id, old);
+      return json(200, { ok: true });
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
   });
 }
 

@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { getBalance, grant } from "@alx/credits";
-import { handleCreateLimit, handleCreateRecurringCost, handleCredits, handleDeleteRecurringCost, handleFixedCost, handleUpdateRecurringCost, handlePayment, handlePlan, handleReleasePause, handleSuspend } from "../lib/admin";
+import { handleCreateLimit, handleCreateRecurringCost, handleCredits, handleDeleteLimit, handleDeleteRecurringCost, handleUpdateRecurringCost,handlePayment, handlePlan, handleReleasePause, handleSuspend } from "../lib/admin";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -30,7 +30,7 @@ const handlers = [
   ["suspend", (r: Request) => handleSuspend(r, d()), { userId: randomUUID(), suspended: true }],
   ["plan", (r: Request) => handlePlan(r, d()), { userId: randomUUID(), planId: "pro" }],
   ["payments", (r: Request) => handlePayment(r, d()), { userId: randomUUID(), amountMinor: 100, currency: "BRL" }],
-  ["fixed-costs", (r: Request) => handleFixedCost(r, d()), { provider: "vps", item: "m", month: "2026-11", amountMicroUsd: 1 }],
+  ["delete-limit", (r: Request) => handleDeleteLimit(r, randomUUID(), d()), {}],
   ["limits", (r: Request) => handleCreateLimit(r, d()), { scope: "global", period: "day", limitMicroUsd: 1, action: "alert" }],
   ["release", (r: Request) => handleReleasePause(r, randomUUID(), d()), {}],
 ] as const;
@@ -117,7 +117,7 @@ describe("suspender", () => {
   });
 });
 
-describe("pagamentos e custos fixos", () => {
+describe("pagamentos", () => {
   it("registra pagamento manual como pago e audita", async () => {
     const admin = await seedUser(pool, { role: "admin" });
     const u = await seedUser(pool);
@@ -125,15 +125,6 @@ describe("pagamentos e custos fixos", () => {
     expect((await pool.query("SELECT amount_minor, currency, status, provider FROM payments")).rows).toEqual([{ amount_minor: 4990, currency: "BRL", status: "paid", provider: "manual" }]);
     expect((await handlePayment(await as(admin, "admin", { userId: u, amountMinor: -5, currency: "BRL" }), d())).status).toBe(422);
     expect((await handlePayment(await as(admin, "admin", { userId: u, amountMinor: 5, currency: "reais" }), d())).status).toBe(422);
-  });
-
-  it("custo fixo repetido para (provedor, item, mês) é recusado (409); mês inválido => 422", async () => {
-    const admin = await seedUser(pool, { role: "admin" });
-    const body = { provider: "vps", item: "mensalidade", month: "2026-11", amountMicroUsd: 12_000_000 };
-    expect((await handleFixedCost(await as(admin, "admin", body), d())).status).toBe(201);
-    expect((await handleFixedCost(await as(admin, "admin", body), d())).status).toBe(409);
-    expect((await handleFixedCost(await as(admin, "admin", { ...body, month: "11/2026" }), d())).status).toBe(422);
-    expect((await pool.query("SELECT month::text m FROM fixed_costs")).rows).toEqual([{ m: "2026-11-01" }]);
   });
 });
 
@@ -219,6 +210,21 @@ describe("despesas fixas que se repetem todo mês (painel Financeiro)", () => {
 });
 
 describe("limites e pausas", () => {
+  it("excluir o limite libera a pausa que ele criou, deixa as outras e audita", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const u = await seedUser(pool);
+    const { id } = (await (await handleCreateLimit(await as(admin, "admin", { scope: "user", userId: u, period: "day", limitMicroUsd: 1, action: "pause" }), d())).json()) as { id: string };
+    await pool.query("INSERT INTO pauses (scope, user_id, reason, limit_id, period_key) VALUES ('user',$1,'do limite',$2,'k'), ('user',$1,'outra',NULL,NULL)", [u, id]);
+    const del = async (who: string, role: "user" | "admin", limitId: string) => handleDeleteLimit(await as(who, role, {}), limitId, d());
+    expect((await del(u, "user", id)).status).toBe(403);
+    expect((await del(admin, "admin", id)).status).toBe(200);
+    expect((await pool.query("SELECT count(*)::int n FROM cost_limits")).rows[0].n).toBe(0);
+    expect((await pool.query("SELECT reason, released_at IS NOT NULL AS solta FROM pauses ORDER BY reason")).rows).toEqual([{ reason: "do limite", solta: true }, { reason: "outra", solta: false }]);
+    expect((await pool.query("SELECT count(*)::int n FROM audit_log WHERE action = 'cost_limit_delete'")).rows[0].n).toBe(1);
+    expect((await del(admin, "admin", id)).status).toBe(404);
+    expect((await del(admin, "admin", "nao-uuid")).status).toBe(404);
+  });
+
   it("cria limite e libera pausa pela rota", async () => {
     const admin = await seedUser(pool, { role: "admin" });
     const u = await seedUser(pool);
