@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sealData } from "iron-session";
 import pg from "pg";
-import { creditsFor } from "../../../packages/credits/src/index";
+import { creditsFor, syncPlanCredits } from "../../../packages/credits/src/index";
 import { migrate, saveConnection } from "../../../packages/db/src/index";
 import { startFakeLive } from "../../../packages/fake-live/src/server";
 
@@ -62,7 +62,7 @@ async function main() {
     twitchUserId: "1000", login: "viewer_dev", encKey,
     tokens: { accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 4 * 3600_000, scopes: ["user:read:chat"] },
   });
-  await pool.query("INSERT INTO credit_ledger (user_id, delta, reason, idempotency_key) VALUES ($1, 20, 'admin_grant', 'e2e-grant')", [userId]);
+  await syncPlanCredits(pool, userId); // conta nova: teste, com 50 créditos
   const cookie = `alx_session=${await sealData({ userId, role: "user" }, { password: secret, ttl: 3600 })}`;
 
   const env: NodeJS.ProcessEnv = {
@@ -145,7 +145,7 @@ async function main() {
   // 8. créditos e custos
   const balance = Number((await pool.query("SELECT COALESCE(SUM(delta),0)::int AS b FROM credit_ledger WHERE user_id = $1", [userId])).rows[0].b);
   assert(estimateCredits === creditsFor("render", { seconds: expectedSec }) || estimateCredits >= 1, `estimativa de ${estimateCredits} crédito(s)`);
-  assert(balance === 20 - estimateCredits, `saldo diminuiu ${estimateCredits} (20 -> ${balance})`);
+  assert(balance === 50 - estimateCredits, `saldo diminuiu ${estimateCredits} (50 -> ${balance})`);
   let services: string[] = [];
   for (let i = 0; i < 40; i++) {
     services = (await pool.query("SELECT DISTINCT service FROM cost_events WHERE user_id = $1 OR monitor_id = $2", [userId, monitorId])).rows.map((r) => r.service);
