@@ -82,6 +82,9 @@ describe("saúde do site", () => {
   it("cópia de segurança: sem pasta configurada ou sem arquivo é problema; recente é ok; velha é atraso", async () => {
     expect((await of("backup")).state).toBe("down");
     expect((await of("backup", { backupDir: dir })).state).toBe("down");
+    expect(await of("backup", { backupDir: join(dir, "nao-existe") })).toMatchObject({ state: "down", detail: "Ainda não há cópia de segurança automática." });
+    writeFileSync(join(dir, ".parcial"), "x"); // cópia pela metade não conta
+    expect((await of("backup", { backupDir: dir })).state).toBe("down");
     const file = join(dir, "alx.dump");
     writeFileSync(file, "x");
     expect((await of("backup", { backupDir: dir })).state).toBe("ok");
