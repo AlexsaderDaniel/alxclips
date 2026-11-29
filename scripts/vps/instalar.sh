@@ -5,11 +5,13 @@ cd "$(dirname "$0")/../.."
 export COMPOSE_FILE=docker-compose.yml:docker-compose.vps.yml
 docker compose up -d --wait
 CI=true pnpm install --frozen-lockfile
-pnpm exec tsx --env-file=.env packages/db/src/cli-migrate.ts
 # endereço do tempo real é gravado no site na hora de compilar
 rt=$(sed -n 's/^NEXT_PUBLIC_REALTIME_URL=//p' .env)
 [ -z "$rt" ] || export NEXT_PUBLIC_REALTIME_URL="$rt"
 pnpm --filter @alx/web build
+# compila antes e só então para o worker: o antigo não mexe no banco migrado e a gravação para poucos segundos
+systemctl stop alx-worker 2>/dev/null || true
+pnpm exec tsx --env-file=.env packages/db/src/cli-migrate.ts || { systemctl start alx-worker; exit 1; }
 
 # os serviços rodam sem root (o ffmpeg abre arquivos enviados por qualquer pessoa)
 id alx >/dev/null 2>&1 || useradd --system --home-dir /var/lib/alx --shell /usr/sbin/nologin alx
