@@ -26,3 +26,6 @@ tools/whisper/samples/
 tools/tts/venv/
 tools/tts/models/
 tools/tts/out/
+
+# vídeos de motion gerados
+scripts/motion/out/
