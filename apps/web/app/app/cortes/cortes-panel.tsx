@@ -513,7 +513,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
             </div>
 
             {d && playerStatus === "ok" && (
-              <div className="mb-3 flex flex-wrap items-center gap-2.5">
+              <div className={cn("mb-3 flex flex-wrap items-center gap-2.5", aspect !== "16:9" && "justify-center")}>
                 <div role="radiogroup" aria-label="Formato do corte" className="flex gap-1 rounded-xl bg-surface-2 p-1">
                   {([["9:16", "Vertical"], ["16:9", "Horizontal"]] as const).map(([value, label]) => (
                     <button key={value} type="button" role="radio" aria-checked={aspect === value} disabled={savingFormat} onClick={() => aspect !== value && void setFormat(value)}
@@ -528,8 +528,8 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               </div>
             )}
 
-            {/* prévia grande à esquerda; à direita o motivo da IA (cartão vertical); o ajuste de início e fim fica embaixo */}
-            <div className={cn("grid min-h-[340px] items-start justify-start gap-5", aspect !== "16:9" ? "grid-cols-[auto_minmax(280px,340px)]" : "grid-cols-[minmax(0,1fr)_minmax(280px,340px)]")}>
+            {/* prévia grande e, à direita, o motivo da IA (cartão vertical); no vertical os dois ficam no meio. O ajuste de início e fim fica embaixo */}
+            <div className={cn("grid min-h-[340px] items-start gap-5", aspect !== "16:9" ? "justify-center grid-cols-[auto_minmax(280px,340px)]" : "justify-start grid-cols-[minmax(0,1fr)_minmax(280px,340px)]")}>
               <ClipPlayer
                 ref={player} aspect={aspect} layers={d?.layers} output={d?.output} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
