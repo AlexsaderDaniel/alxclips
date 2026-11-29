@@ -1,0 +1,495 @@
+<!doctype html>
+<!-- Vídeo de lançamento: 30 s, 1080×1920, 60 quadros/s. Cada quadro é desenhado por seek(t), então a gravação é exata.
+     Materiais originais: logo (apps/web/public/alx-logo.svg + a marca de components/ui/logo.tsx), Alxinho (public/mascote)
+     e telas reais do app (telas/, geradas por capturar.ts). Instantes em cues.js, os mesmos da trilha.
+     Gravar:  node scripts/motion/trilha.mjs scripts/motion/out/trilha.wav
+              node scripts/motion/render.mjs scripts/motion/lancamento.html 30 scripts/motion/out/alxclips-lancamento.mp4 scripts/motion/out/trilha.wav -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@500;600;700;800&display=block" rel="stylesheet">
+<style>
+  :root { --bg:#0a0a0b; --s1:#141416; --s2:#1c1c20; --line:#2c2c32; --line2:#45454d; --text:#f5f6f8; --t2:#b4b6bf; --t3:#8f929d; --accent:#2f5bff; --soft:#8fa8ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1080px; height:1920px; overflow:hidden; background:var(--bg); }
+  body { font-family:"Hanken Grotesk", sans-serif; color:var(--text); -webkit-font-smoothing:antialiased; }
+  #stage { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas.full, .layer { position:absolute; left:0; top:0; width:1080px; height:1920px; }
+  .layer { pointer-events:none; }
+  .abs { position:absolute; }
+  .center { left:0; width:1080px; text-align:center; white-space:nowrap; }
+  .disp { font-family:"Bricolage Grotesque", sans-serif; font-weight:800; letter-spacing:-0.035em; line-height:1; }
+  #f2, #f3 { letter-spacing:-0.012em; word-spacing:.08em; }
+  /* linha de texto que sobe de dentro de uma máscara */
+  .mask { display:block; overflow:hidden; padding:0 24px .16em; margin-bottom:-.16em; }
+  .mask > span { display:inline-block; }
+  #lock { position:absolute; left:0; top:0; width:1080px; height:1920px; -webkit-box-reflect:below -1500px linear-gradient(transparent 100%, transparent 100%); }
+  #sym { position:absolute; width:440px; height:440px; }
+  #sym svg { display:block; width:100%; height:100%; overflow:visible; }
+  #symGlow { position:absolute; inset:0; border-radius:30.8%; box-shadow:0 0 150px 10px rgba(47,91,255,.55); }
+  #sheen { position:absolute; inset:0; border-radius:30.8%; overflow:hidden; }
+  #sheen i { position:absolute; top:-30%; bottom:-30%; width:38%; transform:skewX(-18deg); background:linear-gradient(90deg, transparent, rgba(255,255,255,.34), transparent); }
+  #word { position:absolute; font-family:"Bricolage Grotesque", sans-serif; font-weight:700; letter-spacing:-0.02em; line-height:1.3; white-space:nowrap; }
+  #word b { font-weight:700; color:var(--text); } #word em { font-style:normal; color:var(--soft); }
+  .tile { position:absolute; width:156px; height:156px; margin:-78px; border-radius:40px; display:flex; align-items:center; justify-content:center;
+          background:linear-gradient(160deg, rgba(38,38,46,.96), rgba(16,16,19,.94)); border:2px solid rgba(143,168,255,.34); box-shadow:0 30px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.1); }
+  .tile svg { width:74px; height:74px; fill:none; stroke:var(--soft); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .view { position:absolute; overflow:hidden; border-radius:30px; background:var(--bg); border:2px solid rgba(255,255,255,.13); box-shadow:0 60px 120px rgba(0,0,0,.7), 0 0 90px rgba(47,91,255,.2); }
+  .view img { position:absolute; display:block; }
+  .view.detail { border-color:rgba(143,168,255,.55); box-shadow:0 50px 100px rgba(0,0,0,.8), 0 0 70px rgba(47,91,255,.38); }
+  .shot { position:absolute; inset:0; perspective:2200px; display:none; }
+  .scan { position:absolute; top:0; bottom:0; width:4px; background:#fff; box-shadow:0 0 22px 5px rgba(143,168,255,.9); border-radius:2px; }
+  .kicker { font-size:36px; font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--soft); }
+  .river { position:absolute; width:190px; height:338px; border-radius:20px; overflow:hidden; border:2px solid rgba(143,168,255,.4); }
+  .river img { position:absolute; width:1011px; left:-433px; top:-92px; }
+</style>
+<script src="cues.js"></script>
+</head>
+<body>
+<div id="stage">
+  <canvas class="full" id="bg" width="1080" height="1920"></canvas>
+
+  <!-- 02 e 06: a marca -->
+  <div class="layer" id="lockLayer" style="perspective:1600px">
+    <div id="lock">
+      <div id="sym">
+        <div id="symGlow"></div>
+        <!-- mesma geometria de apps/web/public/alx-logo.svg -->
+        <svg viewBox="0 0 26 26"><rect id="sq" width="26" height="26" rx="8" fill="#2f5bff"/><rect x="6.5" y="7" width="3" height="12" rx="1.5" fill="#fff"/><rect x="11.5" y="4.5" width="3" height="17" rx="1.5" fill="#fff"/><rect x="16.5" y="9" width="3" height="8" rx="1.5" fill="#fff"/></svg>
+        <div id="sheen"><i></i></div>
+      </div>
+      <div id="word"><b>ALX</b><em>clips</em></div>
+    </div>
+    <div class="abs center" id="slogan" style="top:1070px; font-size:54px; font-weight:600; color:var(--t2)"><span class="mask"><span>Da live ao corte pronto.</span></span></div>
+  </div>
+
+  <!-- 03: apresentação do mascote -->
+  <div class="layer" id="s3">
+    <div class="abs center" id="m1" style="top:250px; font-size:56px; font-weight:700; color:var(--t2)"><span class="mask"><span>Conheça o</span></span></div>
+    <div class="abs center disp" id="m2" style="top:322px; font-size:230px"><span class="mask"><span>Alxinho</span></span></div>
+    <div class="abs center kicker" id="m3" style="top:596px"><span class="mask"><span>mascote oficial da ALXclips</span></span></div>
+  </div>
+
+  <!-- 04: a plataforma (montada pelo script) -->
+  <div class="layer" id="s4"></div>
+
+  <!-- 05: posicionamento -->
+  <div class="layer" id="s5">
+    <div class="layer" id="river"></div>
+    <div class="abs center disp" id="f1" style="top:270px; font-size:104px; letter-spacing:.32em; padding-left:.32em"><span class="mask"><span>SUA</span></span></div>
+    <div class="abs center disp" id="f2" style="top:416px"><span class="mask"><span>CRIATIVIDADE.</span></span></div>
+    <div class="abs center disp" id="f3" style="top:600px; color:var(--accent)"><span class="mask"><span>SEM LIMITES.</span></span></div>
+  </div>
+
+  <div class="layer" id="tilesBack"></div>
+  <div class="layer" id="puppets"></div>
+  <div class="layer" id="tilesFront"></div>
+  <canvas class="full" id="fx" width="1080" height="1920"></canvas>
+  <canvas class="full" id="grain" width="1080" height="1920"></canvas>
+</div>
+
+<script>
+const C = CUES, W = 1080, H = 1920;
+window.FPS = 60;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const outCubic = (p) => 1 - (1 - p) ** 3;
+const inCubic = (p) => p ** 3;
+const inOut = (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
+const outExpo = (p) => (p >= 1 ? 1 : 1 - 2 ** (-10 * p));
+const spring = (p) => (p >= 1 ? 1 : 1 - Math.exp(-6.5 * p) * Math.cos(7.5 * p) * (1 - p));
+const hit = (t, a, k = 5) => (t >= a ? Math.exp(-(t - a) * k) : 0); // pancada que decai
+const beat = (t) => Math.exp(-(((t % 0.5) + 0.5) % 0.5) * 9); // pulso da música (120 BPM)
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// valor por pontos-chave [[instante, valor], ...] com passagem suave
+const kf = (t, k) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return lerp(k[i - 1][1], k[i][1], inOut(prog(t, k[i - 1][0], k[i][0]))); return k[k.length - 1][1]; };
+const style = (el, o) => Object.assign(el.style, o);
+const show = (el, on) => { el.style.display = on ? "block" : "none"; return on; };
+// texto que sobe de dentro da máscara; some subindo
+const rise = (el, t, a, out = 99, d = 0.7) => {
+  const s = el.querySelector(".mask > span"), p = outExpo(prog(t, a, a + d)), q = inCubic(prog(t, out, out + 0.3));
+  style(s, { transform: `translateY(${(1 - p) * 115 - q * 115}%)`, opacity: t < a ? 0 : 1 - q, filter: p < 0.98 ? `blur(${(1 - p) * 7}px)` : "" });
+};
+
+// ---------- fundo, partículas e luz ----------
+const bg = $("bg").getContext("2d"), fx = $("fx").getContext("2d");
+const sprite = (color, hard) => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, color); r.addColorStop(hard, color); r.addColorStop(1, "rgba(47,91,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; };
+const DOT = sprite("rgba(170,190,255,1)", 0.28), BOKEH = sprite("rgba(47,91,255,.55)", 0.45);
+const PARTS = Array.from({ length: 78 }, (_, i) => ({ x: (rnd(i) - 0.5) * 1500, y: (rnd(i + 100) - 0.5) * 2500, z: rnd(i + 200), s: 3 + rnd(i + 300) * 6, f: rnd(i + 400) * 6.28 }));
+function particles(t) {
+  const amount = kf(t, [[0, 0.22], [2.4, 1], [3.9, 1], [4.4, 0.55], [8, 0.45], [13, 0.28], [20, 0.5], [23, 0.75], [25.2, 0.4], [30, 0.4]]);
+  const travel = t * 0.035 + 0.12 * inCubic(prog(t, 23, 25)) + 0.1 * outExpo(prog(t, 25, 27));
+  const gather = inCubic(prog(t, 2.7, 3.98)) * (t < 4 ? 1 : 0);
+  PARTS.forEach((p, i) => {
+    const z = 0.18 + (((p.z - travel) % 1) + 1) % 1 * 1.7;
+    let x = 540 + (p.x + Math.sin(t * 0.5 + p.f) * 26) / z * 0.75, y = 880 + (p.y + Math.cos(t * 0.37 + p.f) * 30) / z * 0.75;
+    x = lerp(x, 540 + (rnd(i + 7) - 0.5) * 200, gather); y = lerp(y, 860 + (rnd(i + 8) - 0.5) * 260, gather);
+    const far = Math.abs(z - 0.85), soft = far > 0.45, size = (p.s / z) * (soft ? 3.4 : 1.7) * (1 - gather * 0.5);
+    const born = outCubic(prog(t, rnd(i + 9) * 1.6 - 1.1, rnd(i + 9) * 1.6 + 0.5));
+    const a = amount * born * clamp(1.2 - far) * (soft ? 0.34 : 0.75) * clamp((z - 0.2) * 4) * (0.8 + 0.2 * Math.sin(t * 2 + p.f));
+    if (a <= 0.01) return;
+    const g = z < 0.45 && t < C.marca ? fx : bg; // só na abertura os próximos passam na frente (depois sujariam textos e logo)
+    g.globalAlpha = a * (g === fx ? 0.45 : 1);
+    g.drawImage(soft ? BOKEH : DOT, x - size, y - size, size * 2, size * 2);
+    g.globalAlpha = 1;
+  });
+}
+function glow(g, x, y, rx, ry, a, color = "47,91,255") {
+  if (a <= 0.003) return;
+  g.save(); g.translate(x, y); g.scale(1, ry / rx);
+  const r = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  r.addColorStop(0, `rgba(${color},${a})`); r.addColorStop(0.5, `rgba(${color},${a * 0.34})`); r.addColorStop(1, `rgba(${color},0)`);
+  g.fillStyle = r; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
+}
+// chão em perspectiva: a ideia de "sem limites"
+function floor(t) {
+  const a = kf(t, [[0, 0], [2, 0], [4.5, 0.2], [8, 0.2], [9.2, 0.26], [13, 0.1], [19.8, 0.1], [20.6, 0.6], [24.8, 0.85], [25.3, 0.22], [30, 0.22]]);
+  if (a <= 0.01) return;
+  const hz = kf(t, [[0, 1250], [8, 1180], [19.8, 1180], [20.6, 1130], [24.8, 1100], [25.4, 1330]]);
+  const drift = t * 0.5 + 2.4 * inCubic(prog(t, 22.5, 25));
+  bg.save(); bg.beginPath(); bg.rect(0, hz, W, H - hz); bg.clip(); bg.lineWidth = 2;
+  for (let k = 0; k < 18; k++) {
+    const z = k + 1 - (drift % 1), y = hz + 760 / z;
+    bg.strokeStyle = `rgba(95,128,255,${a * clamp(1.15 - z / 14) * 0.7})`;
+    bg.beginPath(); bg.moveTo(0, y); bg.lineTo(W, y); bg.stroke();
+  }
+  for (let k = -12; k <= 12; k++) {
+    const grad = bg.createLinearGradient(0, hz, 0, H);
+    grad.addColorStop(0, "rgba(95,128,255,0)"); grad.addColorStop(1, `rgba(95,128,255,${a * 0.5})`);
+    bg.strokeStyle = grad; bg.beginPath(); bg.moveTo(540 + k * 14, hz); bg.lineTo(540 + k * 330, H); bg.stroke();
+  }
+  bg.restore();
+  const sunA = kf(t, [[19.8, 0], [20.8, 0.55], [24.7, 1], [25.3, 0]]);
+  glow(bg, 540, hz, 720, 120, sunA * 0.85, "70,110,255");
+  if (sunA > 0.01) { const l = bg.createLinearGradient(0, 0, W, 0); l.addColorStop(0, "rgba(143,168,255,0)"); l.addColorStop(0.5, `rgba(220,230,255,${sunA})`); l.addColorStop(1, "rgba(143,168,255,0)"); bg.fillStyle = l; const w = outExpo(prog(t, 20.2, 22.4)); bg.fillRect(540 - 540 * w, hz - 1.5, W * w, 3); }
+}
+// 01: onda de áudio que vira as três barras do símbolo
+const LOGO_BARS = [[8, 12], [13, 17], [18, 8]]; // centro x e altura no desenho de 26 × 26
+function wave(t) {
+  if (t >= C.marca + 0.02) return;
+  const open = outCubic(prog(t, -0.15, 1.9)), join = inOut(prog(t, 2.75, 3.85)), k = 440 / 26;
+  const N = 41, mid = 20;
+  for (let i = 0; i < N; i++) {
+    const d = (i - mid) / mid, logo = [mid - 5, mid, mid + 5].indexOf(i);
+    if (Math.abs(d) > open) continue;
+    const amp = (1 - Math.abs(d) ** 1.6) * (26 + 130 * Math.abs(Math.sin(i * 0.9 + t * 4.2) * Math.cos(i * 0.37 - t * 2.3))) * (0.35 + 0.65 * prog(t, 0.5, 3)) * (0.8 + 0.2 * beat(t));
+    let x = 540 + (i - mid) * 21, h = 8 + amp, w = 8, a = clamp((open - Math.abs(d)) * 5) * 0.85, c = [79, 118, 255];
+    if (logo >= 0) {
+      const [bx, bh] = LOGO_BARS[logo];
+      x = lerp(x, 540 + (bx - 13) * k, join); h = lerp(h, bh * k, join); w = lerp(w, 3 * k, join); a = lerp(a, 1, join);
+      c = c.map((v, j) => Math.round(lerp(v, 255, join)));
+    } else { x = lerp(x, 540, join * 0.8); h *= 1 - join; a *= 1 - join; }
+    if (a <= 0.01 || h < 1) continue;
+    bg.shadowColor = "rgba(47,91,255,.9)"; bg.shadowBlur = 26;
+    bg.fillStyle = `rgba(${c},${a})`; bg.beginPath(); bg.roundRect(x - w / 2, 860 - h / 2, w, h, w / 2); bg.fill();
+    bg.shadowBlur = 0;
+  }
+}
+// 03: palco do mascote
+function stagePad(t) {
+  const a = kf(t, [[7.9, 0], [8.6, 0.45], [C.luzes, 0.45], [C.luzes + 0.3, 1], [12.4, 1], [13, 0]]);
+  if (a <= 0.01) return;
+  const y = 1655;
+  glow(bg, 540, y, 620, 150, a * 0.75);
+  // facho de luz vindo de cima
+  bg.save(); bg.globalCompositeOperation = "lighter";
+  const beam = bg.createLinearGradient(0, 500, 0, y);
+  beam.addColorStop(0, "rgba(47,91,255,0)"); beam.addColorStop(1, `rgba(47,91,255,${a * 0.2})`);
+  bg.fillStyle = beam; bg.filter = "blur(34px)"; bg.beginPath(); bg.moveTo(420, 380); bg.lineTo(660, 380); bg.lineTo(960, y); bg.lineTo(120, y); bg.fill(); bg.restore();
+  for (let r = 0; r < 3; r++) {
+    const grow = outExpo(prog(t, 7.95 + r * 0.14, 9 + r * 0.14)), wob = 1 + 0.015 * beat(t) * (r + 1);
+    bg.strokeStyle = `rgba(143,168,255,${a * [0.8, 0.38, 0.16][r]})`; bg.lineWidth = [3, 2, 2][r];
+    bg.beginPath(); bg.ellipse(540, y, (300 + r * 110) * grow * wob, (62 + r * 24) * grow * wob, 0, 0, 6.2832); bg.stroke();
+  }
+}
+const ring = (t, a, x, y, max, alpha = 0.7) => { const p = prog(t, a, a + 0.9); if (p <= 0 || p >= 1) return; fx.strokeStyle = `rgba(143,168,255,${(1 - p) ** 2 * alpha})`; fx.lineWidth = 6 * (1 - p) + 1; fx.beginPath(); fx.arc(x, y, 120 + outExpo(p) * max, 0, 6.2832); fx.stroke(); };
+// faixa de luz que varre a tela numa troca de cena
+const sweep = (t, a, dir = 1) => {
+  const p = prog(t, a - 0.32, a + 0.34); if (p <= 0 || p >= 1) return;
+  const y = dir > 0 ? lerp(H + 500, -500, inOut(p)) : lerp(-500, H + 500, inOut(p)), g = fx.createLinearGradient(0, y - 420, 0, y + 420);
+  g.addColorStop(0, "rgba(47,91,255,0)"); g.addColorStop(0.5, `rgba(80,118,255,${Math.sin(p * Math.PI) * 0.4})`); g.addColorStop(1, "rgba(47,91,255,0)");
+  fx.save(); fx.translate(540, y); fx.rotate(-0.17); fx.translate(-540, -y); fx.globalCompositeOperation = "lighter"; fx.fillStyle = g; fx.fillRect(-300, y - 420, 1700, 840); fx.restore();
+};
+
+// ---------- Alxinho: a imagem original numa malha que respira, mexe a cabeça e os braços de leve ----------
+const PAD = 70;
+function puppet(src, rig) {
+  const img = new Image(); img.src = src;
+  const el = document.createElement("canvas"); el.style.position = "absolute"; el.style.display = "none"; $("puppets").appendChild(el);
+  const p = { img, el };
+  p.ready = img.decode().then(() => {
+    const K = p.K = 1000 / img.naturalHeight; // resolução interna
+    const w = img.naturalWidth * K, h = 1000;
+    el.width = Math.round(w + PAD * 2); el.height = h + PAD * 2;
+    const gl = el.getContext("webgl2", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: true });
+    const sh = (type, code) => { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `#version 300 es
+      in vec2 a; out vec2 uv;
+      uniform vec2 size, canvas, headC, headR, neck, pivot0, pivot1;
+      uniform vec3 hand0, hand1; // x, y, raio
+      uniform float breath, head, ang0, ang1;
+      vec2 turn(vec2 q, vec2 c, float r) { vec2 d = q - c; return c + vec2(d.x*cos(r) - d.y*sin(r), d.x*sin(r) + d.y*cos(r)); }
+      float reach(vec3 h) { return h.z > 0. ? 1. - smoothstep(.45, 1.15, length((a - h.xy) * vec2(size.x / size.y, 1.)) / h.z) : 0.; }
+      void main() {
+        uv = a; vec2 q = a * size; float base = size.y * .965;
+        float up = 1. - smoothstep(.62, .96, a.y);
+        q.y = base - (base - q.y) * (1. + breath * up);
+        q.x = size.x * .45 + (q.x - size.x * .45) * (1. + breath * .45 * up);
+        q = turn(q, neck * size, head * (1. - smoothstep(.72, 1.28, length((a - headC) / headR))));
+        q = turn(q, pivot0 * size, ang0 * reach(hand0));
+        q = turn(q, pivot1 * size, ang1 * reach(hand1));
+        vec2 n = (q + ${PAD}.) / canvas * 2. - 1.; gl_Position = vec4(n.x, -n.y, 0., 1.);
+      }`));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float; in vec2 uv; uniform sampler2D tex; out vec4 o; void main() { o = texture(tex, uv, -.35); }`));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    const GX = 56, GY = 66, v = [];
+    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { const q = [[i, j], [i + 1, j], [i, j + 1], [i, j + 1], [i + 1, j], [i + 1, j + 1]]; for (const [x, y] of q) v.push(x / GX, y / GY); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    for (const k of ["TEXTURE_WRAP_S", "TEXTURE_WRAP_T"]) gl.texParameteri(gl.TEXTURE_2D, gl[k], gl.CLAMP_TO_EDGE);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.viewport(0, 0, el.width, el.height);
+    const U = (n) => gl.getUniformLocation(pr, n);
+    gl.uniform2f(U("size"), w, h); gl.uniform2f(U("canvas"), el.width, el.height);
+    for (const n of ["headC", "headR", "neck", "pivot0", "pivot1"]) gl.uniform2f(U(n), ...(rig[n] ?? [0, 0]));
+    for (const n of ["hand0", "hand1"]) gl.uniform3f(U(n), ...(rig[n] ?? [0, 0, 0]));
+    p.w = w; p.h = h;
+    // pés na posição `feet`, centro em `cx`, com `height` px de altura
+    p.draw = ({ cx, feet, height, scale = 1, rot = 0, opacity = 1, light = 1, rim = 0.55, breath = 0, head = 0, ang0 = 0, ang1 = 0 }) => {
+      gl.uniform1f(U("breath"), breath); gl.uniform1f(U("head"), head); gl.uniform1f(U("ang0"), ang0); gl.uniform1f(U("ang1"), ang1);
+      gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, GX * GY * 6);
+      const k = height / h;
+      style(el, { display: "block", width: `${el.width * k}px`, height: `${el.height * k}px`, left: `${cx - (el.width * k) / 2}px`, top: `${feet - (h * 0.965 + PAD) * k}px`,
+        transformOrigin: `50% ${(h * 0.965 + PAD) * k}px`, transform: `scale(${scale}) rotate(${rot}deg)`, opacity,
+        filter: `brightness(${light}) drop-shadow(0 0 ${20 + rim * 26}px rgba(47,91,255,${rim})) drop-shadow(0 30px 34px rgba(0,0,0,.45))` });
+    };
+  });
+  return p;
+}
+const M = "../../apps/web/public/mascote/";
+const JOIA = puppet(M + "joinha.webp", { headC: [0.40, 0.30], headR: [0.42, 0.33], neck: [0.45, 0.55], hand0: [0.84, 0.50, 0.22], pivot0: [0.68, 0.62] });
+const FESTA = puppet(M + "comemorando.webp", { headC: [0.47, 0.29], headR: [0.36, 0.30], neck: [0.52, 0.52], hand0: [0.88, 0.21, 0.19], pivot0: [0.74, 0.46], hand1: [0.11, 0.42, 0.18], pivot1: [0.28, 0.54] });
+// movimento de vida, sempre sutil, preso à batida
+const alive = (t) => ({ breath: 0.006 * Math.sin(t * Math.PI) + 0.004 * beat(t), head: 0.022 * Math.sin(t * Math.PI + 0.7) - 0.012 * beat(t) });
+
+// ---------- 03: peças em órbita ----------
+const ICONS = [
+  '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+  '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
+  '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
+  '<rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>',
+  '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+  '<path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/>',
+];
+const TILES = ICONS.map((d) => ["tilesBack", "tilesFront"].map((id) => { const e = document.createElement("div"); e.className = "tile"; e.innerHTML = `<svg viewBox="0 0 24 24">${d}</svg>`; $(id).appendChild(e); return e; }));
+function orbit(t) {
+  TILES.forEach(([back, front], i) => {
+    const a = C.pecas[i];
+    if (t < a || t >= 13.15) { show(back, false); show(front, false); return; }
+    const born = spring(prog(t, a, a + 0.8)), burst = hit(t, C.salto, 3.5), leave = inCubic(prog(t, 12.45, 13.1));
+    const th = (i * Math.PI) / 3 + (t - 9.75) * 0.78 + 0.9 * outExpo(prog(t, C.salto, C.salto + 0.9)), depth = Math.cos(th);
+    const r = (430 + 90 * burst) * lerp(1.7, 1, born) * (1 + leave * 1.7);
+    const x = 540 + Math.sin(th) * r, y = 1235 + depth * 290 + (i % 2 ? 34 : -34) - 60 * burst + Math.sin(t * 2.2 + i) * 12;
+    const k = lerp(0.62, 1.02, (depth + 1) / 2) * born * (1 + leave * 1.4) * (1 + 0.05 * beat(t));
+    const el = depth >= 0 ? front : back; show(depth >= 0 ? back : front, false); show(el, true);
+    style(el, { display: "flex", left: `${x}px`, top: `${y}px`, transform: `scale(${k}) rotate(${Math.sin(th) * 9}deg)`, opacity: clamp(born * 1.5) * lerp(0.55, 1, (depth + 1) / 2) * (1 - leave),
+      filter: depth < -0.2 || leave > 0.05 ? `blur(${Math.max(-depth - 0.2, 0) * 3 + leave * 14}px)` : "" });
+  });
+}
+
+// ---------- 04: telas reais ----------
+// recortes em pontos de uma imagem de 2000 × 1250 (as fotos têm 2880 × 1800)
+const SHOTS = [
+  { img: "monitores", kicker: "Automação", title: ["Cole o link", "da live."], det: [[[484, 140, 1332, 357], 1000, 540, 1255], [[484, 732, 656, 328], 700, 540, 1575]] },
+  { img: "cortes", kicker: "A IA marca os momentos", title: ["Pelo chat e", "pelo volume."], det: [[[323, 242, 470, 206], 720, 430, 1258], [[856, 873, 1105, 297], 1000, 540, 1575, "scan"]] },
+  { img: "editor", kicker: "Edição de vídeo", title: ["Edite no", "navegador."], det: [[[0, 795, 1140, 280], 1000, 540, 1300, "scan"]], extra: [[[1330, 10, 656, 56], 940, 540, 1575]] },
+  { img: "voz", kicker: "Criação de conteúdo", title: ["Voz IA no", "seu roteiro."], det: [[[596, 726, 1108, 236], 1000, 540, 1285]], extra: [[[598, 966, 604, 96], 800, 540, 1555]] },
+];
+const view = (parent, img, [x, y, w, h], width, cls = "") => {
+  const k = width / w, d = document.createElement("div"); d.className = `view ${cls}`;
+  style(d, { width: `${width}px`, height: `${h * k}px` });
+  d.innerHTML = `<img src="telas/${img}.jpg" style="width:${2000 * k}px; left:${-x * k}px; top:${-y * k}px">`;
+  parent.appendChild(d); return d;
+};
+let cue = 0;
+for (const s of SHOTS) {
+  const el = s.el = document.createElement("div"); el.className = "shot"; $("s4").appendChild(el);
+  el.innerHTML = `<div class="abs center kicker" style="top:222px"><span class="mask"><span>${s.kicker}</span></span></div>` +
+    s.title.map((l, i) => `<div class="abs center disp ln" style="top:${292 + i * 124}px; font-size:128px${i ? "; color:var(--soft)" : ""}"><span class="mask"><span>${l}</span></span></div>`).join("");
+  s.main = view(el, s.img, [0, 0, 2000, 1250], 1010);
+  s.views = [...s.det, ...(s.extra ?? [])].map(([crop, width, cx, cy, scan], i) => {
+    const v = view(el, s.img, crop, width, "detail");
+    if (scan) v.insertAdjacentHTML("beforeend", '<div class="scan"></div>');
+    // o segundo recorte das duas últimas telas entra um quarto de segundo depois do primeiro
+    const at = i < s.det.length ? C.detalhes[cue++] : C.detalhes[cue - 1] + 0.3;
+    return { v, at, cx, cy, scan };
+  });
+}
+function platform(t) {
+  SHOTS.forEach((s, n) => {
+    const a = C.telas[n], b = C.telas[n + 1] ?? C.frase[0], dir = n % 2 ? -1 : 1;
+    const pre = 0.16;
+    if (!show(s.el, t >= a - pre && t < b)) return;
+    const pin = outExpo(prog(t, a - pre, a + 0.44)), pout = inCubic(prog(t, b - 0.2, b)), life = prog(t, a, b);
+    style(s.el, { transform: `translateX(${dir * ((1 - pin) * 520 - pout * 560)}px) scale(${1 + life * 0.025})`, opacity: clamp(prog(t, a - pre, a + 0.02)) * (1 - pout * 0.6),
+      filter: pin < 0.97 || pout > 0.02 ? `blur(${(1 - pin) * 16 + pout * 16}px)` : "" });
+    rise(s.el.children[0], t, a - 0.08, b - 0.4, 0.5);
+    s.el.querySelectorAll(".ln").forEach((l, i) => rise(l, t, a - 0.06 + i * 0.08, b - 0.38, 0.55));
+    const front = outCubic(prog(t, a + 0.4, a + 1.1));
+    style(s.main, { left: "35px", top: "580px", transform: `translateZ(${lerp(-420, -30, pin) + life * 50}px) rotateY(${dir * lerp(-34, -11 + life * 7, pin)}deg) rotateX(${lerp(14, 7 - life * 4, pin)}deg)`, filter: `brightness(${1 - 0.38 * front})` });
+    for (const d of s.views) {
+      const p = spring(prog(t, d.at - 0.05, d.at + 0.75)), on = t >= d.at - 0.05;
+      const h = parseFloat(d.v.style.height), w = parseFloat(d.v.style.width);
+      style(d.v, { left: `${d.cx - w / 2}px`, top: `${d.cy - h / 2}px`, opacity: on ? clamp(prog(t, d.at - 0.05, d.at + 0.15)) : 0,
+        transform: `translate3d(0, ${(1 - p) * 90 - (t - d.at) * 8}px, ${lerp(-260, 40, p)}px) rotateY(${dir * lerp(-20, -3 + life * 3, p)}deg) rotateX(${(1 - p) * 16}deg)` });
+      if (d.scan) { const q = prog(t, d.at + 0.1, b - 0.1); style(d.v.querySelector(".scan"), { left: `${lerp(4, 94, inOut(q))}%`, opacity: q > 0 && q < 1 ? 0.9 : 0 }); }
+    }
+  });
+}
+
+// ---------- 05: rio de cortes indo para o horizonte ----------
+const RIVER = Array.from({ length: 10 }, (_, i) => { const d = document.createElement("div"); d.className = "river"; d.innerHTML = '<img src="telas/cortes.jpg">'; $("river").appendChild(d); return d; });
+function river(t) {
+  const travel = (t - 20) * 0.16 + 0.55 * inCubic(prog(t, 23, 25));
+  RIVER.forEach((el, i) => {
+    const u = (((i / RIVER.length + travel) % 1) + 1) % 1, side = i % 2 ? 1 : -1, k = lerp(1.5, 0.1, outCubic(u));
+    const x = 540 + side * (60 + 520 * k) - 95, y = 1130 - 180 * k - 169;
+    style(el, { left: `${x}px`, top: `${y}px`, transform: `perspective(900px) rotateY(${-side * 38}deg) scale(${k})`, opacity: Math.sin(u * Math.PI) * 0.5 * prog(t, 20.2, 21.6), filter: `blur(${Math.abs(k - 0.6) * 4}px)` });
+  });
+}
+
+// ---------- grão (evita faixas nos degradês escuros) e vinheta ----------
+(() => { const g = $("grain").getContext("2d"), d = g.createImageData(W, H); for (let i = 0, j = 0; i < d.data.length; i += 4, j++) { const v = rnd(j * 0.7137) > 0.5 ? 255 : 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.floor(rnd(j * 0.3171 + 5) * 6); } g.putImageData(d, 0, 0);
+  const r = g.createRadialGradient(540, 940, 520, 540, 940, 1280); r.addColorStop(0, "rgba(0,0,0,0)"); r.addColorStop(1, "rgba(0,0,0,.62)");
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const cg = c.getContext("2d"); cg.fillStyle = r; cg.fillRect(0, 0, W, H); g.drawImage(c, 0, 0); })();
+
+let LOCK = { size: 200, left: 100, textW: 600 };
+function layout() {
+  const w = $("word"); w.style.fontSize = "100px"; const ratio = w.getBoundingClientRect().width / 100;
+  // proporções da marca do site: quadrado 30, espaço 10, texto 22
+  const size = Math.min(220, 880 / (1 + 1 / 3 + (22 / 30) * ratio)), font = (size * 22) / 30, textW = ratio * font;
+  w.style.fontSize = `${font}px`;
+  LOCK = { size, font, textW, left: 540 - (size + size / 3 + textW) / 2 };
+  for (const id of ["f2", "f3"]) { const el = $(id), s = el.querySelector(".mask > span"); el.style.fontSize = "100px"; el.style.fontSize = `${Math.min(185, (960 / s.getBoundingClientRect().width) * 100)}px`; }
+}
+
+function brand(t) {
+  const first = t >= C.marca && t < 8.05, last = t >= C.final;
+  if (!show($("lockLayer"), first || last)) return;
+  const sym = $("sym"), word = $("word");
+  let cx, cy, size, move, tilt = 0, opacity = 1, blur = 0, zoom = 1, glowA, sheenAt;
+  const finalX = LOCK.left + LOCK.size / 2;
+  if (first) {
+    move = inOut(prog(t, C.nome - 0.15, C.nome + 0.7));
+    cx = lerp(540, finalX, move); cy = 860; size = lerp(440, LOCK.size, move) * (1 + 0.05 * hit(t, C.marca, 4));
+    tilt = Math.sin(prog(t, C.marca, C.marca + 1.5) * Math.PI) * 24 * (1 - prog(t, C.marca, C.marca + 1.5));
+    const out = inCubic(prog(t, 7.5, 8.02)); zoom = 1 + (t - C.marca) * 0.012 + out * 0.5; opacity = 1 - out; blur = out * 18;
+    glowA = lerp(1, 0.45, prog(t, 4.2, 5.8)); sheenAt = C.marca + 0.55;
+    $("sq").style.transform = `scale(${lerp(0.35, 1, outExpo(prog(t, C.marca, C.marca + 0.7)))})`; $("sq").style.opacity = prog(t, C.marca, C.marca + 0.18);
+  } else {
+    const p = outExpo(prog(t, C.final, C.final + 0.8));
+    move = inOut(prog(t, C.final + 0.2, C.final + 0.95));
+    cx = lerp(540, finalX, move); cy = 750; size = lerp(lerp(620, 380, p), LOCK.size, move);
+    zoom = 1 + (t - C.final) * 0.006 + 0.025 * hit(t, C.fecho, 4);
+    glowA = 0.4 + 0.6 * hit(t, C.final, 2) + 0.45 * hit(t, C.fecho, 2.5); sheenAt = t < 27.5 ? C.final + 1.3 : C.fecho;
+    $("sq").style.transform = ""; $("sq").style.opacity = 1; opacity = prog(t, C.final, C.final + 0.1);
+  }
+  $("sq").style.transformOrigin = "13px 13px";
+  style($("lockLayer"), { opacity, filter: blur > 0.3 ? `blur(${blur}px)` : "" });
+  $("lock").style.transformOrigin = `540px ${cy}px`; $("lock").style.transform = `scale(${zoom})`;
+  style(sym, { width: `${size}px`, height: `${size}px`, left: `${cx - size / 2}px`, top: `${cy - size / 2}px`, transform: `rotateY(${tilt}deg) rotateX(${-tilt * 0.25}deg)` });
+  $("symGlow").style.opacity = glowA * $("sq").style.opacity;
+  const sp = prog(t, sheenAt, sheenAt + 0.9); style($("sheen").firstElementChild, { left: `${lerp(-60, 150, inOut(sp))}%`, opacity: sp > 0 && sp < 1 ? 1 : 0 });
+  // o nome sai de trás do símbolo
+  const reveal = outCubic(clamp(move * 1.25 - 0.2));
+  const textLeft = LOCK.left + LOCK.size * 4 / 3;
+  const slide = (1 - reveal) * -90, behind = Math.max(0, cx + size / 2 + LOCK.size / 12 - (textLeft + slide)); // parte do nome que ficaria sobre o símbolo
+  style(word, { left: `${textLeft}px`, top: `${cy - LOCK.font * 0.66}px`, opacity: reveal > 0 ? 1 : 0, transform: `translateX(${slide}px)`, clipPath: `inset(-20% ${(1 - reveal) * 104 - 4}% -20% ${behind}px)` });
+  show($("slogan"), first); if (first) rise($("slogan"), t, 6.35, 99, 0.8);
+}
+
+function seek(t) {
+  bg.globalCompositeOperation = "source-over"; bg.fillStyle = "#0a0a0b"; bg.fillRect(0, 0, W, H);
+  fx.clearRect(0, 0, W, H);
+  // luzes de ambiente
+  const key = (k) => kf(t, k);
+  glow(bg, 540 + Math.sin(t * 0.31) * 60, key([[0, 860], [8, 860], [9, 1150], [13, 960], [20, 1130], [25, 760]]), 1150, 1150,
+    key([[0, 0.09], [2.5, 0.2], [3.95, 0.34], [4.2, 0.4], [6, 0.26], [7.6, 0.24], [8.1, 0.27], [9, 0.28], [13, 0.2], [20, 0.18], [24.9, 0.45], [25.3, 0.3], [30, 0.26]]) + 0.025 * beat(t) * (t > 8 ? 1 : 0));
+  glow(bg, 960 + Math.cos(t * 0.23) * 90, 150, 900, 700, key([[0, 0.03], [3, 0.1], [30, 0.12]]), "30,60,190");
+  glow(bg, 80, 1780 + Math.sin(t * 0.4) * 60, 800, 600, key([[0, 0.02], [4, 0.09], [30, 0.09]]), "30,60,190");
+  floor(t); particles(t); wave(t); stagePad(t);
+
+  brand(t);
+
+  // 03
+  if (show($("s3"), t >= 7.9 && t < 13.05)) {
+    const out = inCubic(prog(t, 12.62, 13.05));
+    style($("s3"), { opacity: 1 - out, transform: `scale(${1 + out * 0.2})`, filter: out > 0.02 ? `blur(${out * 16}px)` : "" });
+    rise($("m1"), t, 9.1, 12.46); rise($("m2"), t, 9.3, 12.48, 0.85); rise($("m3"), t, 9.85, 12.5);
+  }
+  orbit(t);
+
+  // 04
+  if (show($("s4"), t >= C.telas[0] - 0.18 && t < C.frase[0])) platform(t);
+
+  // 05
+  if (show($("s5"), t >= 19.9 && t < C.final)) {
+    const build = inCubic(prog(t, C.subida, C.final)), gone = inCubic(prog(t, 24.62, 25));
+    style($("s5"), { transform: `scale(${1 + (t - 20) * 0.008 + build * 0.05 + gone * 0.28})`, transformOrigin: "540px 760px", opacity: 1 - gone, filter: gone > 0.02 ? `blur(${gone * 18}px)` : "" });
+    rise($("f1"), t, C.frase[0] - 0.1, 99, 0.65); rise($("f2"), t, C.frase[1], 99, 0.9);
+    rise($("f3"), t, C.frase[2], 99, 0.75);
+    const k = lerp(1.14, 1, outExpo(prog(t, C.frase[2], C.frase[2] + 0.9)));
+    style($("f3"), { transform: `scale(${k + 0.012 * beat(t) * prog(t, C.subida, C.subida + 0.5)})`, textShadow: `0 0 ${30 + 40 * hit(t, C.frase[2], 2)}px rgba(47,91,255,${0.35 + 0.4 * hit(t, C.frase[2], 2)})` });
+    river(t);
+  }
+
+  // Alxinho
+  JOIA.el.style.display = FESTA.el.style.display = "none";
+  const life = alive(t);
+  if (t >= C.mascote && t < C.salto) {
+    const up = outExpo(prog(t, C.mascote, C.luzes)), on = outCubic(prog(t, C.luzes, C.luzes + 0.35));
+    const pump = Math.sin(prog(t, 10.75, 11.3) * Math.PI * 2) * (1 - prog(t, 11.1, 11.3) * 0.5);
+    JOIA.draw({ cx: 540, feet: 1668 + (1 - up) * 210, height: 940, scale: lerp(0.9, 1, up) * (1 + 0.025 * hit(t, C.luzes, 5)), opacity: prog(t, C.mascote - 0.02, C.mascote + 0.2),
+      light: lerp(0.04, 1, on) + 0.22 * hit(t, C.luzes, 7) * on, rim: lerp(0.95, 0.5, on), ...life, ang0: -0.075 * pump });
+  } else if (t >= C.salto && t < 13.05) {
+    const u = prog(t, C.salto, C.salto + 0.75), jump = Math.sin(u * Math.PI) * 55, out = inCubic(prog(t, 12.5, 13.05));
+    FESTA.draw({ cx: 540 - out * 700, feet: 1672 - jump - 10 * Math.sin((t - C.salto) * Math.PI * 2) * u, height: 862, scale: lerp(0.9, 1, spring(u)), rot: -3 * Math.sin(u * Math.PI),
+      opacity: 1 - out, light: 1 + 0.35 * hit(t, C.salto, 9), ...life, ang0: 0.07 * Math.sin(t * Math.PI * 4) * (1 - out), ang1: -0.06 * Math.sin(t * Math.PI * 4) });
+  } else if (t >= C.heroi && t < C.final) {
+    const up = spring(prog(t, C.heroi, C.heroi + 1)), gone = inCubic(prog(t, 24.62, 25));
+    FESTA.draw({ cx: 540, feet: 1752 + (1 - up) * 1050 - 18 * beat(t) - gone * 330, height: 880, scale: 1 + (t - C.heroi) * 0.012 - gone * 0.55, rot: 1.4 * Math.sin(t * Math.PI),
+      opacity: (1 - gone) * prog(t, C.heroi, C.heroi + 0.25), rim: 0.75, ...life, ang0: 0.075 * Math.sin(t * Math.PI * 2), ang1: -0.065 * Math.sin(t * Math.PI * 2) });
+  } else if (t >= C.assinatura) {
+    const up = spring(prog(t, C.assinatura, C.assinatura + 1.1));
+    const pump = Math.sin(prog(t, C.fecho - 0.1, C.fecho + 0.6) * Math.PI * 2);
+    JOIA.draw({ cx: 540, feet: 1668 + (1 - up) * 1000, height: 730, scale: 1 + 0.018 * hit(t, C.fecho, 5), opacity: prog(t, C.assinatura, C.assinatura + 0.25), rim: 0.55 + 0.3 * hit(t, C.fecho, 3), ...life, ang0: -0.08 * pump });
+  }
+
+  // sombra de contato e palco final
+  if (t >= C.assinatura) { const a = outCubic(prog(t, C.assinatura, C.assinatura + 0.8)); glow(bg, 540, 1660, 500, 100, a * 0.6); bg.strokeStyle = `rgba(143,168,255,${a * 0.34})`; bg.lineWidth = 2; bg.beginPath(); bg.ellipse(540, 1662, 350 * a, 64 * a, 0, 0, 6.2832); bg.stroke(); }
+
+  // luz das revelações, anéis e passagens
+  ring(t, C.marca, 540, 860, 760); ring(t, C.marca + 0.12, 540, 860, 1000, 0.3);
+  ring(t, C.luzes, 540, 1200, 700, 0.45); ring(t, C.salto, 540, 1200, 760, 0.55);
+  ring(t, C.final, 540, 750, 900); ring(t, C.final + 0.14, 540, 750, 1300, 0.35); ring(t, C.fecho, 540, 750, 900, 0.35);
+  sweep(t, 7.95); sweep(t, 13, -1); sweep(t, 20);
+  const flash = Math.max(0.22 * hit(t, C.marca, 7), 0.1 * hit(t, C.telas[0], 9), 0.32 * hit(t, C.final, 7), 0.24 * inCubic(prog(t, 24.75, 25)) * (t < 25 ? 1 : 0), 0.06 * hit(t, C.fecho, 7));
+  glow(fx, 540, t < 8 ? 860 : t >= 24 ? 750 : 960, 1500, 1500, flash * 1.7, "96,132,255");
+}
+window.seek = seek;
+window.ready = Promise.all([
+  Promise.all(['700 100px "Bricolage Grotesque"', '800 100px "Bricolage Grotesque"', '600 40px "Hanken Grotesk"', '700 40px "Hanken Grotesk"', '800 40px "Hanken Grotesk"'].map((f) => document.fonts.load(f))),
+  JOIA.ready, FESTA.ready, ...[...document.images].map((i) => i.decode()),
+]).then(([fonts]) => { if (fonts.some((f) => !f.length)) throw new Error("fonte não carregou (sem internet?)"); layout(); seek(0); });
+// aberta no navegador (sem ?gravar), toca em tempo real; clique para ligar o som
+if (!location.search.includes("gravar")) window.ready.then(() => { const a = new Audio("out/trilha.wav"); a.loop = true; addEventListener("click", () => a.play()); const t0 = performance.now(); (function loop() { seek(a.paused ? ((performance.now() - t0) / 1000) % 30 : a.currentTime); requestAnimationFrame(loop); })(); });
+</script>
+</body>
+</html>
