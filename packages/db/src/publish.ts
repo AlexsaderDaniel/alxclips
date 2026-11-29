@@ -7,6 +7,8 @@ export type MomentView = {
   startTs: number;
   endTs: number;
   assetId?: string;
+  /** Quando o vídeo do corte é apagado (ms). */
+  expiresAt?: number;
   channelLogin?: string;
   /** Formato do perfil de corte; só a lista da API preenche (mensagens em tempo real não trazem). */
   aspect?: "9:16" | "16:9";

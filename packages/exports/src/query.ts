@@ -23,10 +23,11 @@ export async function exportDownload(
   s3: S3Like,
   userId: string,
   exportId: string,
-): Promise<{ url: string } | { error: "not_found" | "not_ready" }> {
+): Promise<{ url: string } | { error: "not_found" | "not_ready" | "expired" }> {
   if (!UUID.test(exportId)) return { error: "not_found" };
-  const r = (await pool.query("SELECT state, storage_key FROM exports WHERE id = $1 AND user_id = $2", [exportId, userId])).rows[0];
+  const r = (await pool.query("SELECT state, storage_key, (deleted_at IS NOT NULL OR expires_at <= now()) AS expired FROM exports WHERE id = $1 AND user_id = $2", [exportId, userId])).rows[0];
   if (!r) return { error: "not_found" };
+  if (r.expired) return { error: "expired" };
   if (r.state !== "done" || !r.storage_key) return { error: "not_ready" };
   return { url: await s3.signedGetUrl(r.storage_key, 600) };
 }

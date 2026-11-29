@@ -7,8 +7,8 @@ import { makeThumb } from "./make-thumb";
 
 export type MomentDeps = {
   pool: Pool; secret?: string; s3: S3Like; adjustMarginMs: number;
-  /** Dias que o vídeo de um corte descartado fica guardado (padrão 7). */
-  discardKeepDays?: number;
+  /** Horas que o vídeo de um corte descartado fica guardado (padrão 1). */
+  discardKeepH?: number;
   /** Horas de validade de um corte pendente, devolvidas ao restaurar (padrão 48). */
   pendingTtlH?: number;
 };
@@ -20,12 +20,17 @@ const SELECT_VIEW = `
   SELECT m.id, m.monitor_id, m.score::float AS score, m.reason, m.state,
          floor(extract(epoch FROM m.start_ts) * 1000)::bigint AS s, floor(extract(epoch FROM m.end_ts) * 1000)::bigint AS e,
          mo.channel_login, pr.aspect,
-         (SELECT a.id FROM projects p JOIN assets a ON a.project_id = p.id WHERE p.moment_id = m.id AND a.deleted_at IS NULL LIMIT 1) AS asset_id
-  FROM moments m JOIN monitors mo ON mo.id = m.monitor_id JOIN cut_profiles pr ON pr.id = mo.profile_id`;
+         f.asset_id, f.expires_ms
+  FROM moments m JOIN monitors mo ON mo.id = m.monitor_id JOIN cut_profiles pr ON pr.id = mo.profile_id
+  LEFT JOIN LATERAL (
+    SELECT a.id AS asset_id, floor(extract(epoch FROM a.expires_at) * 1000)::bigint AS expires_ms
+    FROM projects p JOIN assets a ON a.project_id = p.id AND a.origin <> 'upload' AND a.deleted_at IS NULL
+    WHERE p.moment_id = m.id LIMIT 1
+  ) f ON true`;
 
 const toView = (r: Record<string, any>): MomentView => ({
   id: r.id, monitorId: r.monitor_id, score: r.score, reason: r.reason, state: r.state,
-  startTs: Number(r.s), endTs: Number(r.e), channelLogin: r.channel_login, aspect: r.aspect, ...(r.asset_id ? { assetId: r.asset_id } : {}),
+  startTs: Number(r.s), endTs: Number(r.e), channelLogin: r.channel_login, aspect: r.aspect, ...(r.asset_id ? { assetId: r.asset_id } : {}), ...(r.expires_ms ? { expiresAt: Number(r.expires_ms) } : {}),
 });
 
 export function handleListMoments(req: Request, d: MomentDeps): Promise<Response> {
@@ -55,7 +60,7 @@ async function loadOwned(pool: Pool, userId: string, momentId: string): Promise<
     await pool.query(
       `SELECT m.id, m.state, m.signals, p.id AS project_id, a.id AS asset_id, (a.deleted_at IS NOT NULL) AS asset_deleted
        FROM moments m JOIN monitors mo ON mo.id = m.monitor_id
-       LEFT JOIN projects p ON p.moment_id = m.id LEFT JOIN assets a ON a.project_id = p.id
+       LEFT JOIN projects p ON p.moment_id = m.id LEFT JOIN assets a ON a.project_id = p.id AND a.origin <> 'upload'
        WHERE m.id = $1 AND mo.user_id = $2 AND m.deleted_at IS NULL ORDER BY p.created_at LIMIT 1`,
       [momentId, userId],
     )
@@ -75,8 +80,10 @@ export function handleApprove(req: Request, momentId: string, d: MomentDeps): Pr
       await client.query("BEGIN");
       if (m.state !== "approved") {
         const adj = (m.signals.adjust ?? {}) as { startAdjustMs?: number; endAdjustMs?: number };
-        await client.query("UPDATE moments SET state = 'approved', decided_at = now() WHERE id = $1", [momentId]);
-        await client.query("UPDATE assets SET expires_at = NULL WHERE id = $1", [m.asset_id]);
+        // 7 dias contados da primeira aprovação: descartar, restaurar e aprovar de novo não renova
+        const approvedAt = typeof m.signals.approvedAt === "number" ? m.signals.approvedAt : Date.now();
+        await client.query("UPDATE moments SET state = 'approved', decided_at = now(), signals = signals || $2::jsonb WHERE id = $1", [momentId, JSON.stringify({ approvedAt })]);
+        await client.query("UPDATE assets SET expires_at = to_timestamp($2::double precision / 1000) + interval '7 days' WHERE id = $1", [m.asset_id, approvedAt]);
         await client.query(
           `INSERT INTO moment_feedback (moment_id, user_id, decision, start_adjust_ms, end_adjust_ms) VALUES ($1,$2,'approved',$3,$4)`,
           [momentId, s.userId, adj.startAdjustMs ?? 0, adj.endAdjustMs ?? 0],
@@ -103,8 +110,8 @@ export function handleDiscard(req: Request, momentId: string, d: MomentDeps): Pr
     try {
       await client.query("BEGIN");
       await client.query("UPDATE moments SET state = 'discarded', decided_at = now() WHERE id = $1", [momentId]);
-      // o vídeo fica guardado alguns dias para a pessoa poder se arrepender (Restaurar); depois a faxina apaga
-      if (m.asset_id) await client.query("UPDATE assets SET expires_at = now() + make_interval(days => $2) WHERE id = $1 AND deleted_at IS NULL", [m.asset_id, d.discardKeepDays ?? 7]);
+      // o vídeo fica guardado um pouco para a pessoa poder se arrepender (Restaurar); depois a faxina apaga
+      if (m.asset_id) await client.query("UPDATE assets SET expires_at = now() + make_interval(hours => $2) WHERE id = $1 AND deleted_at IS NULL", [m.asset_id, d.discardKeepH ?? 1]);
       // quem aprovou e depois descartou mudou de ideia: vale a última decisão
       await client.query("DELETE FROM moment_feedback WHERE moment_id = $1 AND decision = 'approved'", [momentId]);
       await client.query("INSERT INTO moment_feedback (moment_id, user_id, decision) VALUES ($1,$2,'discarded')", [momentId, s.userId]);
@@ -209,7 +216,9 @@ export function handleDeleteMoment(req: Request, momentId: string, d: MomentDeps
     try {
       await client.query("BEGIN");
       await client.query("UPDATE moments SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL", [momentId]);
-      await client.query("UPDATE assets SET expires_at = now() WHERE deleted_at IS NULL AND project_id IN (SELECT id FROM projects WHERE moment_id = $1)", [momentId]);
+      for (const table of ["assets", "exports"]) {
+        await client.query(`UPDATE ${table} SET expires_at = now() WHERE deleted_at IS NULL AND project_id IN (SELECT id FROM projects WHERE moment_id = $1)`, [momentId]);
+      }
       await client.query("UPDATE projects SET deleted_at = now() WHERE moment_id = $1 AND deleted_at IS NULL", [momentId]);
       await client.query("COMMIT");
     } catch (err) {

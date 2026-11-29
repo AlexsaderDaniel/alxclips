@@ -1,3 +1,4 @@
+import { timeLeft } from "@/lib/time-left";
 import { cn } from "@/lib/cn";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 import { ReasonChip } from "@/components/ui/chips";
@@ -12,6 +13,8 @@ export type Moment = {
   startTs: number;
   endTs: number;
   assetId?: string;
+  /** Quando o vídeo do corte é apagado (ms). */
+  expiresAt?: number;
   channelLogin?: string;
   aspect?: "9:16" | "16:9";
 };
@@ -61,6 +64,7 @@ export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: 
         <div className="flex flex-wrap items-center gap-2">
           <ReasonChip reason={m.reason} />
           {expired && <span className="text-[11.5px] font-semibold text-danger-text">Expirado</span>}
+          {m.assetId && m.expiresAt && <span className="text-[11.5px] text-warning-text" title="Prazo para o vídeo ser apagado">{timeLeft(m.expiresAt)}</span>}
           {!m.assetId && m.state === "pending" &&<span className="text-[11.5px] text-text-3">Cortando…</span>}
         </div>
       </div>

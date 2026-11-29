@@ -57,7 +57,7 @@ for (const p of projects) {
     const a = videos.find((v) => v.id === id)!;
     await s3.put(a.storage_key, body);
     await pool.query(
-      `UPDATE assets SET deleted_at = NULL, size_bytes = $2, expires_at = CASE WHEN $3 = 'approved' THEN NULL ELSE now() + make_interval(hours => $4) END WHERE id = $1`,
+      `UPDATE assets SET deleted_at = NULL, size_bytes = $2, expires_at = now() + CASE WHEN $3 = 'approved' THEN interval '7 days' ELSE make_interval(hours => $4) END WHERE id = $1`,
       [id, body.length, p.state, PENDING_TTL_H],
     );
   }

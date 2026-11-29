@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { MemoryS3 } from "@alx/storage";
-import { purgeDiscarded, sweepExpired } from "../src/sweeper/sweep";
+import { MemoryS3, proxyKey, thumbKey } from "@alx/storage";
+import { purgeDiscarded, purgeExpiredCuts, sweepExpired } from "../src/sweeper/sweep";
 
 let pool: Pool;
 beforeAll(async () => {
@@ -42,7 +43,7 @@ describe("sweepExpired", () => {
       );
     }
     const r = await sweepExpired(pool, s3, NOW);
-    expect(r).toEqual({ segments: 2, assets: 0 });
+    expect(r).toEqual({ segments: 2, assets: 0, exports: 0 });
     expect(s3.keys()).toEqual(["seg/new"]);
     const rows = (await pool.query("SELECT storage_key, deleted_at IS NOT NULL AS gone FROM buffer_segments ORDER BY storage_key")).rows;
     expect(rows).toEqual([
@@ -71,7 +72,7 @@ describe("sweepExpired", () => {
     await s3.put("seg/dup", "x");
     await pool.query("INSERT INTO buffer_segments (monitor_id, storage_key, start_ts, end_ts, expires_at) VALUES ($1,'seg/dup',$2,$3,$4)", [m, at(-9000), at(-5000), at(-1)]);
     expect((await sweepExpired(pool, s3, NOW)).segments).toBe(1);
-    expect(await sweepExpired(pool, s3, NOW)).toEqual({ segments: 0, assets: 0 });
+    expect(await sweepExpired(pool, s3, NOW)).toEqual({ segments: 0, assets: 0, exports: 0 });
   });
 
   it("falha ao remover um objeto não derruba a faxina nem marca o item como apagado", async () => {
@@ -108,13 +109,14 @@ describe("purgeDiscarded", () => {
   }
   const deleted = async (id: string) => (await pool.query("SELECT deleted_at FROM moments WHERE id = $1", [id])).rows[0].deleted_at !== null;
 
-  it("exclui só os descartados há mais de N dias (projeto junto); aprovados, pendentes e recentes ficam", async () => {
+  const HOUR = 3_600_000;
+  it("exclui só os descartados há mais de N horas (projeto junto); aprovados, pendentes e recentes ficam", async () => {
     const s = await seed();
-    const old = await cut(s, "discarded", 8 * DAY);
-    const recent = await cut(s, "discarded", 1 * DAY);
+    const old = await cut(s, "discarded", 2 * HOUR);
+    const recent = await cut(s, "discarded", HOUR / 2);
     const approved = await cut(s, "approved", 30 * DAY);
     const pending = await cut(s, "pending", 30 * DAY);
-    expect(await purgeDiscarded(pool, NOW, 7)).toBe(1);
+    expect(await purgeDiscarded(pool, NOW, 1)).toBe(1);
     expect(await deleted(old.id)).toBe(true);
     expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [old.p])).rows[0].deleted_at).not.toBeNull();
     for (const c of [recent, approved, pending]) expect(await deleted(c.id)).toBe(false);
@@ -124,7 +126,82 @@ describe("purgeDiscarded", () => {
     const s = await seed();
     await cut(s, "discarded", 40 * DAY);
     expect(await purgeDiscarded(pool, NOW, 0)).toBe(0);
-    expect(await purgeDiscarded(pool, NOW, 7)).toBeGreaterThanOrEqual(1);
-    expect(await purgeDiscarded(pool, NOW, 7)).toBe(0);
+    expect(await purgeDiscarded(pool, NOW, 1)).toBeGreaterThanOrEqual(1);
+    expect(await purgeDiscarded(pool, NOW, 1)).toBe(0);
+  });
+});
+
+describe("prazos dos arquivos", () => {
+  async function cut(s: { m: string; u: string }, state: string, expiresAt: string) {
+    const id = (
+      await pool.query(
+        "INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, state) VALUES ($1,$2,$2::timestamptz + interval '1 second',$2,0.7,'chat_spike','buffer',$3) RETURNING id",
+        [s.m, at(-1000), state],
+      )
+    ).rows[0].id as string;
+    const p = (await pool.query("INSERT INTO projects (user_id, moment_id, title, schema_version, doc) VALUES ($1,$2,'t','1.0.0','{}') RETURNING id", [s.u, id])).rows[0].id as string;
+    const asset = async (origin: string, key: string, exp: string | null) =>
+      (await pool.query("INSERT INTO assets (project_id, user_id, kind, origin, storage_key, expires_at) VALUES ($1,$2,'video',$3,$4,$5) RETURNING id", [p, s.u, origin, key, exp])).rows[0].id as string;
+    const a = await asset("live_buffer", `cut/${id}`, expiresAt);
+    await asset("upload", `up/${id}`, null);
+    return { id, p, a, asset };
+  }
+  const exportOf = (userId: string, projectId: string, key: string, expiresAt: string) =>
+    pool.query("INSERT INTO exports (project_id, project_revision, user_id, aspect, state, storage_key, expires_at) VALUES ($1,1,$2,'9:16','done',$3,$4)", [projectId, userId, key, expiresAt]);
+  const gone = async (table: string, id: string) => (await pool.query(`SELECT deleted_at FROM ${table} WHERE id = $1`, [id])).rows[0].deleted_at !== null;
+
+  it("corte pendente ou aprovado vencido sai com o projeto e os envios; dentro do prazo fica", async () => {
+    const s = await seed();
+    const pending = await cut(s, "pending", at(-1));
+    const approved = await cut(s, "approved", at(-1));
+    const ok = await cut(s, "approved", at(3600_000));
+    expect(await purgeExpiredCuts(pool, NOW)).toBe(2);
+    for (const c of [pending, approved]) {
+      expect(await gone("moments", c.id)).toBe(true);
+      expect(await gone("projects", c.p)).toBe(true);
+    }
+    expect(await gone("moments", ok.id)).toBe(false);
+    expect((await pool.query("SELECT count(*)::int n FROM assets WHERE project_id = $1 AND expires_at <= to_timestamp($2::double precision/1000)", [approved.p, NOW])).rows[0].n).toBe(2);
+    expect(await purgeExpiredCuts(pool, NOW)).toBe(0);
+  });
+
+  it("o projeto com vídeo exportado no prazo continua (para baixar) e sai quando o exportado vence", async () => {
+    const s = await seed();
+    const c = await cut(s, "approved", at(-1));
+    await exportOf(s.u, c.p, `exp/${c.id}`, at(86_400_000));
+    await purgeExpiredCuts(pool, NOW);
+    expect(await gone("moments", c.id)).toBe(true);
+    expect(await gone("projects", c.p)).toBe(false);
+    await purgeExpiredCuts(pool, NOW + 2 * 86_400_000);
+    expect(await gone("projects", c.p)).toBe(true);
+  });
+
+  it("a faxina apaga o corte com a cópia leve e a miniatura, e os vídeos exportados vencidos", async () => {
+    const s = await seed();
+    const c = await cut(s, "approved", at(-1));
+    const s3 = new MemoryS3();
+    for (const k of [`cut/${c.id}`, proxyKey(c.a), thumbKey(c.a), "exp/velho", "exp/novo"]) await s3.put(k, "x");
+    await exportOf(s.u, c.p, "exp/velho", at(-1));
+    await exportOf(s.u, c.p, "exp/novo", at(3600_000));
+    expect((await sweepExpired(pool, s3, NOW)).exports).toBe(1);
+    expect(s3.keys()).toEqual(["exp/novo"]);
+  });
+
+  it("na publicação, o que já existia ganha prazo a partir daquele dia", async () => {
+    const s = await seed();
+    const approved = await cut(s, "approved", at(0));
+    const discarded = await cut(s, "discarded", at(0));
+    const old = await cut(s, "pending", at(0));
+    await pool.query("UPDATE assets SET expires_at = NULL WHERE id = $1", [approved.a]);
+    await pool.query("UPDATE assets SET deleted_at = now() WHERE id = $1", [old.a]);
+    await exportOf(s.u, approved.p, "exp/antigo", at(0));
+    await pool.query("ALTER TABLE exports DROP COLUMN expires_at, DROP COLUMN deleted_at").catch(() => undefined);
+    await pool.query(readFileSync(new URL("../../../packages/db/migrations/018_file_expiry.sql", import.meta.url), "utf8"));
+    const left = async (id: string) => (await pool.query("SELECT round(extract(epoch FROM expires_at - now()) / 3600)::int h, deleted_at FROM assets WHERE id = $1", [id])).rows[0];
+    expect(await left(approved.a)).toEqual({ h: 168, deleted_at: null });
+    expect(await left(discarded.a)).toEqual({ h: 1, deleted_at: null });
+    expect(await left(old.a)).toEqual({ h: 0, deleted_at: null }); // a faxina passa de novo para apagar a cópia leve
+    expect((await pool.query("SELECT round(extract(epoch FROM expires_at - now()) / 3600)::int h FROM exports WHERE storage_key = 'exp/antigo'")).rows[0].h).toBe(168);
+    expect((await pool.query("SELECT decided_at > now() - interval '1 minute' AS recent FROM moments WHERE id = $1", [discarded.id])).rows[0].recent).toBe(true);
   });
 });

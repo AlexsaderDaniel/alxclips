@@ -227,7 +227,7 @@ export function MonitoresPanel() {
             <li>Quando a live acaba, o monitor fica em &quot;Aguardando entrar no ar&quot; e volta a monitorar sozinho quando o canal abrir de novo. Para encerrar de vez, clique em <b>Parar</b>.</li>
             <li>Seu plano gera até {me?.plan.maxAutoCutsPerHour ?? 10} cortes automáticos por hora em cada live, para a lista de revisão não encher. O <b>Cortar agora</b> não conta nesse limite.</li>
             <li>Aconteceu algo e o monitor não marcou? Clique em <b>Cortar agora</b> logo depois: ele guarda os últimos 45 segundos.</li>
-            <li>O vídeo fica guardado poucos minutos. Cortes não aprovados em 48 horas são apagados.</li>
+            <li>Cortes não aprovados são apagados em 48 horas. Aprovado, você tem 7 dias para editar ou exportar; descartado some em 1 hora.</li>
           </ul>
         )}
       </form>

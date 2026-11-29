@@ -11,9 +11,13 @@ import { useToast } from "@/components/ui/toast";
 import { ASPECT_OPTIONS } from "@/lib/export-format";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
 import type { Aspect } from "@alx/project";
+import { timeLeft } from "@/lib/time-left";
 import { Mascot } from "@/components/ui/mascot";
 
-type Project = { hasClip: boolean; assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported" };
+type Project = {
+  hasClip: boolean; assetId: string | null; id: string; title: string; updatedAt: number; channelLogin: string | null; reason: string | null; durationMs: number; state: "draft" | "exported";
+  exportId: string | null; exportExpiresAt: number | null; cutExpiresAt: number | null; expired: boolean;
+};
 type Sort = "recentes" | "nome" | "situacao";
 
 function when(ts: number): string {
@@ -116,8 +120,9 @@ export function ProjetosPanel() {
             >
               <Trash2 size={15} aria-hidden />
             </button>
+            {/* corte vencido: não abre mais no editor, o clique baixa o vídeo exportado */}
             <Link
-              href={`/app/editor/${p.id}`}
+              href={p.expired ? `/api/exports/${p.exportId}/download` : `/app/editor/${p.id}`} prefetch={false}
               className="flex animate-alx-up flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left text-text transition hover:-translate-y-0.5 hover:border-accent hover:text-text"
             >
               <Thumb assetId={p.assetId} className="h-[210px]" gradient={gradient(hueOf(p.channelLogin ?? p.id), i * 11 + Math.round(p.durationMs / 1000))}>
@@ -129,8 +134,13 @@ export function ProjetosPanel() {
               <div className="px-3.5 pb-3.5 pt-3">
                 <div className="mb-[3px] truncate font-bold">{p.title}</div>
                 <div className="truncate text-[12.5px] text-text-3">{p.channelLogin ? `@${p.channelLogin} · ` : ""}{when(p.updatedAt)}</div>
+                {p.cutExpiresAt && <div className="truncate text-[12px] text-warning-text">Corte {timeLeft(p.cutExpiresAt)}</div>}
+                {p.expired && <div className="truncate text-[12px] font-semibold text-text-2">O corte venceu: clique para baixar o exportado</div>}
               </div>
             </Link>
+            {p.exportId && p.exportExpiresAt && (
+              <a href={`/api/exports/${p.exportId}/download`} className="mt-1.5 block truncate text-[12.5px] font-semibold">Baixar exportado · {timeLeft(p.exportExpiresAt)}</a>
+            )}
             </div>
           ))}
         </div>

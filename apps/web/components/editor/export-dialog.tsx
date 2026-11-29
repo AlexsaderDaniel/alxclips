@@ -144,6 +144,7 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
           <Title>Pronto</Title>
           <div className="mb-1.5 text-text-2">{slug(name)}_{aspect.replace(":", "x")}.mp4</div>
           <div className="mb-[22px] text-[13px] text-text-3">{phase.spent} {phase.spent === 1 ? "crédito usado" : "créditos usados"}. Seu saldo: <b className="text-text">{balance ?? "…"}</b></div>
+          <div className="-mt-4 mb-[22px] text-[13px] text-warning-text">Baixe em até 7 dias: depois disso o vídeo exportado é apagado.</div>
           <Actions>
             <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" onClick={() => { setOpen(false); setPhase({ k: "idle" }); }}>Fechar</Button>
             <a href={`/api/exports/${phase.exportId}/download`} className="rounded-xl bg-success px-6 py-[11px] font-extrabold text-[#06210f] hover:bg-success-text hover:text-[#06210f]">Baixar MP4</a>

@@ -138,3 +138,19 @@ describe("extrato de créditos", () => {
     expect((await handleLedger(new Request("http://x/"), d())).status).toBe(401);
   });
 });
+
+describe("prazos na lista de projetos", () => {
+  it("corte vencido com vídeo exportado no prazo continua na lista, só para baixar", async () => {
+    const a = await seedUser(pool);
+    const p = await seedProject(a, { title: "Venceu", channel: "cellbit", exported: true });
+    await pool.query("UPDATE exports SET expires_at = now() + interval '3 days' WHERE project_id = $1", [p]);
+    await pool.query("UPDATE moments SET state = 'approved', deleted_at = now() WHERE id = (SELECT moment_id FROM projects WHERE id = $1)", [p]);
+    await pool.query("UPDATE assets SET deleted_at = now() WHERE project_id = $1", [p]);
+    const [item] = (await (await handleListProjects(await as(a), { pool, secret: SECRET })).json()) as Record<string, unknown>[];
+    expect(item).toMatchObject({ title: "Venceu", expired: true, state: "exported", cutExpiresAt: null });
+    expect(item!.exportId).toBeTruthy();
+    expect(item!.exportExpiresAt).toBeGreaterThan(Date.now());
+    await pool.query("UPDATE exports SET expires_at = now() - interval '1 second' WHERE project_id = $1", [p]);
+    expect(await (await handleListProjects(await as(a), { pool, secret: SECRET })).json()).toEqual([]);
+  });
+});

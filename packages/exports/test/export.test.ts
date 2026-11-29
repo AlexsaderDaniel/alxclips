@@ -290,3 +290,18 @@ describe("limites do plano na exportação", () => {
     expect(await getBalance(pool, e.userId)).toBe(100);
   });
 });
+
+describe("prazo do vídeo exportado", () => {
+  it("fica 7 dias; vencido, não baixa e dá para exportar de novo", async () => {
+    const e = await seed();
+    const r = await createExport(e.deps, e.userId, e.projectId, "9:16");
+    if (!r.ok) throw new Error(r.error);
+    await runExportJob({ pool, s3: e.s3, now: Date.now, render: async (_d: unknown, _f: unknown, out: string) => (await writeFile(out, "mp4"), { durationMs: 1 }) } as unknown as WorkerDeps, r.exportId);
+    const dias = (await pool.query("SELECT round(extract(epoch FROM (expires_at - now())) / 86400, 2)::float AS d FROM exports WHERE id = $1", [r.exportId])).rows[0].d;
+    expect(dias).toBe(7);
+    await pool.query("UPDATE exports SET expires_at = now() - interval '1 second' WHERE id = $1", [r.exportId]);
+    expect(await exportDownload(pool, e.s3, e.userId, r.exportId)).toEqual({ error: "expired" });
+    const again = await createExport(e.deps, e.userId, e.projectId, "9:16");
+    expect(again.ok && !again.duplicate).toBe(true);
+  });
+});

@@ -8,7 +8,7 @@ import { startLimitsJob } from "./limits/job";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds, getUserProfiles } from "@alx/twitch";
 import { fillAvatars } from "./monitor/avatars";
-import { purgeDiscarded, sweepExpired } from "./sweeper/sweep";
+import { purgeDiscarded, purgeExpiredCuts, sweepExpired } from "./sweeper/sweep";
 import { spawnChild } from "./monitor/child";
 import { Supervisor } from "./monitor/supervisor";
 import { acquireSingleton } from "./singleton";
@@ -52,10 +52,14 @@ const s3 = createS3(s3ConfigFromEnv());
 await s3.ensureBucket();
 const sweeper = setInterval(() => {
   sweepExpired(pool, s3, Date.now(), (l) => console.log(`[sweeper] ${l}`))
-    .then((r) => (r.segments || r.assets) && console.log(`[sweeper] apagados: ${r.segments} segmentos, ${r.assets} arquivos`))
+    .then((r) => (r.segments || r.assets || r.exports) && console.log(`[sweeper] apagados: ${r.segments} segmentos, ${r.assets} arquivos, ${r.exports} exportados`))
     .catch((err) => console.error("[sweeper] erro:", err));
-  // cortes descartados somem sozinhos depois de DISCARDED_TTL_DAYS dias (padrão 7; 0 desliga)
-  purgeDiscarded(pool, Date.now(), Number(process.env.DISCARDED_TTL_DAYS ?? 7))
+  // cortes pendentes (48 h) e aprovados (7 dias) vencidos saem da lista
+  purgeExpiredCuts(pool, Date.now())
+    .then((n) => n && console.log(`[sweeper] cortes vencidos excluídos: ${n}`))
+    .catch((err) => console.error("[sweeper] erro ao excluir vencidos:", err));
+  // cortes descartados somem sozinhos depois de DISCARDED_TTL_H horas (padrão 1; 0 desliga)
+  purgeDiscarded(pool, Date.now(), Number(process.env.DISCARDED_TTL_H ?? 1))
     .then((n) => n && console.log(`[sweeper] cortes descartados excluídos: ${n}`))
     .catch((err) => console.error("[sweeper] erro ao excluir descartados:", err));
 }, 60_000);

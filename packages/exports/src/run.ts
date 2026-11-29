@@ -75,7 +75,7 @@ export async function runExportJob(d: WorkerDeps, exportId: string, o: { signal?
     const key = `exports/${exportId}.mp4`;
     const body = await readFile(out);
     await d.s3.put(key, body);
-    await pool.query("UPDATE exports SET state = 'done', storage_key = $2, size_bytes = $3 WHERE id = $1", [exportId, key, (await stat(out)).size]);
+    await pool.query("UPDATE exports SET state = 'done', storage_key = $2, size_bytes = $3, expires_at = now() + interval '7 days' WHERE id = $1", [exportId, key, (await stat(out)).size]);
     await pool.query("UPDATE jobs SET state = 'succeeded', finished_at = now(), result = jsonb_build_object('progress', 100) WHERE id = $1", [row.job_id]);
     await cost(d, row, attempt, t0);
   } catch (err) {

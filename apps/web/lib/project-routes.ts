@@ -84,7 +84,7 @@ export function handleDeleteProject(req: Request, projectId: string, d: ProjectD
         await client.query("UPDATE projects SET shelved_at = COALESCE(shelved_at, now()) WHERE id = $1", [projectId]);
       } else {
         await client.query("UPDATE projects SET deleted_at = now() WHERE id = $1", [projectId]);
-        await client.query("UPDATE assets SET expires_at = now() WHERE project_id = $1 AND deleted_at IS NULL", [projectId]);
+        for (const table of ["assets", "exports"]) await client.query(`UPDATE ${table} SET expires_at = now() WHERE project_id = $1 AND deleted_at IS NULL`, [projectId]);
       }
       await client.query("COMMIT");
       return json(200, { ok: true });

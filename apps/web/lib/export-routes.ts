@@ -51,6 +51,7 @@ export function handleExportDownload(req: Request, exportId: string, d: ExportRo
     const s = await requireUser(req, d.secret);
     const r = await exportDownload(d.pool, d.s3, s.userId, exportId);
     if ("error" in r) {
+      if (r.error === "expired") return json(410, { error: "O prazo de 7 dias desse vídeo acabou. Exporte de novo, se o corte ainda existir." });
       return r.error === "not_ready" ? json(409, { error: "A exportação ainda não terminou." }) : json(404, { error: "Exportação não encontrada." });
     }
     return new Response(null, { status: 302, headers: { location: r.url } });

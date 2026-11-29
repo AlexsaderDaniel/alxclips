@@ -92,14 +92,15 @@ describe("lista de momentos", () => {
 });
 
 describe("aprovar, descartar e ajustar", () => {
-  it("aprovar grava feedback, estado, tira a validade do asset e devolve o projeto", async () => {
+  it("aprovar grava feedback e estado, dá 7 dias ao vídeo e devolve o projeto", async () => {
     const a = await seedUser(pool);
     const c = await seedCut(a);
     const res = await handleApprove(await as(a, `http://x/api/moments/${c.momentId}/approve`, post()), c.momentId, d());
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ projectId: c.projectId });
     expect((await pool.query("SELECT state, decided_at IS NOT NULL AS decided FROM moments WHERE id = $1", [c.momentId])).rows[0]).toEqual({ state: "approved", decided_at: undefined, decided: true });
-    expect((await pool.query("SELECT expires_at FROM assets WHERE id = $1", [c.assetId])).rows[0].expires_at).toBeNull();
+    const dias = (await pool.query("SELECT round(extract(epoch FROM (expires_at - now())) / 86400, 2)::float AS d FROM assets WHERE id = $1", [c.assetId])).rows[0].d;
+    expect(dias).toBe(7);
     const fb = (await pool.query("SELECT decision, user_id FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows;
     expect(fb).toEqual([{ decision: "approved", user_id: a }]);
   });
@@ -111,18 +112,18 @@ describe("aprovar, descartar e ajustar", () => {
     expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
   });
 
-  it("descartar marca descartado, guarda o vídeo por 7 dias (dá para restaurar) e é idempotente", async () => {
+  it("descartar marca descartado, guarda o vídeo por 1 hora (dá para restaurar) e é idempotente", async () => {
     const a = await seedUser(pool);
     const c = await seedCut(a);
     for (let i = 0; i < 2; i++) expect((await handleDiscard(await as(a, `http://x/api/moments/${c.momentId}/discard`, post()), c.momentId, d())).status).toBe(200);
     expect((await pool.query("SELECT state FROM moments WHERE id = $1", [c.momentId])).rows[0].state).toBe("discarded");
-    const keep = (await pool.query("SELECT extract(epoch FROM (expires_at - now())) / 86400 AS dias FROM assets WHERE id = $1", [c.assetId])).rows[0].dias;
-    expect(Number(keep)).toBeGreaterThan(6.9);
-    expect(Number(keep)).toBeLessThanOrEqual(7);
+    const keep = (await pool.query("SELECT extract(epoch FROM (expires_at - now())) / 3600 AS horas FROM assets WHERE id = $1", [c.assetId])).rows[0].horas;
+    expect(Number(keep)).toBeGreaterThan(0.9);
+    expect(Number(keep)).toBeLessThanOrEqual(1);
     expect((await pool.query("SELECT count(*)::int n FROM moment_feedback WHERE moment_id = $1", [c.momentId])).rows[0].n).toBe(1);
   });
 
-  it("descartar um corte já aprovado vale (mudou de ideia): vira descartado, o voto de aprovação sai, o projeto é preservado e o vídeo guardado 7 dias", async () => {
+  it("descartar um corte já aprovado vale (mudou de ideia): vira descartado, o voto de aprovação sai, o projeto é preservado e o vídeo guardado 1 hora", async () => {
     const a = await seedUser(pool);
     const ap = await seedCut(a);
     await handleApprove(await as(a, "http://x/", post()), ap.momentId, d()); // aprova de verdade e grava o voto
@@ -131,8 +132,21 @@ describe("aprovar, descartar e ajustar", () => {
     expect((await pool.query("SELECT state FROM moments WHERE id = $1", [ap.momentId])).rows[0].state).toBe("discarded");
     expect((await pool.query("SELECT decision FROM moment_feedback WHERE moment_id = $1", [ap.momentId])).rows).toEqual([{ decision: "discarded" }]);
     expect((await pool.query("SELECT deleted_at FROM projects WHERE id = $1", [ap.projectId])).rows[0].deleted_at).toBeNull();
-    const dias = (await pool.query("SELECT extract(epoch FROM (expires_at - now())) / 86400 AS d FROM assets WHERE id = $1", [ap.assetId])).rows[0].d;
-    expect(Number(dias)).toBeGreaterThan(6.9);
+    const horas = (await pool.query("SELECT extract(epoch FROM (expires_at - now())) / 3600 AS h FROM assets WHERE id = $1", [ap.assetId])).rows[0].h;
+    expect(Number(horas)).toBeLessThanOrEqual(1);
+  });
+
+  it("reaprovar depois de restaurar não renova os 7 dias, e a lista informa quando o vídeo vence", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    const call = async (h: typeof handleApprove) => h(await as(a, "http://x/", post()), c.momentId, d());
+    await call(handleApprove);
+    await pool.query("UPDATE moments SET signals = jsonb_set(signals, '{approvedAt}', to_jsonb($2::bigint)) WHERE id = $1", [c.momentId, Date.now() - 5 * 86_400_000]);
+    await call(handleDiscard);
+    await call(handleRestoreMoment);
+    await call(handleApprove);
+    const list = (await (await handleListMoments(await as(a, "http://x/api/moments"), d())).json()) as { id: string; expiresAt: number }[];
+    expect(Math.round((list.find((m) => m.id === c.momentId)!.expiresAt - Date.now()) / 86_400_000)).toBe(2);
   });
 
   it("aprovar um expirado => 410", async () => {

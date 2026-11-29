@@ -12,6 +12,7 @@ import { useMe } from "@/components/app-shell";
 import { ChevronDown, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
 import type { Project } from "@alx/project";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
+import { timeLeft } from "@/lib/time-left";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
@@ -263,7 +264,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
       const fire = () => {
         queue.current.delete(id);
         void fetch(`/api/moments/${id}/${kind}`, { method: "POST", keepalive: true }).then(async (r) => {
-          if (r.ok) return refresh();
+          if (r.ok) return refresh(), load(); // o prazo do vídeo muda com a decisão
           set(prev);
           toast(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Não foi possível concluir.");
         });
@@ -278,7 +279,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
         setSelectedId(id);
       });
     },
-    [selected, list, toast, refresh],
+    [selected, list, toast, refresh, load],
   );
 
   // sair da tela confirma as decisões que ainda esperavam o "Desfazer"
@@ -329,6 +330,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     setSelectedId(next?.id ?? null);
     toast("Corte restaurado. Ele voltou para Pendentes.");
     refresh();
+    void load();
   };
 
   /** Baixar sem abrir o editor: mesma janela de exportação do editor (estimativa, créditos e MP4). Também aprova o corte, que é o que cria o projeto. */
@@ -431,7 +433,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               <div key={i} className="h-[123px] animate-alx-shim rounded-[14px] bg-[linear-gradient(90deg,#17171a_0,#232328_150px,#17171a_300px)] bg-[length:600px_100%]" aria-hidden />
             ))}
           {!loading && tab === "discarded" && list.length > 0 && (
-            <p className="px-1 text-[12.5px] leading-snug text-text-3">Descartou sem querer? Abra o corte e clique em <b className="text-text-2">Restaurar</b>. Os descartados ficam guardados por alguns dias e depois somem sozinhos.</p>
+            <p className="px-1 text-[12.5px] leading-snug text-text-3">Descartou sem querer? Abra o corte e clique em <b className="text-text-2">Restaurar</b>. Os descartados somem sozinhos depois de 1 hora.</p>
           )}
           {!loading && list.map((m) => <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)} onPick={() => select(m.id)} />)}
           {!loading && list.length === 0 && (
@@ -457,6 +459,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                   {changed && <span className="rounded-full bg-accent/15 px-[9px] py-[3px] text-xs font-bold text-accent-soft">Ajustado por você</span>}
                   <span className="text-[13px] text-text-3">
                     {ago(selected.startTs)} · pontuação {scoreOf(selected)} · {mmss(e - s)}
+                    {selected.assetId && selected.expiresAt && <> · <b className="text-warning-text">{timeLeft(selected.expiresAt)}</b></>}
                   </span>
                 </div>
               </div>
@@ -532,7 +535,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
         <p className="mb-[22px] text-text-2">
           {selected?.state === "approved"
             ? "Esse corte já foi aprovado. Ao descartar, ele vai para Descartados e o projeto some de Projetos até você restaurar."
-            : "Ele vai para Descartados e fica guardado por alguns dias. Se foi sem querer, é só restaurar."}
+            : "Ele vai para Descartados e some em 1 hora. Se foi sem querer, é só restaurar antes disso."}
         </p>
         <div className="flex justify-end gap-2.5">
           <Button variant="outline" className="rounded-xl px-[18px] py-[11px]" onClick={() => setConfirmDiscard(false)}>Não, manter</Button>

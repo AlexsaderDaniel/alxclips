@@ -17,13 +17,17 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
       await d.pool.query(
         `SELECT p.id, p.title, floor(extract(epoch FROM p.updated_at)*1000)::bigint AS updated_at, p.doc,
                 mo.channel_login, m.reason, (p.moment_id IS NOT NULL) AS has_clip,
-                EXISTS (SELECT 1 FROM exports e WHERE e.project_id = p.id AND e.state = 'done') AS exported,
-                (SELECT a.id FROM assets a WHERE a.project_id = p.id AND a.kind = 'video' AND a.deleted_at IS NULL ORDER BY a.created_at LIMIT 1) AS asset_id
+                x.id AS export_id, floor(extract(epoch FROM x.expires_at)*1000)::bigint AS export_expires,
+                (SELECT a.id FROM assets a WHERE a.project_id = p.id AND a.kind = 'video' AND a.deleted_at IS NULL ORDER BY a.created_at LIMIT 1) AS asset_id,
+                c.cut_expires, (m.deleted_at IS NOT NULL) AS expired
          FROM projects p
+         LEFT JOIN LATERAL (SELECT e.id, e.expires_at FROM exports e WHERE e.project_id = p.id AND e.state = 'done' AND e.deleted_at IS NULL AND (e.expires_at IS NULL OR e.expires_at > now()) ORDER BY e.created_at DESC LIMIT 1) x ON true
+         LEFT JOIN LATERAL (SELECT floor(extract(epoch FROM a.expires_at)*1000)::bigint AS cut_expires FROM assets a
+                            WHERE a.project_id = p.id AND a.origin <> 'upload' AND a.deleted_at IS NULL LIMIT 1) c ON p.moment_id IS NOT NULL
          LEFT JOIN moments m ON m.id = p.moment_id
          LEFT JOIN monitors mo ON mo.id = m.monitor_id
          WHERE p.user_id = $1 AND p.deleted_at IS NULL AND p.shelved_at IS NULL AND m.state IS DISTINCT FROM 'discarded'
-           AND (p.moment_id IS NULL OR p.edited_at IS NOT NULL OR EXISTS (SELECT 1 FROM exports e WHERE e.project_id = p.id AND e.state = 'done'))
+           AND (p.moment_id IS NULL OR p.edited_at IS NOT NULL OR x.id IS NOT NULL) AND (m.deleted_at IS NULL OR x.id IS NOT NULL)
          ORDER BY p.updated_at DESC, p.id LIMIT 200`,
         [s.userId],
       )
@@ -41,7 +45,11 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
           hasClip: r.has_clip,
           assetId: r.asset_id ?? null,
           durationMs: clip ? clip.outMs - clip.inMs : 0,
-          state: r.exported ? "exported" : "draft",
+          state: r.export_id ? "exported" : "draft",
+          exportId: r.export_id ?? null,
+          exportExpiresAt: r.export_expires ? Number(r.export_expires) : null,
+          cutExpiresAt: !r.expired && r.cut_expires ? Number(r.cut_expires) : null,
+          expired: !!r.expired, // o corte venceu: só resta baixar o vídeo exportado
         };
       }),
     );
