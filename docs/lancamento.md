@@ -103,23 +103,40 @@ O login é **só pela Twitch** (conta do Google nova não entra), mas conta da T
 
 O item 10 sobe para o começo da fila se o advogado disser que o modo B não pode.
 
-## 8. Planos e preços (decididos pelo dono em 26/11/2026, ainda não implementados)
+## 8. Planos e preços (aprovados pelo dono em 28/11/2026, ainda não implementados)
 
-| | Starter | Pro | Editor | Studio |
-|---|---|---|---|---|
-| Preço por mês | R$ 29,90 | R$ 69,90 | R$ 119,90 | R$ 199,90 |
-| Promoção de lançamento (-20%) | R$ 23,90 | R$ 55,90 | R$ 95,90 | R$ 159,90 |
-| Monitores ao mesmo tempo | 2 | 3 | 4 | 5 |
-| Horas monitoradas por mês (somadas entre os monitores) | 30 | 80 | 160 | 300 |
-| Créditos por mês | 150 | 400 | 900 | 1.800 |
-| Armazenamento | 3 GB | 7 GB | 12 GB | 20 GB |
-| Exportação em 1080p | 30 fps | até 60 fps | até 60 fps | até 60 fps |
-| Cortar com IA | silêncio e legendas | tudo | tudo | tudo |
-| Voz IA (1 crédito a cada 100 letras) | sim | sim | sim | sim |
-| Vídeo com IA | em breve | em breve | em breve | em breve |
+| | Teste | Starter | Pro | Editor | Studio | Business (em breve) |
+|---|---|---|---|---|---|---|
+| Preço por mês | grátis, 7 dias | R$ 29,90 | R$ 69,90 | R$ 119,90 | R$ 199,90 | R$ 849,90 |
+| Promoção de lançamento (-20%) | | R$ 23,90 | R$ 55,90 | R$ 95,90 | R$ 159,90 | |
+| Canais | 1 | 2 | 3 | 6 | 12 | 18 |
+| Gravando ao mesmo tempo | 1 | 2 | 3 | 4 | 5 | 10 |
+| Horas monitoradas (somadas entre os canais) | 10 no total | 40 | 75 | 150 | 300 | 600 |
+| Créditos | 50, uma vez | 210 | 550 | 880 | 1.200 | 5.000 |
+| Armazenamento | 1 GB | 4 GB | 8 GB | 15 GB | 25 GB | 80 GB |
+| Exportação em 1080p | 30 fps | 30 fps | até 60 fps | até 60 fps | até 60 fps | até 60 fps |
 
-- **Promoção:** 20% nos 3 primeiros meses, para os 5 primeiros assinantes no total, na semana de lançamento. A página mostra as condições e o preço depois dela.
-- **10 monitores:** só "em breve" (a VPS prevista aguenta uns 10 a 12 simultâneos, somando todos os clientes; estimativa).
-- **Teste grátis:** 1 monitor, 10 h no total, 7 dias, 50 créditos.
-- **Vídeo com IA:** quando existir e tiver API, os valores são revistos.
-- **Conta:** custo fixo previsto de R$ 264/mês, sem contador; 2 Starter + 2 Pro + 1 Editor rendem cerca de R$ 284 (com a promoção, cerca de R$ 227), já tirando 11% de taxas e imposto.
+- **Créditos:** exportar 10 s = 1 (30 fps) ou 2 (60 fps); Voz IA = 1 a cada 100 letras; voz premium (ElevenLabs, futura) = 3 a cada 100 letras, fora do teste.
+- **Teste:** uma vez por conta Twitch. Se as 10 h acabarem antes, o monitor para e os créditos restantes valem até o 7º dia; no 7º dia tudo para. No máximo 3 testes gravando juntos.
+- **Limites:** sem horas, o monitor para; sem créditos, não exporta nem gera voz.
+- **Assinatura:** renova no dia em que foi feita, nada acumula, cancelando vale até essa data.
+- **Arquivos:** descartados somem em 1 h; pendentes em 48 h; **aprovados têm 7 dias para serem editados ou exportados e depois são excluídos** (junto com a cópia leve `proxies/`). Prazo dos vídeos já exportados: falta o dono decidir.
+- **Contas atuais:** continuam como estão.
+- **Promoção:** 20% nos 3 primeiros meses, para os 5 primeiros assinantes no total, na semana de lançamento.
+- **Vídeo com IA:** fica de fora até existir e ter API; depois os valores são revistos.
+- **Em aberto:** em 26/11 o Starter teria só "silêncio" e "legendas" no Cortar com IA; não foi citado na aprovação de 28/11 (confirmar).
+
+### Base do cálculo (28/11)
+- VPS R$ 148/mês usada em 25% do tempo = R$ 0,81 por hora de trabalho. Medido na VPS (vídeo de teste, por hora de conteúdo): corte + cópia leve 69 min (R$ 0,92); exportar 30 fps 34 min (R$ 0,45); 60 fps alta 104 min (R$ 1,40); voz Kokoro 29 min (R$ 0,40); voz Piper 4 min (R$ 0,05). Monitor (~R$ 0,08/h, 10 a 12 juntos) e memória por monitor são estimativas. 1 min de corte ocupa ~100 MB (~R$ 2,47 por GB ao mês).
+- Sobra por mês, já tirando 11% e a parte do servidor, com a voz atual: Starter R$ 16,74; Pro 42,48; Editor 69,71; Studio 116,24. Com a premium no máximo: 13,32; 33,52; 55,37; 96,68. Business (servidor próprio estimado em R$ 250): 424,91 com premium.
+- Fixos de R$ 258 (VPS e Claude, sem contador): 2 Starter + 2 Pro + 1 Editor cobrem com a voz atual.
+- Com uns 4 assinantes ativos, avaliar VPS de 16 GB e 200 GB.
+
+## 9. Ordem de trabalho (28/11; vale no lugar da ordem da seção 7), uma etapa por conversa
+1. Backup da VPS fora dela (Backblaze B2: o dono cria a conta; chaves só no `.env` da VPS).
+2. Limite de pedidos.
+3. Planos da seção 8, com a limpeza de arquivos. Cortes que já existem: contar o prazo a partir da publicação e mostrar na tela quanto falta (proposta; confirmar antes de apagar qualquer coisa).
+4. Termos de uso.
+5. Mercado Pago (token só no `.env`, webhook assinado).
+6. Login por e-mail e senha com captcha (desenho em `docs/superpowers/specs/2026-11-28-login-email-design.md`, aguardando aprovação).
+7. Auditoria de segurança do site inteiro.
