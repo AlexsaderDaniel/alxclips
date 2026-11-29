@@ -28,7 +28,7 @@ SaaS em pt-BR em que o clipador cola o link de uma live da Twitch, a IA detecta 
 - `npx --no-install vitest run` (suíte inteira; o banco de teste é `alx_test`)
 - `pnpm e2e:full` (fluxo completo com Twitch falsa; feche o `next dev` antes)
 - `tsx --env-file=.env scripts/seed-cortes.ts` (cortes de exemplo, depois de `pnpm seed:dev`) e `scripts/backfill-thumbs.ts`
-- `node scripts/motion/render.mjs` (vídeo de divulgação 9:16, 30 s, em `scripts/motion/out/`, fora do git): a página `teste-30s.html` desenha cada quadro por `seek(t)` (aberta no navegador, toca em tempo real), o Chrome sem janela grava os quadros e `music.mjs` gera a música por código (120 BPM, sem direitos de terceiros). Precisa de internet para as fontes.
+- `node scripts/motion/render.mjs <pagina.html> 30 <saida.mp4> [musica]` (vídeo de divulgação 9:16, saída em `scripts/motion/out/`, fora do git): a página desenha cada quadro por `seek(t)` (aberta no navegador, toca em tempo real), o Chrome sem janela grava os quadros e o ffmpeg põe a música (áudio ou vídeo; sem ela, `music.mjs` gera uma por código). `teste-30s.html` está sincronizada com a música de referência do dono (vídeo do WhatsApp de 28/11, fora do repositório): 95 BPM, estouro em 11,69 s, cliques em 4,19 / 6,59 / 19,32 / 23,82 s e "plim" em 25,48 s; trocar a música exige refazer esses tempos. Precisa de internet para as fontes.
 
 ## Cuidados no ambiente (Windows)
 

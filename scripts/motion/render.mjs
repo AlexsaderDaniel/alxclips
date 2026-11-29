@@ -1,6 +1,7 @@
 // Grava um vídeo de motion: abre a página no Chrome sem janela, chama seek(t) quadro a quadro,
 // junta os quadros com o ffmpeg e põe a música por cima.
-// Uso: node scripts/motion/render.mjs [pagina.html] [segundos] [saida.mp4]
+// Uso: node scripts/motion/render.mjs [pagina.html] [segundos] [saida.mp4] [musica]
+// Sem [musica], gera a trilha de music.mjs. A música pode ser um áudio ou um vídeo (usa a trilha de áudio dele).
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,11 +12,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const page = resolve(process.argv[2] ?? join(here, "teste-30s.html"));
 const SECS = Number(process.argv[3] ?? 30), FPS = 30, W = 1080, H = 1920;
 const out = resolve(process.argv[4] ?? join(here, "out", "alxclips-teste-30s.mp4"));
-const music = join(here, "out", "musica.wav");
+const music = process.argv[5] ? resolve(process.argv[5]) : join(here, "out", "musica.wav");
 const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome"].find(existsSync);
 if (!CHROME) throw new Error("Chrome não encontrado");
 
-execFileSync("node", [join(here, "music.mjs"), music], { stdio: "inherit" });
+if (!process.argv[5]) execFileSync("node", [join(here, "music.mjs"), music], { stdio: "inherit" });
 
 const port = 9333, profile = mkdtempSync(join(tmpdir(), "alx-motion-"));
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--allow-file-access-from-files", "--hide-scrollbars", `--window-size=${W},${H}`, "about:blank"], { stdio: "ignore" });
@@ -44,7 +45,7 @@ for (let i = 0; i < 100 && (await js("document.readyState").catch(() => "")) !==
 await js("document.fonts.ready.then(() => Promise.all([...document.images].map((i) => i.decode()))).then(() => document.fonts.check('800 40px \"Bricolage Grotesque\"'))")
   .then((ok) => { if (!ok) console.warn("aviso: fonte Bricolage não carregou (sem internet?)"); });
 
-const ff = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", "-i", music,
+const ff = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", "-i", music, "-map", "0:v", "-map", "1:a:0",
   "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], { stdio: ["pipe", "inherit", "inherit"] });
 
 const total = Math.round(SECS * FPS);
