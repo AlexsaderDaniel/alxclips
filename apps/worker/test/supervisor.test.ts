@@ -305,3 +305,69 @@ describe("Supervisor", () => {
     expect(costs.c).toBe(minutes / 10);
   });
 });
+
+describe("limites do plano", () => {
+  async function planUser(planId: string, o: { startedAt?: Date; endsAt?: Date } = {}): Promise<string> {
+    const u = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = $2, plan_started_at = $3, plan_ends_at = $4 WHERE id = $1", [u, planId, o.startedAt ?? new Date(T0 - 86_400_000), o.endsAt ?? null]);
+    return u;
+  }
+  const monitorRow = async (id: string) => (await pool.query("SELECT status, error_message AS msg FROM monitors WHERE id = $1", [id])).rows[0];
+  const used = (userId: string, hours: number) =>
+    pool.query(
+      `INSERT INTO cost_events (provider, service, unit, units, unit_cost_usd, total_cost_micro_usd, user_id, idempotency_key, occurred_at)
+       VALUES ('vps','monitor_hour','hour',$2,0,0,$1,$3,$4)`,
+      [userId, hours, randomUUID(), new Date(T0 - 3_600_000)],
+    );
+
+  it("teste vencido: o monitor para com o motivo e não sobe", async () => {
+    const u = await planUser("teste", { startedAt: new Date(T0 - 8 * 86_400_000), endsAt: new Date(T0 - 86_400_000) });
+    const id = await addMonitor(u);
+    const w = world();
+    await w.sup.tick();
+    expect(w.spawned).toHaveLength(0);
+    expect(await monitorRow(id)).toMatchObject({ status: "stopped", msg: expect.stringContaining("terminou") });
+  });
+
+  it("acabaram as horas no meio da live: o filho é morto e o monitor para, sem gastar créditos", async () => {
+    const u = await planUser("starter");
+    await used(u, 39 + 50 / 60);
+    const id = await addMonitor(u);
+    const w = world();
+    await w.sup.tick();
+    expect(w.spawned).toHaveLength(1);
+    for (let i = 0; i < 22; i++) {
+      w.advance(30_000);
+      await w.heartbeat(id);
+      await w.sup.tick();
+    }
+    expect(w.spawned[0]!.killed).toBe(true);
+    expect(await monitorRow(id)).toMatchObject({ status: "stopped", msg: expect.stringContaining("horas") });
+    expect((await pool.query("SELECT count(*)::int n FROM credit_ledger WHERE user_id = $1", [u])).rows[0].n).toBe(0);
+  });
+
+  it("grava só até o limite do plano ao mesmo tempo; o resto espera na fila e sobe quando abre vaga", async () => {
+    const u = await planUser("teste", { endsAt: new Date(T0 + 86_400_000) });
+    const a = await addMonitor(u);
+    const b = await addMonitor(u);
+    const w = world();
+    await w.sup.tick();
+    expect(w.spawned).toHaveLength(1);
+    const [first, second] = w.spawned[0]!.id === a ? [a, b] : [b, a];
+    expect(await monitorRow(second)).toMatchObject({ status: "pending", msg: expect.stringContaining("fila") });
+    await pool.query("UPDATE monitors SET status = 'stopped' WHERE id = $1", [first]);
+    w.advance(5000);
+    await w.sup.tick();
+    expect(w.spawned.map((f) => f.id)).toEqual([first, second]);
+    expect(await monitorRow(second)).toEqual({ status: "running", msg: null });
+  });
+
+  it("no máximo 3 testes gravando juntos, sem barrar assinantes", async () => {
+    for (let i = 0; i < 4; i++) await addMonitor(await planUser("teste", { endsAt: new Date(T0 + 86_400_000) }));
+    const paid = await addMonitor(await planUser("pro"));
+    const w = world();
+    await w.sup.tick();
+    expect(w.spawned).toHaveLength(4);
+    expect(w.spawned.map((f) => f.id)).toContain(paid);
+  });
+});

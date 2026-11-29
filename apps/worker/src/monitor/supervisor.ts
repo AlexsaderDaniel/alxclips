@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { priceOf, recordCost } from "@alx/costs";
+import { monitorBlock, planState, type MonitorBlock } from "@alx/credits";
 
 export type ChildHandle = { kill(): void; onExit(cb: (code: number | null) => void): void };
 
@@ -22,6 +23,13 @@ const DEFAULT_BUCKET_MS = 10 * 60_000;
 const STABLE_MS = 120_000;
 const MAX_CRASHES = 10;
 const BACKOFF_MS = [5000, 10_000, 20_000, 40_000, 60_000];
+const MAX_TRIALS_RECORDING = 3;
+const BLOCK_MESSAGES: Record<MonitorBlock, string> = {
+  plan_ended: "Seu teste ou assinatura terminou, então o monitor parou.",
+  no_hours: "As horas do plano neste ciclo acabaram, então o monitor parou.",
+};
+const QUEUE_PLAN = "Na fila: seu plano já está gravando o máximo de canais ao mesmo tempo. Começa sozinho quando abrir vaga.";
+const QUEUE_TRIAL = "Na fila: há muitos testes gravando agora. Começa sozinho quando abrir vaga.";
 
 type Slot = {
   handle: ChildHandle | null;
@@ -31,7 +39,7 @@ type Slot = {
   exit?: { code: number | null; at: number };
 };
 
-type Row = { id: string; user_id: string; status: string; channel_id: string; hb: number | null };
+type Row = { id: string; user_id: string; status: string; channel_id: string; hb: number | null; kind: string; max_recording: number | null };
 
 const backoff = (crashes: number) => BACKOFF_MS[Math.min(crashes, BACKOFF_MS.length) - 1] ?? 60_000;
 
@@ -79,15 +87,30 @@ export class Supervisor {
     const ids = [...this.slots.keys()];
     const rows: Row[] = (
       await pool.query(
-        `SELECT id, user_id, status, channel_id,
-                floor(extract(epoch FROM last_heartbeat_at) * 1000)::bigint AS hb
-         FROM monitors
-         WHERE status IN ('pending','waiting_live','running','paused') OR id = ANY($1::uuid[])`,
+        `SELECT m.id, m.user_id, m.status, m.channel_id, p.kind, p.max_recording,
+                floor(extract(epoch FROM m.last_heartbeat_at) * 1000)::bigint AS hb
+         FROM monitors m JOIN users u ON u.id = m.user_id JOIN plans p ON p.id = u.plan_id
+         WHERE m.status IN ('pending','waiting_live','running','paused') OR m.id = ANY($1::uuid[])
+         ORDER BY m.started_at`,
         [ids],
       )
     ).rows.map((r) => ({ ...r, hb: r.hb === null ? null : Number(r.hb) }));
     const byId = new Map(rows.map((r) => [r.id, r]));
     const finished = new Set<string>(); // encerrados neste tick: não sobem de novo
+
+    // 0. plano vencido ou sem horas: para o monitor (nos planos novos não se gasta crédito com horas)
+    const blocks = new Map<string, MonitorBlock | null>();
+    for (const r of rows) {
+      if (r.kind === "legacy" || r.status === "stopped" || r.status === "error") continue;
+      if (!blocks.has(r.user_id)) {
+        const plan = await planState(pool, r.user_id, new Date(now));
+        blocks.set(r.user_id, plan ? monitorBlock(plan) : null);
+      }
+      const block = blocks.get(r.user_id);
+      if (!block) continue;
+      await this.setStatus(r.id, "stopped", BLOCK_MESSAGES[block]);
+      r.status = "stopped";
+    }
 
     // 1. monitores que não devem mais ter filho (parados, com erro, pausados ou apagados)
     for (const [id, slot] of this.slots) {
@@ -167,6 +190,15 @@ export class Supervisor {
         this.slots.set(r.id, slot);
       }
       if (slot.handle || now < slot.nextSpawnAt || active >= this.d.maxConcurrent) continue;
+      const recording = rows.filter((x) => this.slots.get(x.id)?.handle);
+      const queued =
+        r.max_recording !== null && recording.filter((x) => x.user_id === r.user_id).length >= r.max_recording ? QUEUE_PLAN
+        : r.kind === "trial" && recording.filter((x) => x.kind === "trial").length >= MAX_TRIALS_RECORDING ? QUEUE_TRIAL
+        : null;
+      if (queued) {
+        await pool.query("UPDATE monitors SET status = 'pending', error_message = $2 WHERE id = $1", [r.id, queued]);
+        continue;
+      }
       const handle = this.d.spawn(r.id);
       slot.handle = handle;
       slot.startedAt = now;
@@ -176,7 +208,7 @@ export class Supervisor {
       active++;
       await pool.query(
         // a sessão começa quando o monitor passa de "pending" (live nova) a "running"; queda e reinício do filho mantêm a sessão
-        `UPDATE monitors SET status = 'running', last_heartbeat_at = to_timestamp($2::double precision/1000),
+        `UPDATE monitors SET status = 'running', error_message = NULL, last_heartbeat_at = to_timestamp($2::double precision/1000),
            session_started_at = CASE WHEN status = 'running' AND session_started_at IS NOT NULL THEN session_started_at ELSE to_timestamp($2::double precision/1000) END
          WHERE id = $1`,
         [r.id, now],
@@ -199,6 +231,7 @@ export class Supervisor {
     this.runningPrev = new Set([...this.slots].filter(([, s]) => s.handle).map(([id]) => id));
   }
 
+  // shortcut: só conta o bloco inteiro de 10 min que o monitor atravessa; quem para antes da virada não gasta horas
   private async chargeBucket(monitorId: string, userId: string, bucket: number, bucketMs: number) {
     const client = await this.d.pool.connect();
     try {
@@ -206,7 +239,7 @@ export class Supervisor {
       const price = priceOf("vps", "monitor_hour");
       const r = await recordCost(client, {
         provider: "vps", service: "monitor_hour", unit: price.unit, units: bucketMs / 3_600_000, unitCostUsd: price.unitCostUsd,
-        userId, monitorId, idempotencyKey: `monitor:${monitorId}:${bucket}`,
+        userId, monitorId, idempotencyKey: `monitor:${monitorId}:${bucket}`, occurredAt: new Date(bucket * bucketMs),
       });
       if (!r.duplicate) await client.query("UPDATE monitors SET minutes_monitored = minutes_monitored + $2 WHERE id = $1", [monitorId, bucketMs / 60_000]);
       await client.query("COMMIT");

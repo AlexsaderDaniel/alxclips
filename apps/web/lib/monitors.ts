@@ -26,6 +26,8 @@ const LIMIT_DETAIL: Record<string, string> = {
   max_concurrent: "Você já está usando todos os monitores do seu plano.",
   no_credits: "Suas horas incluídas acabaram e você está sem créditos.",
   ja_monitorando: "Você já está monitorando esse canal.",
+  plan_ended: "Seu teste ou assinatura terminou. Veja a tela Planos.",
+  no_hours: "As horas do seu plano neste ciclo acabaram.",
   paused: "Monitoramento pausado por limite de custo. Fale com o administrador.",
 };
 
@@ -111,7 +113,7 @@ export function handleStopMonitor(req: Request, monitorId: string, d: MonitorDep
     const s = await requireUser(req, d.secret);
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const r = await d.pool.query(
-      `UPDATE monitors SET status = 'stopped', stopped_at = COALESCE(stopped_at, now())
+      `UPDATE monitors SET status = 'stopped', error_message = NULL, stopped_at = COALESCE(stopped_at, now())
        WHERE id = $1 AND user_id = $2 RETURNING id`,
       [monitorId, s.userId],
     );

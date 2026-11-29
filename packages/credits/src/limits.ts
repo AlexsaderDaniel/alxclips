@@ -1,10 +1,11 @@
 import type { Queryable } from "@alx/db";
 import { getBalance } from "./ledger";
 import { checkPaused } from "./pauses";
+import { monitorBlock, planState, type MonitorBlock } from "./plans";
 
 export type MonitorStartCheck =
   | { ok: true; billing: "included" | "credits" }
-  | { ok: false; reason: "suspended" | "max_concurrent" | "no_credits" | "paused" };
+  | { ok: false; reason: "suspended" | "max_concurrent" | "no_credits" | "paused" | MonitorBlock };
 
 /** Minutos monitorados no mês de `now` (UTC), somando os monitores iniciados nele. */
 export async function minutesUsedThisMonth(db: Queryable, userId: string, now: Date): Promise<number> {
@@ -19,22 +20,20 @@ export async function minutesUsedThisMonth(db: Queryable, userId: string, now: D
 }
 
 export async function checkMonitorStart(db: Queryable, userId: string, now: Date = new Date()): Promise<MonitorStartCheck> {
-  const u = (
-    await db.query(
-      `SELECT u.status, p.included_monitor_minutes, p.max_concurrent_monitors
-       FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
-      [userId],
-    )
-  ).rows[0];
-  if (!u || u.status === "suspended") return { ok: false, reason: "suspended" };
+  const u = (await db.query("SELECT status FROM users WHERE id = $1", [userId])).rows[0];
+  const plan = u && (await planState(db, userId, now));
+  if (!plan || u.status === "suspended") return { ok: false, reason: "suspended" };
   if ((await checkPaused(db, { userId }, now)).paused) return { ok: false, reason: "paused" };
+  const block = monitorBlock(plan);
+  if (block) return { ok: false, reason: block };
   const active = (
     await db.query(
       `SELECT count(*)::int AS c FROM monitors WHERE user_id = $1 AND status IN ('pending','waiting_live','running','paused')`,
       [userId],
     )
   ).rows[0].c;
-  if (active >= u.max_concurrent_monitors) return { ok: false, reason: "max_concurrent" };
-  if ((await minutesUsedThisMonth(db, userId, now)) < u.included_monitor_minutes) return { ok: true, billing: "included" };
+  if (active >= plan.maxChannels) return { ok: false, reason: "max_concurrent" };
+  // planos novos param quando as horas acabam; só as contas antigas seguem gastando créditos
+  if (plan.kind !== "legacy" || plan.usedMinutes < plan.includedMinutes) return { ok: true, billing: "included" };
   return (await getBalance(db, userId)) > 0 ? { ok: true, billing: "credits" } : { ok: false, reason: "no_credits" };
 }

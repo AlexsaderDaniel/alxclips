@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { migrate, saveConnection } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { recordCost } from "../../costs/src/index";
-import { cancelPlan, cycleOf, debit, getBalance, grant, planState, setPlan, syncPlanCredits } from "../src/index";
+import { cancelPlan, checkMonitorStart, cycleOf, debit, getBalance, grant, planState, setPlan, syncPlanCredits } from "../src/index";
 
 let pool: Pool;
 beforeAll(async () => {
@@ -118,5 +118,27 @@ describe("assinatura", () => {
     expect(await getBalance(pool, u)).toBe(0);
     expect((await planState(pool, u, T0))!).toMatchObject({ planId: "beta", kind: "legacy", ended: false, cycle: null, maxRecording: null, maxFps: null });
     expect(await cancelPlan(pool, u, T0)).toBe(false);
+  });
+});
+
+describe("ligar monitor com plano", () => {
+  async function monitor(userId: string) {
+    const p = (await pool.query("INSERT INTO cut_profiles (user_id, name) VALUES ($1,'p') RETURNING id", [userId])).rows[0].id;
+    await pool.query("INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status) VALUES ($1,$2,'c','buffer',$3,'waiting_live')", [userId, `m${++n}`, p]);
+  }
+
+  it("respeita canais, horas do ciclo e o fim do plano, sem cair para créditos", async () => {
+    const u = await seedUser(pool);
+    await setPlan(pool, u, "starter", T0);
+    await grant(pool, u, 500, "admin_grant", `g:${u}`);
+    expect(await checkMonitorStart(pool, u, days(1))).toEqual({ ok: true, billing: "included" });
+    await recordCost(pool, { provider: "vps", service: "monitor_hour", unit: "hour", units: 40, unitCostUsd: 0, userId: u, idempotencyKey: `${u}:h`, occurredAt: days(1) });
+    expect(await checkMonitorStart(pool, u, days(2))).toEqual({ ok: false, reason: "no_hours" });
+    expect(await checkMonitorStart(pool, u, days(31))).toEqual({ ok: true, billing: "included" });
+    await monitor(u);
+    await monitor(u);
+    expect(await checkMonitorStart(pool, u, days(31))).toEqual({ ok: false, reason: "max_concurrent" });
+    await cancelPlan(pool, u, days(31));
+    expect(await checkMonitorStart(pool, u, days(62))).toEqual({ ok: false, reason: "plan_ended" });
   });
 });

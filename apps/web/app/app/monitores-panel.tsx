@@ -291,6 +291,7 @@ export function MonitoresPanel() {
                   </div>
                   <StatusChip status={m.status} label={m.status === "running" ? `Monitorando há ${duration(m.sessionStartedAt)}` : undefined} />
                 </div>
+                {m.errorMessage && m.status !== "running" && <p className="text-[13px] text-warning-text">{m.errorMessage}</p>}
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
                     <div className="text-xs text-text-3">Cortes na sessão</div>
@@ -320,7 +321,7 @@ export function MonitoresPanel() {
                 <ChannelAvatar login={m.channelLogin} url={m.avatarUrl} size={38} seed={5} dim />
                 <div className="min-w-0 flex-1">
                   <div className="font-bold">@{m.channelLogin}</div>
-                  <div className="truncate text-[13px] text-text-3">{m.status === "error" && m.errorMessage ? m.errorMessage : `${m.moments} cortes · iniciado ${ago(m.startedAt)}`}</div>
+                  <div className="truncate text-[13px] text-text-3">{m.errorMessage || `${m.moments} cortes · iniciado ${ago(m.startedAt)}`}</div>
                 </div>
                 <StatusChip status={m.status} />
                 <Button onClick={() => act(m.id, "resume", m.channelLogin)}>{m.status === "error" ? "Tentar de novo" : "Retomar"}</Button>

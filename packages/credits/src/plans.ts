@@ -21,6 +21,15 @@ export type PlanState = {
   cycleCredits: number | null;
 };
 
+export type MonitorBlock = "plan_ended" | "no_hours";
+
+/** Por que um plano com ciclo não pode gravar agora (null = pode). Contas antigas não passam por aqui. */
+export function monitorBlock(s: PlanState): MonitorBlock | null {
+  if (s.kind === "legacy") return null;
+  if (s.ended) return "plan_ended";
+  return s.usedMinutes >= s.includedMinutes ? "no_hours" : null;
+}
+
 function addMonths(d: Date, months: number): Date {
   const y = d.getUTCFullYear();
   const m = d.getUTCMonth() + months;

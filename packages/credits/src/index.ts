@@ -2,4 +2,4 @@ export { grant, debit, refund, getBalance, InsufficientCreditsError } from "./le
 export { creditsFor } from "./pricing";
 export { checkMonitorStart, minutesUsedThisMonth, type MonitorStartCheck } from "./limits";
 export { checkPaused } from "./pauses";
-export { cancelPlan, cycleOf, planState, renewPlans, setPlan, syncPlanCredits, type PlanState } from "./plans";
+export { cancelPlan, cycleOf, monitorBlock, planState, renewPlans, setPlan, syncPlanCredits, type MonitorBlock, type PlanState } from "./plans";
