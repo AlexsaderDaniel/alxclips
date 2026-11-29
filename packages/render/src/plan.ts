@@ -1,4 +1,4 @@
-import type { CaptionClip, ExportQuality, MediaClip, Project, TextClip, TextStyle } from "@alx/project";
+import type { CaptionClip, Crop, ExportQuality, MediaClip, Project, TextClip, TextStyle } from "@alx/project";
 import { filterPath } from "./escape";
 
 export class ProjectEmptyError extends Error {
@@ -38,6 +38,16 @@ const defaultFont = () =>
 
 const n = (v: number) => String(Math.round(v * 1e6) / 1e6);
 const secs = (ms: number) => n(ms / 1000);
+const even = (v: number) => Math.round(v / 2) * 2;
+/**
+ * Retângulo de uma camada em pixels pares (o yuv420p pede). As bordas são arredondadas, não os tamanhos: assim duas camadas
+ * vizinhas se encaixam sem fresta em qualquer resolução.
+ */
+function rect(f: Crop, W: number, H: number) {
+  const x = even(f.x * W);
+  const y = even(f.y * H);
+  return { x, y, w: Math.max(2, even((f.x + f.w) * W) - x), h: Math.max(2, even((f.y + f.h) * H) - y) };
+}
 
 function clipDurationMs(c: MediaClip): number {
   return Math.round((c.outMs - c.inMs) / (c.speed ?? 1));
@@ -167,7 +177,10 @@ export function buildFfmpegPlan(doc: Project, resolve: (assetId: string) => stri
             `setpts=(PTS-STARTPTS)/${n(speed)}`,
           ];
           if (crop) f.push(`crop=w=iw*${n(crop.w)}:h=ih*${n(crop.h)}:x=iw*${n(crop.x)}:y=ih*${n(crop.y)}`);
-          if (c.transform?.fit === "contain") f.push(`scale=${W}:${H}:force_original_aspect_ratio=decrease`, `pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black`);
+          // camada com lugar próprio (câmera/ação): o recorte já tem a proporção do lugar
+          const place = c.transform?.frame ? rect(c.transform.frame, W, H) : null;
+          if (place) f.push(`scale=${place.w}:${place.h}`);
+          else if (c.transform?.fit === "contain") f.push(`scale=${W}:${H}:force_original_aspect_ratio=decrease`, `pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=black`);
           else f.push(`scale=${W}:${H}:force_original_aspect_ratio=increase`, `crop=${W}:${H}`);
           f.push(`fps=${fps}`, "format=yuv420p", "setsar=1");
           const dur = clipDurationMs(c);
@@ -177,7 +190,8 @@ export function buildFfmpegPlan(doc: Project, resolve: (assetId: string) => stri
           const lbl = `v${vi}`;
           chains.push(`[${idx}:v]${f.join(",")}[${lbl}]`);
           const next = `ov${vi}`;
-          chains.push(`[${vLabel}][${lbl}]overlay=eof_action=pass:repeatlast=0:enable='between(t,${secs(c.startMs)},${secs(c.startMs + dur)})'[${next}]`);
+          const at = place ? `x=${place.x}:y=${place.y}:` : "";
+          chains.push(`[${vLabel}][${lbl}]overlay=${at}eof_action=pass:repeatlast=0:enable='between(t,${secs(c.startMs)},${secs(c.startMs + dur)})'[${next}]`);
           vLabel = next;
           vi++;
         }

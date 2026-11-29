@@ -70,12 +70,3 @@ export const FEATURE_ART = [
     </div>
   </Box>,
 ];
-
-/** Faixa de duração de um estilo de corte, numa régua de 0 ao maior máximo. */
-export function DurationBar({ min, max, of }: { min: number; max: number; of: number }) {
-  return (
-    <span aria-hidden className="relative mt-3 block h-2 overflow-hidden rounded-full bg-surface-3">
-      <span className="alx-grow absolute inset-y-0 origin-left rounded-full bg-accent" style={{ left: `${(min / of) * 100}%`, width: `${((max - min) / of) * 100}%` }} />
-    </span>
-  );
-}

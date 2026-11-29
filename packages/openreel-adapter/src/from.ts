@@ -1,4 +1,5 @@
 import type { CaptionClip, Clip, MediaClip, Project, TextClip, Track } from "@alx/project";
+import { fromPlacement } from "./placement";
 import type { OpenReelProject, OrClip, OrSubtitle } from "./types";
 
 const ms = (s: number) => Math.round(s * 1000);
@@ -34,6 +35,24 @@ function applyMedia(o: OrClip, base: MediaClip | undefined): MediaClip {
   return c;
 }
 
+/**
+ * Camada com lugar na tela (câmera/ação): mover ou redimensionar no editor vira o novo lugar. Vale para quem já tinha e
+ * para pedaços novos (dividir) do mesmo vídeo; os demais clipes continuam ignorando a posição.
+ */
+function applyPlacement(o: OrClip, c: MediaClip, base: MediaClip | undefined, doc: Project): void {
+  const placed = base ? base.transform?.frame !== undefined : doc.tracks.some((t) => t.clips.some((x) => x.type === "media" && x.assetId === c.assetId && x.transform?.frame));
+  const asset = doc.assets.find((a) => a.id === c.assetId);
+  if (!placed || !asset?.width || !asset.height) return;
+  const p = o.transform.position;
+  const moved = Math.abs(p.x) > 0.5 || Math.abs(p.y) > 0.5 || Math.abs(o.transform.scale.x - 1) > 1e-3 || Math.abs(o.transform.scale.y - 1) > 1e-3;
+  if (!base && !moved) return;
+  const next = fromPlacement(o.transform, c.transform?.crop ?? { x: 0, y: 0, w: 1, h: 1 }, { width: asset.width, height: asset.height }, doc.format);
+  const old = base?.transform?.frame;
+  // diferença de arredondamento não é edição: senão abrir o editor já salvava
+  const same = old && (["x", "y", "w", "h"] as const).every((k) => Math.abs(old[k] - next[k]) < 0.001);
+  c.transform = { ...c.transform, frame: same ? old : next };
+}
+
 /** Traz de volta as edições do OpenReel sobre o projeto base; o que o OpenReel tem e nós não, sai com aviso. */
 export function fromOpenReel(o: OpenReelProject, base: Project): { project: Project; warnings: string[] } {
   const warnings: string[] = [];
@@ -65,7 +84,10 @@ export function fromOpenReel(o: OpenReelProject, base: Project): { project: Proj
         continue;
       }
       const b = baseClip(oc.id);
-      clips.push(applyMedia(oc, b?.type === "media" ? b : undefined));
+      const prev = b?.type === "media" ? b : undefined;
+      const clip = applyMedia(oc, prev);
+      applyPlacement(oc, clip, prev, base);
+      clips.push(clip);
     }
 
     if (kind === "text") {

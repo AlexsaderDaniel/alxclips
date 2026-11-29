@@ -9,14 +9,16 @@ import { StatusChip, type MonitorStatus } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
 import { Stepper } from "@/components/ui/controls";
 import { cn } from "@/lib/cn";
-import { ADVANCED_LIMITS, STYLE_OPTIONS, type Advanced, type CutStyle } from "@/lib/cut-styles";
+import { ADVANCED_LIMITS, CUT_SPEC, type Advanced } from "@/lib/cut-styles";
 import { ChannelAvatar } from "@/components/monitors/channel-avatar";
+import { LiveCard, LivePulse } from "@/components/monitors/live-card";
 import { SensitivitySlider } from "@/components/monitors/sensitivity-slider";
 import { Mascot } from "@/components/ui/mascot";
 
 type Monitor = {
   id: string; channelLogin: string; status: MonitorStatus; captureMode: string; detectionMode: "chat" | "audio" | "both";
   minutesMonitored: number; startedAt: string; sessionStartedAt: string; sessionMoments: number; errorMessage: string | null; moments: number; sensitivity: number; customSensitivity: boolean; avatarUrl: string | null;
+  series: number[]; thumbs: string[];
 };
 type Detection = "chat" | "audio" | "both";
 type Err = { kind: "invalid" | "limit" | "other"; text: string } | null;
@@ -52,10 +54,7 @@ export function MonitoresPanel() {
   const [monitors, setMonitors] = useState<Monitor[] | null>(null);
   const [link, setLink] = useState("");
   const [detection, setDetection] = useState<Detection>("chat");
-  // estilo do corte (substitui a página de Perfil de corte): curto/padrão/longo, formato e ajuste fino opcional
-  const [style, setStyle] = useState<CutStyle>("padrao");
-  const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
-  const [adv, setAdv] = useState<Advanced | null>(null); // null = o do estilo
+  const [adv, setAdv] = useState<Advanced | null>(null); // ajuste fino dos cortes; null = o padrão
   const [help, setHelp] = useState(false); // "Como usar o monitor", no canto do cartão
   const [err, setErr] = useState<Err>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -81,7 +80,7 @@ export function MonitoresPanel() {
   async function start(e?: React.FormEvent) {
     e?.preventDefault();
     setErr(null);
-    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection, style, aspect, ...(adv ? { advanced: adv } : {}) }) });
+    const r = await fetch("/api/monitors", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link, detection, ...(adv ? { advanced: adv } : {}) }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
       setErr({ kind: body.code === "link_invalido" || body.code === "canal_inexistente" ? "invalid" : body.code === "limite" ? "limit" : "other", text: body.error ?? "Não foi possível iniciar o monitoramento." });
@@ -156,30 +155,14 @@ export function MonitoresPanel() {
           <p className="min-w-[260px] flex-1 text-[12.5px] text-text-3">{HELP[detection]}</p>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className="text-[13px] font-semibold text-text-2">Estilo do corte</span>
-          <div role="radiogroup" aria-label="Estilo do corte" className="flex gap-1 rounded-xl bg-bg p-1">
-            {STYLE_OPTIONS.map((o) => (
-              <button key={o.v} type="button" role="radio" aria-checked={style === o.v} onClick={() => (setStyle(o.v), setAdv(null))}
-                className={cn("rounded-[9px] px-4 py-1.5 text-[13px] font-bold", style === o.v ? "bg-accent text-white" : "text-text-2 hover:text-text")}>{o.label}</button>
-            ))}
-          </div>
-          <div role="radiogroup" aria-label="Formato dos cortes" className="flex gap-1 rounded-xl bg-bg p-1">
-            {(["9:16", "16:9"] as const).map((a) => (
-              <button key={a} type="button" role="radio" aria-checked={aspect === a} onClick={() => setAspect(a)}
-                className={cn("rounded-[9px] px-3.5 py-1.5 font-mono text-[13px] font-bold", aspect === a ? "bg-surface-4 text-text" : "text-text-3 hover:text-text")}>{a}</button>
-            ))}
-          </div>
-          <p className="min-w-[200px] flex-1 text-[12.5px] text-text-3">{STYLE_OPTIONS.find((o) => o.v === style)?.sub}. Dá para trocar o formato de novo na hora de exportar.</p>
-        </div>
-        <details className="group mt-2.5 text-[13px] text-text-2">
+        <p className="mt-4 text-[12.5px] text-text-3">Cortes de até 2 minutos, em vertical ou horizontal: você escolhe depois, em Cortes.</p>
+        <details className="group mt-1.5 text-[13px] text-text-2">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-semibold hover:text-text [&::-webkit-details-marker]:hidden">
             <ChevronRight size={14} className="transition-transform group-open:rotate-90" aria-hidden /> Avançado
           </summary>
           <div className="mt-2.5 grid grid-cols-3 gap-2.5">
             {(() => {
-              const base = STYLE_OPTIONS.find((o) => o.v === style)!.spec;
-              const cur = { padBeforeS: adv?.padBeforeS ?? base.padBeforeMs / 1000, padAfterS: adv?.padAfterS ?? base.padAfterMs / 1000, minGapS: adv?.minGapS ?? base.minGapMs / 1000 };
+              const cur = { padBeforeS: adv?.padBeforeS ?? CUT_SPEC.padBeforeMs / 1000, padAfterS: adv?.padAfterS ?? CUT_SPEC.padAfterMs / 1000, minGapS: adv?.minGapS ?? CUT_SPEC.minGapMs / 1000 };
               const L = ADVANCED_LIMITS;
               const set = (patch: Advanced) => setAdv({ ...cur, ...patch });
               return (
@@ -267,7 +250,7 @@ export function MonitoresPanel() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             {active.map((m) => (
-              <div key={m.id} className="flex animate-alx-up flex-col gap-4 rounded-[18px] border border-line bg-surface p-[18px]">
+              <LiveCard key={m.id} moments={m.sessionMoments}>
                 <div className="flex items-center gap-3.5">
                   <ChannelAvatar login={m.channelLogin} url={m.avatarUrl} size={46} seed={m.moments} />
                   <div className="min-w-0 flex-1">
@@ -292,6 +275,13 @@ export function MonitoresPanel() {
                   <StatusChip status={m.status} label={m.status === "running" ? `Monitorando há ${duration(m.sessionStartedAt)}` : undefined} />
                 </div>
                 {m.errorMessage && m.status !== "running" && <p className="text-[13px] text-warning-text">{m.errorMessage}</p>}
+                {m.status === "running" && <LivePulse series={m.series} thumbs={m.thumbs} unit={m.detectionMode === "audio" ? "db" : "msgs"} channel={m.channelLogin} />}
+                {m.status === "waiting_live" && (
+                  <div className="flex flex-col items-center gap-1.5 py-1">
+                    <Mascot pose="dormindo" className="alx-sleep h-[110px] w-auto" />
+                    <p className="text-[12.5px] text-text-3">O Alxinho acorda quando a live começar.</p>
+                  </div>
+                )}
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
                     <div className="text-xs text-text-3">Cortes na sessão</div>
@@ -306,7 +296,7 @@ export function MonitoresPanel() {
                 <div className="border-t border-line pt-3.5">
                   <SensitivitySlider value={m.sensitivity} onCommit={(v) => void saveSensitivity(m.id, m.channelLogin, v)} />
                 </div>
-              </div>
+              </LiveCard>
             ))}
           </div>
         </>

@@ -5,7 +5,8 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { MemoryS3, proxyKey, thumbKey } from "@alx/storage";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleAdjust, handleApprove, handleAssetFile, handleAssetThumb, handleDeleteMoment, handleAssetUrl, handleDiscard, handleListMoments, handleRestoreMoment, handleMomentDetail } from "../lib/moments";
+import { validateProject } from "@alx/project";
+import { handleFraming, handleAdjust, handleApprove,handleAssetFile, handleAssetThumb, handleDeleteMoment, handleAssetUrl, handleDiscard, handleListMoments, handleRestoreMoment, handleMomentDetail } from "../lib/moments";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -58,6 +59,70 @@ async function seedCut(userId: string, o: { state?: string; createdOffsetSec?: n
   await pool.query("UPDATE assets SET project_id = $2 WHERE id = $1", [assetId, projectId]);
   return { monitorId, momentId, assetId, projectId };
 }
+
+const CAM = { camera: { x: 0, y: 0, w: 0.25, h: 0.25 }, action: null };
+const framing = async (userId: string, momentId: string, body: unknown) => handleFraming(await as(userId, "http://x/", post(body)), momentId, d());
+const docOf = async (projectId: string) => (await pool.query("SELECT doc FROM projects WHERE id = $1", [projectId])).rows[0].doc;
+
+describe("formato e enquadramento do corte", () => {
+  it("troca para horizontal e volta para vertical sem perder a câmera deste corte", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    expect((await framing(a, c.momentId, { aspect: "9:16", framing: CAM })).status).toBe(200);
+    expect((await docOf(c.projectId)).tracks[1].id).toBe("t_camera");
+    expect((await framing(a, c.momentId, { aspect: "16:9" })).status).toBe(200);
+    let doc = await docOf(c.projectId);
+    expect(doc.format.aspect).toBe("16:9");
+    expect(doc.tracks.some((t: any) => t.id === "t_camera")).toBe(false);
+    await framing(a, c.momentId, { aspect: "9:16" });
+    doc = await docOf(c.projectId);
+    expect(doc.tracks[1].id).toBe("t_camera");
+    expect(doc.revision).toBe(4);
+    expect(validateProject(doc).ok).toBe(true);
+    // sem "usar nos próximos", nada fica salvo no canal
+    expect((await pool.query("SELECT count(*)::int n FROM channel_framing")).rows[0].n).toBe(0);
+    expect((await pool.query("SELECT edited_at FROM projects WHERE id = $1", [c.projectId])).rows[0].edited_at).toBeNull();
+  });
+
+  it("lembrar o canal vale para os pendentes não editados do mesmo canal, e só para eles", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const [este, pendente, editado, aprovado, alheio] = [await seedCut(a), await seedCut(a), await seedCut(a), await seedCut(a, { state: "approved" }), await seedCut(b)];
+    const outroCanal = await seedCut(a);
+    await pool.query("UPDATE monitors SET channel_login = 'outro' WHERE id = $1", [outroCanal.monitorId]);
+    await pool.query("UPDATE projects SET edited_at = now() WHERE id = $1", [editado.projectId]);
+    expect((await framing(a, este.momentId, { aspect: "9:16", framing: CAM, remember: true })).status).toBe(200);
+    const comCamera = async (p: { projectId: string }) => (await docOf(p.projectId)).tracks.some((t: any) => t.id === "t_camera");
+    expect([await comCamera(este), await comCamera(pendente)]).toEqual([true, true]);
+    for (const p of [editado, aprovado, alheio, outroCanal]) expect(await comCamera(p)).toBe(false);
+    expect((await pool.query("SELECT user_id, channel_login FROM channel_framing")).rows).toEqual([{ user_id: a, channel_login: "canal" }]);
+    const det = (await (await handleMomentDetail(await as(a, "http://x/"), aprovado.momentId, d())).json()) as any;
+    expect(det.framing).toEqual(CAM); // a tela já abre com o que foi salvo para o canal
+  });
+
+  it("o detalhe traz as camadas, o formato e o tamanho da live", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await framing(a, c.momentId, { aspect: "9:16", framing: CAM });
+    const det = (await (await handleMomentDetail(await as(a, "http://x/"), c.momentId, d())).json()) as any;
+    expect(det).toMatchObject({ aspect: "9:16", source: { width: 1920, height: 1080 }, output: { width: 1080, height: 1920 }, framing: CAM });
+    expect(det.layers).toHaveLength(2);
+    expect(det.layers[1].frame.y).toBe(0);
+  });
+
+  it("recusa formato ou caixa inválidos (422), corte alheio (404) e vídeo apagado (410)", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    const c = await seedCut(a);
+    for (const body of [{}, { aspect: "1:1" }, { aspect: "9:16", framing: { camera: { x: 2, y: 0, w: 1, h: 1 }, action: null } }, { aspect: "9:16", framing: null }]) {
+      expect((await framing(a, c.momentId, body)).status, JSON.stringify(body)).toBe(422);
+    }
+    expect((await framing(b, c.momentId, { aspect: "16:9" })).status).toBe(404);
+    await pool.query("UPDATE assets SET deleted_at = now() WHERE id = $1", [c.assetId]);
+    expect((await framing(a, c.momentId, { aspect: "16:9" })).status).toBe(410);
+    expect((await docOf(c.projectId)).revision).toBe(1);
+  });
+});
 
 describe("lista de momentos", () => {
   it("devolve só os do usuário, do mais novo ao mais antigo, com assetId", async () => {
@@ -202,6 +267,20 @@ describe("aprovar, descartar e ajustar", () => {
     expect(clip.outMs).toBeGreaterThan(clip.inMs);
     expect(clip.outMs).toBeLessThanOrEqual(44000);
     expect(clip.inMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("dá para aparar quanto quiser para dentro (sobra ao menos 1 s) e a câmera acompanha", async () => {
+    const a = await seedUser(pool);
+    const c = await seedCut(a);
+    await framing(a, c.momentId, { aspect: "9:16", framing: CAM });
+    const adjust = (startAdjustMs: number, endAdjustMs: number) => as(a, "http://x/", post({ startAdjustMs, endAdjustMs })).then((r) => handleAdjust(r, c.momentId, d()));
+    await adjust(20_000, -10_000);
+    let doc = await docOf(c.projectId);
+    expect(doc.tracks.slice(0, 2).map((t: any) => [t.clips[0].inMs, t.clips[0].outMs])).toEqual([[23_200, 31_000], [23_200, 31_000]]);
+    await adjust(100_000, -100_000);
+    doc = await docOf(c.projectId);
+    expect(doc.tracks[0].clips[0].outMs - doc.tracks[0].clips[0].inMs).toBe(1000);
+    expect(validateProject(doc).ok).toBe(true);
   });
 
   it("corpo de ajuste inválido => 422", async () => {

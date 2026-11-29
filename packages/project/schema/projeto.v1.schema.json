@@ -109,6 +109,18 @@
             "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
           }
         },
+        "frame": {
+          "type": "object",
+          "description": "Lugar da camada na tela final, em frações da largura e da altura (câmera em cima, ação embaixo). Sem ele, a camada ocupa a tela toda.",
+          "required": ["x", "y", "w", "h"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "number", "minimum": -4, "maximum": 4 },
+            "y": { "type": "number", "minimum": -4, "maximum": 4 },
+            "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 8 },
+            "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 8 }
+          }
+        },
         "scale": { "type": "number", "exclusiveMinimum": 0, "default": 1 },
         "offsetX": { "type": "number", "default": 0 },
         "offsetY": { "type": "number", "default": 0 },

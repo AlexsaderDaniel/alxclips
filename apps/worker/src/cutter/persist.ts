@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import type { Pool } from "pg";
 import { priceOf, recordCost } from "@alx/costs";
+import { applyFraming, parseFraming } from "@alx/project";
 import type { S3Like } from "@alx/storage";
 import { buildProjectFromMoment } from "./project-from-moment";
 
@@ -55,18 +56,19 @@ export async function persistCut(a: PersistArgs): Promise<ExistingCut> {
   const storageKey = `cuts/${a.monitor.userId}/${assetId}.mp4`;
   await a.s3.put(storageKey, a.body);
 
-  const doc = {
-    ...buildProjectFromMoment(
-      { id: a.momentId, monitorId: a.monitor.id, channel: a.monitor.channelLogin, channelId: a.monitor.channelId, ...a.moment },
-      {
-        id: assetId, storageKey, ...a.video, marginBeforeMs: a.marginBeforeMs, marginAfterMs: a.marginAfterMs,
-        origin: a.origin, clipId: a.clipId,
-      },
-      a.profile,
-      () => new Date(a.now),
-    ),
-    id: projectId,
-  };
+  const built = buildProjectFromMoment(
+    { id: a.momentId, monitorId: a.monitor.id, channel: a.monitor.channelLogin, channelId: a.monitor.channelId, ...a.moment },
+    {
+      id: assetId, storageKey, ...a.video, marginBeforeMs: a.marginBeforeMs, marginAfterMs: a.marginAfterMs,
+      origin: a.origin, clipId: a.clipId,
+    },
+    a.profile,
+    () => new Date(a.now),
+  );
+  // câmera já marcada para este canal: o corte vertical nasce enquadrado
+  const saved = (await a.pool.query("SELECT framing FROM channel_framing WHERE user_id = $1 AND channel_login = $2", [a.monitor.userId, a.monitor.channelLogin])).rows[0];
+  const framing = saved ? parseFraming(saved.framing) : null;
+  const doc = { ...(framing && a.profile.aspect === "9:16" ? applyFraming(built, "9:16", framing) : built), id: projectId };
 
   const client = await a.pool.connect();
   try {

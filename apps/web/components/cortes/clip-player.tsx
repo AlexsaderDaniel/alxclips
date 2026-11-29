@@ -1,17 +1,23 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { Aspect } from "@alx/project";
+import type { Layer } from "@alx/project/framing";
 import { mmss } from "@/lib/gradient";
+import { LayerCanvas } from "./layer-canvas";
 
-export type PlayerHandle = { toggle: () => void; seekBy: (seconds: number) => void; seekTo: (fileSeconds: number) => void };
+export type PlayerHandle = { toggle: () => void; pause: () => void; seekBy: (seconds: number) => void; seekTo: (fileSeconds: number) => void };
 export type PlayerStatus = "loading" | "cutting" | "expired" | "gone" | "discarded" | "ok";
 
 /** Prévia do corte no formato escolhido (9:16 vertical ou 16:9 horizontal). Toca só a janela [start, end] (segundos do arquivo), então ajustar início/fim não recarrega o vídeo. */
 export function ClipPlayer({
-  ref, url, status, start, end, scene, onTime, aspect = "9:16",
+  ref, url, status, start, end, scene, onTime, aspect = "9:16", layers, output,
 }: {
   ref?: React.Ref<PlayerHandle>;
-  aspect?: "9:16" | "16:9";
+  aspect?: Aspect;
+  /** Recortes do corte (ação e câmera) e o tamanho da saída: com eles a prévia mostra o enquadramento real. */
+  layers?: Layer[];
+  output?: { width: number; height: number } | null;
   url: string | null;
   status: PlayerStatus;
   start: number;
@@ -42,7 +48,7 @@ export function ClipPlayer({
     setCur(t);
     onTime(t);
   };
-  useImperativeHandle(ref, () => ({ toggle, seekBy: (d: number) => v.current && seek(v.current.currentTime + d), seekTo: seek }));
+  useImperativeHandle(ref, () => ({ toggle, pause: () => v.current?.pause(), seekBy: (d: number) => v.current && seek(v.current.currentTime + d), seekTo: seek }));
 
   // parado: mostra o primeiro quadro da janela quando ela muda
   useEffect(() => {
@@ -76,17 +82,18 @@ export function ClipPlayer({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[18px] border border-line shadow-player ${aspect === "9:16" ? "aspect-[9/16] h-[min(640px,calc(100vh_-_416px))] min-h-[260px]" : "aspect-video w-[min(100%,calc((100vh_-_416px)*1.7778))] min-w-[300px]"}`}
-      style={{ background: scene }}
+      className={`relative overflow-hidden rounded-[18px] border border-line shadow-player ${aspect === "16:9" ? "aspect-video w-[min(100%,calc((100vh_-_460px)*1.7778))] min-w-[300px]" : "h-[min(640px,calc(100vh_-_460px))] min-h-[260px]"}`}
+      style={{ background: scene, ...(aspect === "16:9" ? {} : { aspectRatio: aspect.replace(":", " / ") }) }}
     >
       {status === "ok" && url && (
         <>
           <video
             ref={v} src={url} preload="auto" playsInline aria-label="Prévia do corte"
-            className="absolute inset-0 h-full w-full object-cover"
+            className={`absolute inset-0 h-full w-full object-cover ${layers?.length && output ? "opacity-0" : ""}`}
             onLoadedMetadata={(e) => { e.currentTarget.currentTime = win.current.start; }}
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
           />
+          {layers && layers.length > 0 && output && <LayerCanvas video={v} layers={layers} output={output} className="pointer-events-none absolute inset-0 h-full w-full" />}
           <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-bg/70 px-[9px] py-[3px] text-[11.5px] font-bold">
             <span className="h-1.5 w-1.5 rounded-full bg-[#d6d8de]" />Prévia da IA
           </div>

@@ -1,4 +1,5 @@
-import type { CaptionClip, MediaClip, Project, TextClip, TextStyle } from "@alx/project";
+import type { Asset, CaptionClip, MediaClip, Project, TextClip, TextStyle } from "@alx/project";
+import { toPlacement, type Size } from "./placement";
 import type { OpenReelProject, OrClip, OrMediaItem, OrSubtitle, OrTextClip, OrTrack, OrTransform } from "./types";
 
 const sec = (ms: number) => ms / 1000;
@@ -11,11 +12,13 @@ const baseTransform = (): OrTransform => ({
   opacity: 1,
 });
 
-function mediaClip(c: MediaClip, trackId: string): OrClip {
+function mediaClip(c: MediaClip, trackId: string, asset: Asset | undefined, out: Size): OrClip {
   const t = baseTransform();
   t.fitMode = c.transform?.fit ?? "cover";
   const crop = c.transform?.crop;
   if (crop) t.crop = { x: crop.x, y: crop.y, width: crop.w, height: crop.h };
+  const frame = c.transform?.frame;
+  if (frame && asset?.width && asset.height) Object.assign(t, toPlacement(frame, crop ?? { x: 0, y: 0, w: 1, h: 1 }, { width: asset.width, height: asset.height }, out));
   const speed = c.speed ?? 1;
   return {
     id: c.id,
@@ -127,7 +130,7 @@ export function toOpenReel(p: Project): OpenReelProject {
     const clips: OrClip[] = [];
     for (const c of t.clips) {
       if (c.type === "media") {
-        clips.push(mediaClip(c, t.id));
+        clips.push(mediaClip(c, t.id, p.assets.find((a) => a.id === c.assetId), p.format));
         end = Math.max(end, sec(c.startMs + Math.round((c.outMs - c.inMs) / (c.speed ?? 1))));
       } else if (c.type === "text") {
         texts.push(textClip(c, t.id, H));
