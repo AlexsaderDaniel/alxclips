@@ -19,7 +19,7 @@ export type HealthDeps = {
   storagePing: () => Promise<unknown>;
   disk: () => Promise<{ free: number; total: number }>;
   memory: () => { free: number; total: number };
-  /** Pasta das cópias do banco (BACKUP_DIR); sem ela não há cópia automática para mostrar. */
+  /** Pasta das cópias do banco; sem ela (ou se não existir) não há cópia automática para mostrar. */
   backupDir?: string;
   timeoutMs?: number;
 };
@@ -49,11 +49,17 @@ const space = (free: number, total: number, warn: number, down: number): Result 
 
 async function backup(dir: string | undefined): Promise<Result> {
   if (!dir) return { state: "down", detail: "Ainda não há cópia de segurança automática." };
-  const files = await readdir(dir);
-  const times = await Promise.all(files.map(async (f) => (await stat(join(dir, f))).mtimeMs));
-  if (!times.length) return { state: "down", detail: "A pasta das cópias está vazia." };
+  const files = await readdir(dir).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  });
+  if (!files) return { state: "down", detail: "Ainda não há cópia de segurança automática." };
+  // só arquivos prontos (scripts/vps/backup.sh renomeia para .dump depois de conferir); só olha a data, não lê o conteúdo
+  const times = await Promise.all(files.filter((f) => f.endsWith(".dump")).map(async (f) => (await stat(join(dir, f))).mtimeMs));
+  if (!times.length) return { state: "down", detail: "Nenhuma cópia pronta ainda." };
   const age = Date.now() - Math.max(...times);
-  return { state: age > 48 * 3600_000 ? "warn" : "ok", detail: `Última cópia há ${ago(age)}.` };
+  // a cópia é diária: passou de 30 h, uma falhou
+  return { state: age > 30 * 3600_000 ? "warn" : "ok", detail: `Última cópia do banco há ${ago(age)}.` };
 }
 
 export function checkHealth(d: HealthDeps): Promise<HealthCheck[]> {
@@ -115,6 +121,6 @@ export function healthDeps(pool: Pool): HealthDeps {
       return { free: s.bavail * s.bsize, total: s.blocks * s.bsize };
     },
     memory: () => ({ free: freemem(), total: totalmem() }),
-    backupDir: process.env.BACKUP_DIR || undefined,
+    backupDir: process.env.BACKUP_DIR || "/var/backups/alxclips", // a mesma pasta do scripts/vps/backup.sh
   };
 }

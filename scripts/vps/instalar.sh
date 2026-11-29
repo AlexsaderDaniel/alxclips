@@ -49,3 +49,6 @@ servico realtime apps/realtime "$tsx"
 systemctl daemon-reload
 systemctl enable -q alx-web alx-worker alx-realtime
 systemctl restart alx-web alx-worker alx-realtime
+
+# cópia diária do banco
+sh scripts/vps/agendar-backup.sh
