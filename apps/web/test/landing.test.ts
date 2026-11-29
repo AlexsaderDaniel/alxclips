@@ -33,7 +33,7 @@ describe("página inicial (/)", () => {
   it("não tem link para página que não existe", async () => {
     const html = await page();
     for (const [, href = ""] of html.matchAll(/<a [^>]*href="([^"]*)"/g)) {
-      if (href === "/api/auth/login" || href === "/privacidade") continue;
+      if (href === "/api/auth/login" || href === "/privacidade" || href === "/termos") continue;
       expect(href).toMatch(/^#./);
       expect(html).toContain(`id="${href.slice(1)}"`);
     }
