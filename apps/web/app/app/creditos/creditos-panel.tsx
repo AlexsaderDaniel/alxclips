@@ -15,7 +15,7 @@ type Ledger = {
 
 const TITLE: Record<string, string> = {
   admin_grant: "Ajuste do administrador", purchase: "Compra de créditos", plan_grant: "Créditos do plano", monitor_overage: "Monitoramento excedente",
-  render: "Exportação", tts: "Narração", stt: "Legendas", ai_video: "Vídeo de IA", refund: "Estorno", adjustment: "Ajuste",
+  plan_expire: "Créditos do plano que venceram", render: "Exportação", tts: "Voz IA", stt: "Legendas", ai_video: "Vídeo de IA", refund: "Estorno", adjustment: "Ajuste",
 };
 const pt = (n: number) => n.toLocaleString("pt-BR");
 const when = (ts: number) => new Date(ts).toLocaleString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(".", "").replace(",", " ·");

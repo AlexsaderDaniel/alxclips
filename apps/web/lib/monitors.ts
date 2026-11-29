@@ -28,6 +28,7 @@ const LIMIT_DETAIL: Record<string, string> = {
   ja_monitorando: "Você já está monitorando esse canal.",
   plan_ended: "Seu teste ou assinatura terminou. Veja a tela Planos.",
   no_hours: "As horas do seu plano neste ciclo acabaram.",
+  storage_full: "O armazenamento do seu plano está cheio. Exclua cortes ou espere os prazos.",
   paused: "Monitoramento pausado por limite de custo. Fale com o administrador.",
 };
 

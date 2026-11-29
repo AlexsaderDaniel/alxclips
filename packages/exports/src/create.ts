@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
-import { creditsFor, debit, InsufficientCreditsError } from "@alx/credits";
+import { creditsFor, debit, InsufficientCreditsError, planState, storageLeft } from "@alx/credits";
 import { validateProject, type Aspect, type ExportQuality } from "@alx/project";
 import { projectDurationMs } from "@alx/render";
 import type { S3Like } from "@alx/storage";
@@ -20,7 +20,7 @@ export type CreateExportResult =
   | { ok: true; exportId: string; estimateCredits: number; state: string; duplicate: boolean }
   | {
       ok: false;
-      error: "not_found" | "invalid" | "aspect_mismatch" | "empty" | "insufficient_credits" | "suspended" | "paused" | "queue_unavailable";
+      error: "not_found" | "invalid" | "aspect_mismatch" | "empty" | "insufficient_credits" | "suspended" | "paused" | "queue_unavailable" | "plan_ended" | "plan_format" | "storage_full";
       detail?: string;
     };
 
@@ -69,17 +69,26 @@ async function create(d: ExportDeps, userId: string, projectId: string, aspect: 
 
   const durationMs = projectDurationMs(doc);
   if (durationMs <= 0) return { ok: false, error: "empty" };
-  const estimateCredits = creditsFor("render", { seconds: durationMs / 1000 });
+  const plan = (await planState(pool, userId))!;
+  const legacy = plan.kind === "legacy";
+  const estimateCredits = creditsFor("render", { seconds: durationMs / 1000, fps: legacy ? undefined : doc.format.fps });
 
   const existing = (
     await pool.query(
       `SELECT e.id, e.state FROM exports e JOIN jobs j ON j.id = e.job_id
-       WHERE e.project_id = $1 AND e.project_revision = $2 AND e.aspect = $3 AND COALESCE(j.payload->>'quality', 'equilibrada') = $4 AND e.state IN ('queued','rendering','done')
+       WHERE e.project_id = $1 AND e.project_revision = $2 AND e.aspect = $3 AND COALESCE(j.payload->>'quality', 'equilibrada') = $4 AND e.state IN ('queued','rendering','done') AND e.deleted_at IS NULL AND (e.expires_at IS NULL OR e.expires_at > now())
        ORDER BY e.created_at DESC LIMIT 1`,
       [projectId, row.revision, aspect, quality],
     )
   ).rows[0];
   if (existing) return { ok: true, exportId: existing.id, estimateCredits, state: existing.state, duplicate: true };
+
+  if (!legacy) {
+    if (plan.ended) return { ok: false, error: "plan_ended" };
+    const shortSide = Math.min(doc.format.width, doc.format.height);
+    if (shortSide > 1080 || (plan.maxFps !== null && doc.format.fps > plan.maxFps)) return { ok: false, error: "plan_format" };
+    if (storageLeft(plan) <= 0) return { ok: false, error: "storage_full" };
+  }
 
   const exportId = randomUUID();
   const jobId = randomUUID();

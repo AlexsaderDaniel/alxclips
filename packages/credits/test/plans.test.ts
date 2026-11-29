@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { migrate, saveConnection } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { recordCost } from "../../costs/src/index";
-import { cancelPlan, checkMonitorStart, cycleOf, debit, getBalance, grant, planState, setPlan, syncPlanCredits } from "../src/index";
+import { cancelPlan, checkMonitorStart, creditsFor, monitorBlock, cycleOf, debit, getBalance, grant, planState, setPlan, syncPlanCredits } from "../src/index";
 
 let pool: Pool;
 beforeAll(async () => {
@@ -140,5 +140,30 @@ describe("ligar monitor com plano", () => {
     expect(await checkMonitorStart(pool, u, days(31))).toEqual({ ok: false, reason: "max_concurrent" });
     await cancelPlan(pool, u, days(31));
     expect(await checkMonitorStart(pool, u, days(62))).toEqual({ ok: false, reason: "plan_ended" });
+  });
+});
+
+describe("preços e armazenamento", () => {
+  it("exportar a 60 fps custa o dobro; a voz custa 1 crédito a cada 100 letras", () => {
+    expect(creditsFor("render", { seconds: 44, fps: 30 })).toBe(5);
+    expect(creditsFor("render", { seconds: 44, fps: 60 })).toBe(10);
+    expect(creditsFor("tts", { chars: 1 })).toBe(1);
+    expect(creditsFor("tts", { chars: 100 })).toBe(1);
+    expect(creditsFor("tts", { chars: 101 })).toBe(2);
+  });
+
+  it("armazenamento cheio bloqueia o monitor; arquivo apagado ou vencido não conta; conta antiga não é barrada", async () => {
+    const u = await seedUser(pool);
+    const old = await seedUser(pool);
+    await setPlan(pool, u, "starter", T0);
+    const file = (user: string, bytes: number, key: string, expiresAt: Date | null = null) =>
+      pool.query("INSERT INTO assets (user_id, kind, origin, storage_key, size_bytes, expires_at) VALUES ($1,'video','upload',$2,$3,$4)", [user, key, bytes, expiresAt]);
+    await file(u, 4 * 1024 ** 3, `${u}/vencido`, days(0));
+    expect((await planState(pool, u, days(1)))!.storageUsedBytes).toBe(0);
+    await file(u, 4 * 1024 ** 3, `${u}/cheio`);
+    await file(old, 90 * 1024 ** 3, `${old}/cheio`);
+    expect(monitorBlock((await planState(pool, u, days(1)))!)).toBe("storage_full");
+    expect(await checkMonitorStart(pool, u, days(1))).toEqual({ ok: false, reason: "storage_full" });
+    expect(await checkMonitorStart(pool, old, days(1))).toEqual({ ok: true, billing: "included" });
   });
 });

@@ -12,6 +12,9 @@ const ERRORS: Record<string, { status: number; text: string }> = {
   aspect_mismatch: { status: 422, text: "O formato escolhido é diferente do formato do projeto." },
   insufficient_credits: { status: 402, text: "Créditos insuficientes para exportar." },
   suspended: { status: 403, text: "Sua conta está suspensa." },
+  plan_ended: { status: 403, text: "Seu teste ou assinatura terminou, então não dá para exportar. Veja a tela Planos." },
+  plan_format: { status: 403, text: "Seu plano não exporta nesse formato. Troque para 30 fps (ou 1080p) no botão Resolução." },
+  storage_full: { status: 403, text: "O armazenamento do seu plano está cheio. Exclua cortes ou espere os prazos." },
   paused: { status: 403, text: "Exportações pausadas por limite de custo. Fale com o administrador." },
   queue_unavailable: { status: 503, text: "A fila de exportação está indisponível agora. Seus créditos foram devolvidos; tente de novo." },
 };

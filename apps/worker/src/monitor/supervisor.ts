@@ -27,6 +27,7 @@ const MAX_TRIALS_RECORDING = 3;
 const BLOCK_MESSAGES: Record<MonitorBlock, string> = {
   plan_ended: "Seu teste ou assinatura terminou, então o monitor parou.",
   no_hours: "As horas do plano neste ciclo acabaram, então o monitor parou.",
+  storage_full: "O armazenamento do plano encheu, então o monitor parou. Exclua cortes ou espere os prazos e retome.",
 };
 const QUEUE_PLAN = "Na fila: seu plano já está gravando o máximo de canais ao mesmo tempo. Começa sozinho quando abrir vaga.";
 const QUEUE_TRIAL = "Na fila: há muitos testes gravando agora. Começa sozinho quando abrir vaga.";

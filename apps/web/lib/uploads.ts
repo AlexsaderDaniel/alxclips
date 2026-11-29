@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { planState, storageLeft } from "@alx/credits";
 import type { S3Like } from "@alx/storage";
 import { guard, isUuid, json } from "./http";
 import { requireUser } from "./session";
@@ -51,6 +52,9 @@ export function handleUploadAsset(req: Request, projectId: string, d: UploadDeps
     const body = new Uint8Array(await req.arrayBuffer());
     if (!body.length) return json(422, { error: "O arquivo está vazio." });
     if (body.length > max) return json(413, { error: `O arquivo passa do limite de ${Math.round(max / 1024 / 1024)} MB.` });
+
+    const plan = await planState(d.pool, s.userId);
+    if (plan && body.length > storageLeft(plan)) return json(413, { error: "Não cabe no armazenamento do seu plano. Exclua cortes ou espere os prazos." });
 
     const { base, ext } = safeName(q.get("name") ?? "", mime);
     const key = `uploads/${s.userId}/${base}-${id.slice(0, 8)}.${ext}`;

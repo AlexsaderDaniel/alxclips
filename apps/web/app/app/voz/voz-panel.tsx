@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Download, Play, Square, Trash2 } from "lucide-react";
+import { creditsFor } from "@alx/credits";
+import { useMe } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -15,6 +17,7 @@ type Made = { id: number; text: string; voiceLabel: string; durationMs: number; 
 export function VozPanel() {
   const router = useRouter();
   const toast = useToast();
+  const { me, refresh } = useMe();
   const [text, setText] = useState("");
   const [voice, setVoice] = useState(VOICES[0]!.id);
   const [busy, setBusy] = useState(false);
@@ -50,6 +53,7 @@ export function VozPanel() {
       urls.current.push(url);
       const made: Made = { id: ++seq.current, text: text.trim(), voiceLabel: VOICES.find((v) => v.id === voice)?.label ?? voice, durationMs, blob, url, name: voiceFileName() };
       setList((l) => [made, ...l]);
+      refresh(); // saldo na barra lateral
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível gerar a voz.");
     } finally {
@@ -111,6 +115,9 @@ export function VozPanel() {
             {busy ? "Gerando a voz…" : "Gerar voz"}
           </Button>
           {busy && <span className="text-[13px] text-text-3">Costuma levar alguns segundos.</span>}
+          {!busy && me && me.plan.kind !== "legacy" && text.trim() !== "" && (
+            <span className="text-[13px] text-text-3">Custa {creditsFor("tts", { chars: text.trim().length })} de {me.credits} créditos.</span>
+          )}
         </div>
       </div>
 

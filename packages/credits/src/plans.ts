@@ -19,15 +19,23 @@ export type PlanState = {
   maxFps: number | null;
   storageGb: number;
   cycleCredits: number | null;
+  /** Arquivos que ainda existem (cortes, envios e exportados); a cópia leve da prévia não conta. */
+  storageUsedBytes: number;
 };
 
-export type MonitorBlock = "plan_ended" | "no_hours";
+/** Quanto ainda cabe no armazenamento do plano. Contas antigas não têm bloqueio. */
+export function storageLeft(s: PlanState): number {
+  return s.kind === "legacy" ? Infinity : s.storageGb * 1024 ** 3 - s.storageUsedBytes;
+}
+
+export type MonitorBlock = "plan_ended" | "no_hours" | "storage_full";
 
 /** Por que um plano com ciclo não pode gravar agora (null = pode). Contas antigas não passam por aqui. */
 export function monitorBlock(s: PlanState): MonitorBlock | null {
   if (s.kind === "legacy") return null;
   if (s.ended) return "plan_ended";
-  return s.usedMinutes >= s.includedMinutes ? "no_hours" : null;
+  if (s.usedMinutes >= s.includedMinutes) return "no_hours";
+  return storageLeft(s) <= 0 ? "storage_full" : null;
 }
 
 function addMonths(d: Date, months: number): Date {
@@ -66,7 +74,13 @@ export async function planState(db: Queryable, userId: string, now: Date = new D
     );
     usedMinutes = Math.round(u.rows[0].h * 60);
   }
+  const files = await db.query(
+    `SELECT (SELECT COALESCE(SUM(size_bytes),0) FROM assets WHERE user_id = $1 AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at > $2))::float8
+          + (SELECT COALESCE(SUM(size_bytes),0) FROM exports WHERE user_id = $1 AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at > $2))::float8 AS b`,
+    [userId, now],
+  );
   return {
+    storageUsedBytes: files.rows[0].b,
     planId: r.id, name: r.name, kind: r.kind,
     ended: !legacy && endsAt !== null && endsAt <= now,
     endsAt, cycle, usedMinutes,

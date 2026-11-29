@@ -1,6 +1,10 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { migrate } from "@alx/db";
+import { resetTestDb, seedUser } from "@alx/db/testing";
+import { getBalance, setPlan } from "@alx/credits";
 import { cleanText, MAX_CHARS, VOICES, wavDurationMs } from "../lib/voice-options";
 import { handleVoice, localPython, localSynth } from "../lib/voice";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
@@ -25,6 +29,17 @@ function fakeWav(sec: number, rate = 24000): Buffer {
   h.writeUInt32LE(data.length, 40);
   return Buffer.concat([h, data]);
 }
+
+let pool: Pool;
+let account: string; // conta antiga (beta): voz sem cobrança
+beforeAll(async () => {
+  pool = await resetTestDb();
+  await migrate(pool);
+  account = await seedUser(pool);
+});
+afterAll(async () => {
+  await pool.end();
+});
 
 describe("texto da voz", () => {
   it("cleanText tira espaços e caracteres de controle e recusa vazio ou longo demais", () => {
@@ -53,35 +68,35 @@ describe("texto da voz", () => {
 });
 
 describe("POST /api/voice", () => {
-  const req = async (body: unknown, logged = true) => {
+  const req = async (body: unknown, logged = true, userId = account) => {
     const headers: Record<string, string> = { "content-type": "application/json" };
-    if (logged) headers.cookie = `${SESSION_COOKIE}=${await sealSession({ userId: "11111111-1111-4111-8111-111111111111", role: "user" }, SECRET)}`;
+    if (logged) headers.cookie = `${SESSION_COOKIE}=${await sealSession({ userId, role: "user" }, SECRET)}`;
     return new Request("http://x/api/voice", { method: "POST", headers, body: JSON.stringify(body) });
   };
   const ok = async (text: string, voice: string) => (calls.push([text, voice]), fakeWav(2));
   const calls: [string, string][] = [];
 
   it("devolve o áudio em WAV com a duração; usa a voz pedida (padrão: a primeira)", async () => {
-    const res = await handleVoice(await req({ text: "  Olá, mundo!  ", voice: "pt_BR-faber-medium" }), { secret: SECRET, synth: ok });
+    const res = await handleVoice(await req({ text: "  Olá, mundo!  ", voice: "pt_BR-faber-medium" }), { secret: SECRET, pool, synth: ok });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("audio/wav");
     expect(res.headers.get("x-duration-ms")).toBe("2000");
     expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(44);
-    await handleVoice(await req({ text: "Sem voz" }), { secret: SECRET, synth: ok });
+    await handleVoice(await req({ text: "Sem voz" }), { secret: SECRET, pool, synth: ok });
     expect(calls).toEqual([["Olá, mundo!", "pt_BR-faber-medium"], ["Sem voz", VOICES[0]!.id]]);
   });
 
   it("sem sessão => 401; texto vazio, longo ou voz desconhecida => 422 sem chamar a voz", async () => {
     const before = calls.length;
-    expect((await handleVoice(await req({ text: "oi" }, false), { secret: SECRET, synth: ok })).status).toBe(401);
-    expect((await handleVoice(await req({ text: "" }), { secret: SECRET, synth: ok })).status).toBe(422);
-    expect((await handleVoice(await req({ text: "a".repeat(MAX_CHARS + 1) }), { secret: SECRET, synth: ok })).status).toBe(422);
-    expect((await handleVoice(await req({ text: "oi", voice: "rm -rf" }), { secret: SECRET, synth: ok })).status).toBe(422);
+    expect((await handleVoice(await req({ text: "oi" }, false), { secret: SECRET, pool, synth: ok })).status).toBe(401);
+    expect((await handleVoice(await req({ text: "" }), { secret: SECRET, pool, synth: ok })).status).toBe(422);
+    expect((await handleVoice(await req({ text: "a".repeat(MAX_CHARS + 1) }), { secret: SECRET, pool, synth: ok })).status).toBe(422);
+    expect((await handleVoice(await req({ text: "oi", voice: "rm -rf" }), { secret: SECRET, pool, synth: ok })).status).toBe(422);
     expect(calls).toHaveLength(before);
   });
 
   it("se a voz falha (programa ausente, erro), responde 503 com mensagem em português", async () => {
-    const res = await handleVoice(await req({ text: "oi" }), { secret: SECRET, synth: async () => { throw new Error("python: not found"); } });
+    const res = await handleVoice(await req({ text: "oi" }), { secret: SECRET, pool, synth: async () => { throw new Error("python: not found"); } });
     expect(res.status).toBe(503);
     expect((await res.json()).error).toMatch(/voz/i);
   });
@@ -102,4 +117,32 @@ describe("voz local de verdade (Piper e Kokoro), só se estiver instalada", () =
       expect(wavDurationMs(wav), id).toBeGreaterThan(800);
     }
   }, 90_000);
+});
+
+describe("Voz IA nos planos", () => {
+  const ask = async (userId: string, letters: number, synth = async () => fakeWav(1)) => {
+    const headers = { "content-type": "application/json", cookie: `${SESSION_COOKIE}=${await sealSession({ userId, role: "user" }, SECRET)}` };
+    const res = await handleVoice(new Request("http://x/api/voice", { method: "POST", headers, body: JSON.stringify({ text: "a".repeat(letters) }) }), { secret: SECRET, pool, synth });
+    return res.status;
+  };
+
+  it("cobra 1 crédito a cada 100 letras e devolve se a voz falhar", async () => {
+    const u = await seedUser(pool);
+    await setPlan(pool, u, "starter");
+    expect(await ask(u, 250)).toBe(200);
+    expect(await getBalance(pool, u)).toBe(207);
+    expect(await ask(u, 250, async () => { throw new Error("caiu"); })).toBe(503);
+    expect(await getBalance(pool, u)).toBe(207);
+  });
+
+  it("sem créditos ou com o plano encerrado, não gera", async () => {
+    let calls = 0;
+    const synth = async () => (calls++, fakeWav(1));
+    const broke = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = 'starter', plan_started_at = now() WHERE id = $1", [broke]);
+    expect(await ask(broke, 50, synth)).toBe(402);
+    await pool.query("UPDATE users SET plan_ends_at = now() - interval '1 second' WHERE id = $1", [broke]);
+    expect(await ask(broke, 50, synth)).toBe(403);
+    expect(calls).toBe(0);
+  });
 });

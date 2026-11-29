@@ -102,3 +102,20 @@ describe("subir mídia para o projeto (importar no editor)", () => {
     expect((await upload(u, p, { id: theirs.id })).res.status).toBe(409);
   });
 });
+
+describe("armazenamento do plano", () => {
+  it("recusa o envio que passa da cota", async () => {
+    const userId = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = 'starter', plan_started_at = now() WHERE id = $1", [userId]);
+    const projectId = randomUUID();
+    await pool.query("INSERT INTO projects (id, user_id, title, schema_version, revision, doc) VALUES ($1,$2,'t','1.0.0',1,'{}')", [projectId, userId]);
+    await pool.query("INSERT INTO assets (user_id, kind, origin, storage_key, size_bytes) VALUES ($1,'video','upload',$2,$3)", [userId, `${userId}/x`, 4 * 1024 ** 3 - 2]);
+    const cookie = `${SESSION_COOKIE}=${await sealSession({ userId, role: "user" }, SECRET)}`;
+    const res = await handleUploadAsset(
+      new Request(`http://x/?id=${randomUUID()}&name=a.mp3`, { method: "POST", headers: { cookie, "content-type": "audio/mpeg" }, body: new Blob(["abc"]) }),
+      projectId, { pool, s3: new MemoryS3(), secret: SECRET },
+    );
+    expect(res.status).toBe(413);
+    expect(((await res.json()) as { error: string }).error).toContain("armazenamento");
+  });
+});

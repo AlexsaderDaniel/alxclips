@@ -11,8 +11,12 @@ export type Me = {
   login: string;
   role: "user" | "admin";
   credits: number;
-  plan: { id: string; name: string; includedHours: number; maxConcurrentMonitors: number; maxAutoCutsPerHour: number | null };
+  plan: {
+    id: string; name: string; kind: "legacy" | "trial" | "paid"; ended: boolean; endsAt: number | null; renewsAt: number | null;
+    includedHours: number; maxConcurrentMonitors: number; maxRecording: number | null; maxAutoCutsPerHour: number | null; maxFps: number | null; storageGb: number;
+  };
   usedHours: number;
+  storageUsedGb: number;
   pendingMoments: number;
   activeMonitors: number;
 };

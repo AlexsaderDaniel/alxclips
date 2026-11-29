@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { getBalance, minutesUsedThisMonth } from "@alx/credits";
+import { getBalance, planState } from "@alx/credits";
 import { guard, json } from "./http";
 import { requireUser } from "./session";
 
@@ -9,9 +9,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
     const s = await requireUser(req, d.secret);
     const u = (
       await d.pool.query(
-        `SELECT u.twitch_login, u.role, p.id AS plan_id, p.name AS plan_name, p.included_monitor_minutes,
-                p.max_concurrent_monitors, p.max_auto_cuts_per_hour
-         FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
+        `SELECT u.twitch_login, u.role, p.max_auto_cuts_per_hour FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
         [s.userId],
       )
     ).rows[0];
@@ -28,19 +26,27 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
         [s.userId],
       )
     ).rows[0].n;
-    const minutes = await minutesUsedThisMonth(d.pool, s.userId, new Date());
+    const plan = (await planState(d.pool, s.userId))!;
     return json(200, {
       login: u.twitch_login,
       role: u.role,
       credits: await getBalance(d.pool, s.userId),
       plan: {
-        id: u.plan_id,
-        name: u.plan_name,
-        includedHours: Math.round(u.included_monitor_minutes / 60),
-        maxConcurrentMonitors: u.max_concurrent_monitors,
+        id: plan.planId,
+        name: plan.name,
+        kind: plan.kind,
+        ended: plan.ended,
+        endsAt: plan.endsAt?.getTime() ?? null,
+        renewsAt: plan.kind === "paid" && !plan.endsAt ? (plan.cycle?.end.getTime() ?? null) : null,
+        includedHours: Math.round(plan.includedMinutes / 60),
+        maxConcurrentMonitors: plan.maxChannels,
+        maxRecording: plan.maxRecording,
         maxAutoCutsPerHour: u.max_auto_cuts_per_hour,
+        maxFps: plan.maxFps,
+        storageGb: plan.storageGb,
       },
-      usedHours: Math.round((minutes / 60) * 10) / 10,
+      usedHours: Math.round((plan.usedMinutes / 60) * 10) / 10,
+      storageUsedGb: Math.round((plan.storageUsedBytes / 1024 ** 3) * 10) / 10,
       pendingMoments: pending,
       activeMonitors: active,
     });

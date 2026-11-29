@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { creditsFor, getBalance, grant } from "@alx/credits";
+import { creditsFor, getBalance, grant, setPlan } from "@alx/credits";
 import type { Project } from "@alx/project";
 import { MemoryS3 } from "@alx/storage";
 import example from "../../project/test/fixtures/exemplo-corte.v1.json";
@@ -254,5 +254,39 @@ describe("status e download", () => {
     expect(await exportDownload(pool, e.s3, e.userId, r.exportId)).toEqual({ url: `memory://exports/${r.exportId}.mp4?ttl=600` });
     expect(await exportDownload(pool, e.s3, other, r.exportId)).toEqual({ error: "not_found" });
     expect(await exportDownload(pool, e.s3, e.userId, "nao-uuid")).toEqual({ error: "not_found" });
+  });
+});
+
+describe("limites do plano na exportação", () => {
+  const fps = (projectId: string, value: number) => pool.query("UPDATE projects SET doc = jsonb_set(doc, '{format,fps}', to_jsonb($2::int)) WHERE id = $1", [projectId, value]);
+
+  it("Starter não exporta a 60 fps; a 30 fps paga o preço normal", async () => {
+    const e = await seed(0);
+    await setPlan(pool, e.userId, "starter");
+    await fps(e.projectId, 60);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ ok: false, error: "plan_format" });
+    await fps(e.projectId, 30);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ ok: true, estimateCredits: 4 });
+    expect(await getBalance(pool, e.userId)).toBe(206);
+  });
+
+  it("Pro exporta a 60 fps pagando o dobro; conta antiga paga o de sempre", async () => {
+    const pro = await seed(0);
+    await setPlan(pool, pro.userId, "pro");
+    await fps(pro.projectId, 60);
+    expect(await createExport(pro.deps, pro.userId, pro.projectId, "9:16")).toMatchObject({ ok: true, estimateCredits: 8 });
+    const old = await seed();
+    await fps(old.projectId, 60);
+    expect(await createExport(old.deps, old.userId, old.projectId, "9:16")).toMatchObject({ ok: true, estimateCredits: 4 });
+  });
+
+  it("plano encerrado ou armazenamento cheio não exporta e não cobra", async () => {
+    const e = await seed();
+    await pool.query("UPDATE users SET plan_id = 'starter', plan_started_at = now() - interval '40 days', plan_ends_at = now() - interval '1 day' WHERE id = $1", [e.userId]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ ok: false, error: "plan_ended" });
+    await pool.query("UPDATE users SET plan_ends_at = NULL WHERE id = $1", [e.userId]);
+    await pool.query("UPDATE assets SET size_bytes = $2 WHERE user_id = $1", [e.userId, 4 * 1024 ** 3]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ ok: false, error: "storage_full" });
+    expect(await getBalance(pool, e.userId)).toBe(100);
   });
 });

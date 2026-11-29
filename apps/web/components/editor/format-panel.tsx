@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Aspect, ExportQuality, Format } from "@alx/project";
+import { useMe } from "@/components/app-shell";
 import { cn } from "@/lib/cn";
 import { ASPECT_OPTIONS, currentChoice, FPS_OPTIONS, formatFrom, formatSummary, QUALITY_OPTIONS, readQuality, RESOLUTION_OPTIONS, sameFormat, writeQuality } from "@/lib/export-format";
 
-const Chip = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) => (
-  <button type="button" role="radio" aria-checked={on} onClick={onClick}
-    className={cn("rounded-lg border px-3 py-1.5 text-[13px] font-bold", on ? "border-accent bg-accent/15 text-text" : "border-line bg-surface text-text-2 hover:bg-surface-3")}>
+const Chip = ({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }) => (
+  <button type="button" role="radio" aria-checked={on} onClick={onClick} disabled={disabled}
+    className={cn("rounded-lg border px-3 py-1.5 text-[13px] font-bold disabled:cursor-not-allowed disabled:opacity-40", on ? "border-accent bg-accent/15 text-text" : "border-line bg-surface text-text-2 hover:bg-surface-3")}>
     {children}
   </button>
 );
@@ -53,6 +54,7 @@ function useSpot(getDoc: () => Document | null): { mode: "wait" | "slot" | "head
 export function FormatPanel({ format, onApply, getDoc, toggleRef }: { format: Format; onApply: (f: Format) => Promise<void>; getDoc: () => Document | null; toggleRef: React.MutableRefObject<(() => void) | null> }) {
   const [open, setOpen] = useState(false);
   const { mode, spot } = useSpot(getDoc);
+  const maxFps = useMe().me?.plan.maxFps ?? null; // o servidor também recusa a exportação acima do plano
   toggleRef.current = () => setOpen((o) => !o);
   useEffect(() => getDoc()?.querySelector(".alx-format-btn")?.setAttribute("aria-expanded", String(open)), [open, getDoc, mode]);
   const [busy, setBusy] = useState(false);
@@ -129,8 +131,9 @@ export function FormatPanel({ format, onApply, getDoc, toggleRef }: { format: Fo
 
           <Label>Quadros por segundo</Label>
           <div className="flex gap-1.5" role="radiogroup" aria-label="Quadros por segundo">
-            {FPS_OPTIONS.map((f) => <Chip key={f} on={fps === f} onClick={() => setFps(f)}>{f} fps</Chip>)}
+            {FPS_OPTIONS.map((f) => <Chip key={f} on={fps === f} onClick={() => setFps(f)} disabled={maxFps !== null && f > maxFps}>{f} fps</Chip>)}
           </div>
+          {maxFps !== null && maxFps < 60 && <p className="mt-1.5 text-[12px] text-text-3">Seu plano exporta em até {maxFps} fps.</p>}
 
           <button type="button" onClick={apply} disabled={!changed || busy}
             className="mt-4 w-full rounded-xl bg-accent px-4 py-2.5 font-extrabold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50">
@@ -141,7 +144,7 @@ export function FormatPanel({ format, onApply, getDoc, toggleRef }: { format: Fo
             <div className="flex gap-1.5" role="radiogroup" aria-label="Qualidade da exportação">
               {QUALITY_OPTIONS.map((o) => <Chip key={o.v} on={quality === o.v} onClick={() => { setQuality(o.v); writeQuality(o.v); }}>{o.label}</Chip>)}
             </div>
-            <p className="mt-2 text-[12px] text-text-3">{QUALITY_OPTIONS.find((o) => o.v === quality)?.sub}. Vale na próxima exportação e não muda o custo em créditos.</p>
+            <p className="mt-2 text-[12px] text-text-3">{QUALITY_OPTIONS.find((o) => o.v === quality)?.sub}. Vale na próxima exportação; a qualidade não muda o custo em créditos.</p>
           </div>
         </div>
       )}

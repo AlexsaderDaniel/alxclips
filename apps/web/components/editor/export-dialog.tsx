@@ -4,6 +4,7 @@ import Link from "next/link";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { creditsFor } from "@alx/credits";
 import { clipEndMs, type Project } from "@alx/project";
+import { useMe } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
@@ -37,6 +38,8 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
   projectId: string; name: string; getProject: () => Project; waitSaved: () => Promise<void>; balance: number | null; onSpent: () => void;
 }>(function ExportDialog({ projectId, name, getProject, waitSaved, balance, onSpent }, ref) {
   const toast = useToast();
+  const { me } = useMe();
+  const legacy = !me || me.plan.kind === "legacy"; // contas antigas não pagam o dobro a 60 fps
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>({ k: "idle" });
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
@@ -44,8 +47,8 @@ export const ExportDialog = forwardRef<ExportDialogHandle, {
 
   const estimateNow = useCallback(() => {
     const ms = Math.max(0, ...getProject().tracks.flatMap((t) => t.clips.map(clipEndMs)));
-    return { ms, credits: creditsFor("render", { seconds: ms / 1000 }) };
-  }, [getProject]);
+    return { ms, credits: creditsFor("render", { seconds: ms / 1000, fps: legacy ? undefined : getProject().format.fps }) };
+  }, [getProject, legacy]);
 
   useImperativeHandle(ref, () => ({
     open: () => {

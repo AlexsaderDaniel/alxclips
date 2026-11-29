@@ -33,7 +33,7 @@ export async function debit(
   pool: Pool,
   userId: string,
   amount: number,
-  reason: "render" | "monitor_overage" | "adjustment",
+  reason: "render" | "tts" | "monitor_overage" | "adjustment",
   ref: { type: string; id: string },
   idemKey: string,
 ): Promise<{ duplicate: boolean }> {
