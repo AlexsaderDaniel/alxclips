@@ -2,5 +2,5 @@
   "extends": "./tsconfig.base.json",
   "include": ["packages/*/src", "packages/*/test", "apps/*/src", "apps/*/test", "vitest.config.ts"],
   // a página (JSX e tipos do Next) é conferida pelo apps/web/tsconfig.json
-  "exclude": ["apps/web/test/landing.test.ts", "apps/web/test/privacy.test.ts", "apps/web/test/terms.test.ts","apps/web/test/plan-table.test.ts"]
+  "exclude": ["apps/web/test/landing.test.ts", "apps/web/test/privacy.test.ts", "apps/web/test/terms.test.ts","apps/web/test/plan-table.test.ts", "apps/web/test/admin-pages.test.ts"]
 }

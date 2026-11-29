@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { formatBrl, formatUsd, jobsOverview, liveMonitors, monthOverview, payablesByProvider, recurringCostsOfMonth, usageByUser } from "../src/index";
+import { failedCuts, formatBrl, formatUsd, jobsOverview, liveMonitors, monthOverview, payablesByProvider, recurringCostsOfMonth, usageByUser, usersWithBalance } from "../src/index";
 
 let pool: Pool;
 beforeAll(async () => {
@@ -151,6 +151,22 @@ describe("usageByUser", () => {
   });
 });
 
+describe("usuários com uso do mês (tela Usuários)", () => {
+  it("traz custo, receita e margem de cada pessoa, quem dá prejuízo primeiro, e filtra pela busca", async () => {
+    const a = await seedUser(pool);
+    const b = await seedUser(pool);
+    await pool.query("UPDATE users SET display_name = 'Ana', email = 'ana@exemplo.test' WHERE id = $1", [a]);
+    await pool.query("UPDATE users SET display_name = 'Bruno' WHERE id = $1", [b]);
+    await cost("vps", 6_000_000, "2026-11-10T00:00:00Z", a); // R$ 30,00
+    await pay(a, 1000, "2026-11-11T00:00:00Z");
+    const all = await usersWithBalance(pool, { month: "2026-11" });
+    expect(all.map((u) => [u.label, u.costMicroUsd, u.revenueMinor, u.marginMinor])).toEqual([["Ana", 6_000_000, 1000, -2000], ["Bruno", 0, 0, 0]]);
+    expect((await usersWithBalance(pool, { month: "2026-11", q: "EXEMPLO.te" })).map((u) => u.label)).toEqual(["Ana"]);
+    expect((await usersWithBalance(pool, { month: "2026-11", q: "bru" })).map((u) => u.label)).toEqual(["Bruno"]);
+    expect(await usersWithBalance(pool, { month: "2026-11", q: "%" })).toEqual([]); // o texto é procurado ao pé da letra
+  });
+});
+
 describe("liveMonitors e jobsOverview", () => {
   it("lista monitores ativos com atraso do sinal e momentos da última hora", async () => {
     const u = await seedUser(pool);
@@ -171,6 +187,54 @@ describe("liveMonitors e jobsOverview", () => {
     expect(r[0]).toMatchObject({ monitorId: m, channel: "canal", status: "running", momentsLastHour: 2 });
     expect(r[0]!.staleSec).toBeGreaterThanOrEqual(19);
     expect(r[0]!.staleSec).toBeLessThan(40);
+  });
+
+  const monitor = async (userId: string, channel: string, status: string, extra: { error?: string; hidden?: boolean } = {}) => {
+    const prof = (await pool.query("INSERT INTO cut_profiles (user_id, name) VALUES ($1,'p') RETURNING id", [userId])).rows[0].id;
+    return (
+      await pool.query(
+        "INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, error_message, hidden_at) VALUES ($1,$2,$2,'buffer',$3,$4,$5,$6) RETURNING id",
+        [userId, channel, prof, status, extra.error ?? null, extra.hidden ? new Date() : null],
+      )
+    ).rows[0].id as string;
+  };
+
+  it("monitor com erro continua aparecendo (primeiro), com o motivo e o dono; o que a pessoa excluiu, não", async () => {
+    const u = await seedUser(pool);
+    await pool.query("UPDATE users SET display_name = 'Dona do canal' WHERE id = $1", [u]);
+    await monitor(u, "ok", "running");
+    await monitor(u, "quebrado", "error", { error: "falhou 10 vezes seguidas" });
+    await monitor(u, "sumido", "error", { hidden: true });
+    const r = await liveMonitors(pool);
+    expect(r.map((m) => [m.channel, m.status, m.errorMessage, m.owner])).toEqual([
+      ["quebrado", "error", "falhou 10 vezes seguidas", "Dona do canal"],
+      ["ok", "running", null, "Dona do canal"],
+    ]);
+  });
+
+  it("cortes que ficaram sem vídeo nas últimas 24 h: os atrasados e os que perderam o trecho", async () => {
+    const u = await seedUser(pool);
+    const m = await monitor(u, "canal", "running");
+    const moment = async (state: string, endedMinutesAgo: number, o: { project?: boolean; deleted?: boolean } = {}) => {
+      const id = (
+        await pool.query(
+          `INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, state, created_at, deleted_at)
+           VALUES ($1, now() - make_interval(mins => $2 + 1), now() - make_interval(mins => $2), now(), 0.5, 'chat_spike', 'buffer', $3, now() - make_interval(mins => $2), $4) RETURNING id`,
+          [m, endedMinutesAgo, state, o.deleted ? new Date() : null],
+        )
+      ).rows[0].id as string;
+      if (o.project) await pool.query("INSERT INTO projects (id, user_id, moment_id, title, schema_version, revision, doc) VALUES (gen_random_uuid(),$1,$2,'t','1.0.0',1,'{}')", [u, id]);
+      return id;
+    };
+    const atrasado = await moment("pending", 10);
+    const perdido = await moment("expired", 30);
+    await moment("pending", 2); // ainda no prazo de cortar
+    await moment("pending", 10, { project: true });
+    await moment("expired", 30, { project: true }); // venceu depois de pronto: não é falha
+    await moment("pending", 10, { deleted: true });
+    await moment("pending", 60 * 30); // antigo
+    const r = await failedCuts(pool);
+    expect(r.map((x) => [x.momentId, x.channel, x.lost])).toEqual([[atrasado, "canal", false], [perdido, "canal", true]]);
   });
 
   it("jobs por tipo: na fila, rodando e falhos nas últimas 24 h", async () => {

@@ -3,7 +3,7 @@ export { recurringCostsOfMonth, type RecurringCost } from "./recurring";
 export { monthOverview } from "./overview";
 export { payablesByProvider } from "./payables";
 export { usageByUser } from "./usage";
-export { liveMonitors } from "./live";
+export { liveMonitors, failedCuts } from "./live";
 export { jobsOverview } from "./jobs";
 export { evaluateLimits, releasePause, checkPaused } from "./limits";
 export { usersWithBalance, limitsAndPauses } from "./people";

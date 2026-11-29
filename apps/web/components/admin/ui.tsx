@@ -45,25 +45,6 @@ export function KpiCard({ label, tag, value, sub, delta, prev }: { label: string
   );
 }
 
-/** Anel de progresso: parte preenchida = acumulado; trecho claro = previsão. Valores de 0 a 1. */
-export function DonutProgress({ acc, forecast, color, label }: { acc: number; forecast: number; color: string; label: string }) {
-  const C = 2 * Math.PI * 48;
-  const dash = (v: number) => `${Math.min(1, Math.max(0, v)) * C} ${C}`;
-  return (
-    <div className="relative h-40 w-40" role="img" aria-label={label}>
-      <svg viewBox="0 0 120 120" width="160" height="160" className="block -rotate-90">
-        <circle cx="60" cy="60" r="48" fill="none" stroke="#2c2c32" strokeWidth="12" />
-        <circle cx="60" cy="60" r="48" fill="none" stroke={color} strokeOpacity=".35" strokeWidth="12" strokeLinecap="round" strokeDasharray={dash(forecast)} />
-        <circle cx="60" cy="60" r="48" fill="none" stroke={color} strokeWidth="12" strokeLinecap="round" strokeDasharray={dash(acc)} />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <div className="font-display text-[30px] font-extrabold leading-none">{Math.round(acc * 100)}%</div>
-        <div className="mt-[3px] text-[11.5px] text-text-3">do limite</div>
-      </div>
-    </div>
-  );
-}
-
 /** Tabela escura padrão do admin. `numeric` alinha a coluna à direita. */
 export function DataTable({ columns, children, empty }: { columns: { label: string; numeric?: boolean }[]; children: React.ReactNode; empty?: string }) {
   const hasRows = Array.isArray(children) ? children.length > 0 : !!children;
