@@ -121,6 +121,31 @@ describe("callback", () => {
     expect((await pool.query("SELECT 1 FROM twitch_connections WHERE user_id = $1", [id])).rowCount).toBe(0);
   });
 
+  async function entrar(self: { id: string; login: string }, invited: string[]) {
+    const { state, stateCookie } = await startFlow();
+    return handleCallback(callbackReq(state, stateCookie), { pool, cfg: { ...cfg, invited }, fetchFn: fakeTwitch(self) });
+  }
+
+  it("cadastro fechado: pessoa nova sem convite volta à inicial, sem conta e sem sessão", async () => {
+    const res = await entrar({ id: "601", login: "intruso" }, []);
+    expect(res.headers.get("location")).toBe("/?erro=fechado");
+    expect(cookieOf(res, SESSION_COOKIE)).toBeUndefined();
+    expect((await pool.query("SELECT 1 FROM users WHERE twitch_user_id = '601'")).rowCount).toBe(0);
+  });
+
+  it("cadastro fechado: entram convidado, administrador, conta que já existe e todos com *", async () => {
+    const id = await seedUser(pool, { login: "antigo" });
+    await pool.query("UPDATE users SET twitch_user_id = '602' WHERE id = $1", [id]);
+    for (const [self, invited] of [
+      [{ id: "603", login: "Amiga" }, ["amiga"]],
+      [{ id: "777", login: "dono" }, []],
+      [{ id: "602", login: "antigo" }, []],
+      [{ id: "604", login: "qualquer" }, ["*"]],
+    ] as const) {
+      expect((await entrar(self, [...invited])).headers.get("location")).toBe("/app");
+    }
+  });
+
   it("tokens em twitch_connections não ficam em texto claro", async () => {
     const { state, stateCookie } = await startFlow();
     await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id: "502", login: "outra" }) });

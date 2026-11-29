@@ -56,7 +56,7 @@ export function Landing({ erro }: { erro?: string }) {
 
         <section className={`${WRAP} grid items-center gap-6 pt-8 lg:min-h-[640px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] lg:pt-0`}>
           <div className="min-w-0">
-            <p className="alx-rise mb-5 w-fit rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[13px] font-bold text-accent-soft">Beta aberto · sem cobrança</p>
+            <p className="alx-rise mb-5 w-fit rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[13px] font-bold text-accent-soft">Em testes · só convidados</p>
             <h1 style={at(1)} className="alx-rise mb-[22px] font-display text-[44px] font-extrabold leading-none tracking-[-0.035em] md:text-[60px] md:leading-[.98] lg:text-[54px] xl:text-[68px]">
               <span className="block">Cole a live.</span> A gente acha os <span className="text-accent-soft">melhores momentos.</span>
             </h1>
@@ -65,6 +65,7 @@ export function Landing({ erro }: { erro?: string }) {
             </p>
             <div style={at(3)} className="alx-rise">
               {erro === "negado" && <p role="alert" className="mb-4 text-danger-text">Você cancelou o login na Twitch. Tente de novo quando quiser.</p>}
+              {erro === "fechado" && <p role="alert" className="mb-4 text-danger-text">O ALXclips ainda está em testes: por enquanto só entra quem foi convidado.</p>}
               <TwitchButton />
               <p className="mt-4 text-[13px] text-text-3">Sem formulário, sem senha. Painel e editor para usar no computador.</p>
             </div>

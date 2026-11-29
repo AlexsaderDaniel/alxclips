@@ -101,6 +101,11 @@ export async function handleCallback(req: Request, d: AuthDeps): Promise<Respons
 
   const existing = (await d.pool.query("SELECT status FROM users WHERE twitch_user_id = $1", [self.id])).rows[0];
   if (existing?.status === "suspended") return text(403, "Sua conta está suspensa. Fale com o administrador.");
+  const { invited } = d.cfg;
+  const allowed = !invited || invited.includes("*") || invited.includes(self.login.toLowerCase()) || d.cfg.adminTwitchIds.includes(self.id);
+  if (!existing && !allowed) {
+    return redirect("/?erro=fechado", [cookieHeader(STATE_COOKIE, "", { maxAgeSec: 0, secure: d.cfg.secureCookies })]);
+  }
 
   const { userId } = await saveConnection(d.pool, { twitchUserId: self.id, login: self.login, tokens, encKey: d.cfg.encKey });
   if (d.cfg.adminTwitchIds.includes(self.id)) await d.pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [userId]);
