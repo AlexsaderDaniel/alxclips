@@ -4,7 +4,7 @@ import { reserve } from "./attempts";
 import { verifyCaptcha } from "./captcha";
 import type { EmailConfig, WebConfig } from "./config";
 import { guard, json, readJson } from "./http";
-import { mailer, type Send } from "./mail";
+import { linkEmail, mailer, type Send } from "./mail";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
 import { clientIp } from "./rate-limit";
 import { cookieHeader, sealSession, SESSION_COOKIE, SESSION_TTL_SEC, type Session } from "./session";
@@ -62,7 +62,8 @@ export function handleLink(req: Request, d: EmailAuthDeps): Promise<Response> {
     // a origem vem da configuração, nunca do cabeçalho Host do pedido
     const link = `${new URL(d.cfg.redirectUri).origin}/senha?token=${token}`;
     try {
-      await (d.send ?? mailer(c.email))(to, "Seu link do ALXclips", `Abra o link para escolher a sua senha no ALXclips:\n\n${link}\n\nEle vale por 1 hora e funciona uma vez. Se não foi você que pediu, ignore este e-mail.`);
+      const m = linkEmail(link);
+      await (d.send ?? mailer(c.email))(to, m.subject, m.text, m.html);
     } catch (err) {
       console.error(err);
       return json(502, { error: "Não consegui enviar o e-mail agora. Tente de novo em instantes." });
