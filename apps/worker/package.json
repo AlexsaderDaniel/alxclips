@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./monitor/start": "./src/monitor/start.ts"
+    "./monitor/start": "./src/monitor/start.ts",
+    "./singleton": "./src/singleton.ts"
   },
   "scripts": {
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
