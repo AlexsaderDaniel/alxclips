@@ -3,6 +3,7 @@
 // subida (23-25), clímax e fecho (25-30). Efeitos discretos nos instantes de cues.js.
 // Uso: node scripts/motion/trilha.mjs <saida.wav>
 import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import "./cues.js";
 
 const C = globalThis.CUES;
@@ -330,4 +331,22 @@ for (let i = 0; i < N; i++) {
 }
 const file = process.argv[2] ?? "trilha.wav";
 writeFileSync(file, buf);
+// nível de graves, médios e agudos a cada quadro (60/s): as barras do logo dançam com a música
+const FR = 60, bands = { low: [svf(), 180, "lp"], mid: [svf(), 900, "bp"], high: [svf(), 5000, "hp"] }, nivel = {};
+for (const [name, [f, cut, type]] of Object.entries(bands)) {
+  const rms = [];
+  for (let k = 0; k < LEN * FR; k++) {
+    let sum = 0;
+    const a = Math.round((k * SR) / FR), z = Math.round(((k + 1) * SR) / FR);
+    for (let i = a; i < z; i++) sum += f((out[0][i] + out[1][i]) / 2, cut, 0.8)[type] ** 2;
+    rms.push(Math.sqrt(sum / (z - a)));
+  }
+  const ref = [...rms].sort((x, y) => x - y)[Math.floor(rms.length * 0.985)];
+  let e = 0;
+  const env = rms.map((v) => (e = Math.max(Math.min(1, v / ref), e * Math.exp(-11 / FR))));
+  // relativo ao trecho (±0,75 s): no clímax, todo alto, as barras ainda batem com cada tempo
+  nivel[name] = env.map((v, k) => { const near = Math.max(...env.slice(Math.max(0, k - 45), k + 45)); return +(Math.min(1, v / near) ** 1.6 * (0.45 + 0.55 * near)).toFixed(3); });
+}
+writeFileSync(join(dirname(file), "nivel.js"), `globalThis.NIVEL = ${JSON.stringify(nivel)};
+`);
 console.log("trilha:", file, `(limitador forte em ${((reduced / N) * 100).toFixed(1)}% do tempo)`);
