@@ -19,5 +19,7 @@ docker compose exec -T postgres pg_dump -U postgres -Fc alx > "$tmp"
 # só vale se o arquivo puder ser lido de volta
 docker compose exec -T postgres pg_restore --list < "$tmp" > /dev/null
 mv "$tmp" "$DIR/alx-$(date +%Y%m%d-%H%M%S).dump"
-# apaga as antigas só depois de uma nova dar certo
-find "$DIR" -name 'alx-*.dump' -mtime +$((DIAS - 1)) -delete
+# apaga as antigas só depois de uma nova dar certo; as feitas à mão antes de publicar (/root/backups) têm o mesmo prazo
+for pasta in "$DIR" /root/backups; do
+  [ ! -d "$pasta" ] || find "$pasta" -maxdepth 1 -name 'alx-*.dump' -mtime +$((DIAS - 1)) -delete
+done
