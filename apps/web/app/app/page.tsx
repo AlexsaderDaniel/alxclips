@@ -1,5 +1,5 @@
 import { MonitoresPanel } from "./monitores-panel";
 
-export default function MonitoresPage() {
-  return <MonitoresPanel />;
+export default async function MonitoresPage({ searchParams }: { searchParams: Promise<{ twitch?: string }> }) {
+  return <MonitoresPanel twitchResult={(await searchParams).twitch} />;
 }

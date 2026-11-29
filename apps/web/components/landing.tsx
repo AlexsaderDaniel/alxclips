@@ -1,7 +1,7 @@
 import { PlanCards } from "@/components/plan-cards";
 import { TRIAL } from "@/lib/plan-table";
 import { STYLE_OPTIONS } from "@/lib/cut-styles";
-import { TwitchButton } from "./hero-parts";
+import { CreateButton, TwitchButton } from "./hero-parts";
 import { DurationBar, FEATURE_ART, STEP_ART } from "./landing-art";
 import { LiveDemo } from "./landing-live";
 import { RevealOnScroll } from "./landing-reveal";
@@ -23,7 +23,7 @@ const FEATURES = [
 ];
 
 const FAQ = [
-  { q: "Preciso criar uma conta?", a: "Não há formulário nem senha nova: você entra com a sua conta da Twitch." },
+  { q: "Preciso criar uma conta?", a: "Sim: com e-mail, senha e o nome que você quiser. Para ligar os monitores, você conecta depois a sua conta da Twitch." },
   { q: "Preciso instalar alguma coisa?", a: "Não. Tudo roda no navegador." },
   { q: "Funciona no celular?", a: "Esta página, sim. O painel e o editor foram feitos para a tela do computador." },
   { q: "Os cortes aparecem na hora?", a: "Nos primeiros 1 a 2 minutos o monitor só aprende o ritmo normal da live. Depois disso ele começa a marcar os momentos." },
@@ -41,7 +41,9 @@ const LONGEST = Math.max(...STYLE_OPTIONS.map((s) => s.spec.maxDurationMs));
 const NAV = "hidden font-semibold text-text-2 hover:text-text sm:block";
 
 /** Página pública de apresentação (/ sem sessão). Funciona do celular ao computador. */
-export function Landing({ erro }: { erro?: string }) {
+export function Landing({ erro, emailAuth }: { erro?: string; emailAuth?: boolean }) {
+  // sem as chaves do e-mail só dá para entrar quem já tem conta
+  const cta = emailAuth ? <CreateButton /> : <TwitchButton />;
   return (
     <div data-landing className="text-[15px]">
       <RevealOnScroll />
@@ -52,13 +54,12 @@ export function Landing({ erro }: { erro?: string }) {
             <a href="#como-funciona" className={NAV}>Como funciona</a>
             <a href="#preco" className={NAV}>Preço</a>
             <a href="#duvidas" className={NAV}>Dúvidas</a>
-            <a href="/api/auth/login" className="rounded-control border border-line-2 bg-surface-2 px-4 py-2.5 font-bold text-text hover:border-accent hover:text-text">Entrar</a>
+            <a href={emailAuth ? "/entrar" : "/api/auth/login"} className="rounded-control border border-line-2 bg-surface-2 px-4 py-2.5 font-bold text-text hover:border-accent hover:text-text">Entrar</a>
           </nav>
         </header>
 
         <section className={`${WRAP} grid items-center gap-6 pt-8 lg:min-h-[640px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] lg:pt-0`}>
           <div className="min-w-0">
-            <p className="alx-rise mb-5 w-fit rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-[13px] font-bold text-accent-soft">Em testes · só convidados</p>
             <h1 style={at(1)} className="alx-rise mb-[22px] font-display text-[44px] font-extrabold leading-none tracking-[-0.035em] md:text-[60px] md:leading-[.98] lg:text-[54px] xl:text-[68px]">
               <span className="block">Cole a live.</span> A gente acha os <span className="text-accent-soft">melhores momentos.</span>
             </h1>
@@ -67,9 +68,15 @@ export function Landing({ erro }: { erro?: string }) {
             </p>
             <div style={at(3)} className="alx-rise">
               {erro === "negado" && <p role="alert" className="mb-4 text-danger-text">Você cancelou o login na Twitch. Tente de novo quando quiser.</p>}
-              {erro === "fechado" && <p role="alert" className="mb-4 text-danger-text">O ALXclips ainda está em testes: por enquanto só entra quem foi convidado.</p>}
-              <TwitchButton />
-              <p className="mt-4 text-[13px] text-text-3">Sem formulário, sem senha. Painel e editor para usar no computador.</p>
+              {erro === "sem-conta" && <p role="alert" className="mb-4 text-danger-text">Essa Twitch ainda não tem conta aqui.{emailAuth && " Crie a sua com e-mail e conecte a Twitch depois."}</p>}
+              {cta}
+              {emailAuth ? (
+                <p className="mt-4 text-[13px] text-text-3">
+                  Já usava com a Twitch? <a href="/api/auth/login" className="font-semibold">Entrar com Twitch</a>. Painel e editor para usar no computador.
+                </p>
+              ) : (
+                <p className="mt-4 text-[13px] text-text-3">Contas novas em breve. Painel e editor para usar no computador.</p>
+              )}
             </div>
           </div>
           <LiveDemo />
@@ -118,7 +125,7 @@ export function Landing({ erro }: { erro?: string }) {
           <div data-reveal="" className="alx-glow rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
             <h2 className={`${H2} mb-4`}>Planos</h2>
             <p className="mb-6 max-w-[720px] text-lg leading-relaxed text-text-2">
-              Conta nova começa com um teste grátis de {TRIAL.days} dias: {TRIAL.channels} canal, {TRIAL.hours} horas monitoradas e {TRIAL.credits} créditos. Pagamento em breve: por enquanto o plano é liberado pela equipe.
+              O teste grátis de {TRIAL.days} dias começa quando você conecta a Twitch: {TRIAL.channels} canal, {TRIAL.hours} horas monitoradas e {TRIAL.credits} créditos. Pagamento em breve: por enquanto o plano é liberado pela equipe.
             </p>
             <PlanCards />
             <p className="mt-5 text-[14px] leading-relaxed text-text-2">
@@ -144,7 +151,7 @@ export function Landing({ erro }: { erro?: string }) {
             <Mascot pose="comemorando" className="alx-jump h-[180px] w-auto md:h-[220px]" />
           </div>
           <h2 data-reveal="" style={at(1)} className={`${H2} mb-7 max-w-[620px]`}>Deixe o monitor de olho na live enquanto você faz outra coisa.</h2>
-          <TwitchButton />
+          {cta}
         </section>
       </main>
 

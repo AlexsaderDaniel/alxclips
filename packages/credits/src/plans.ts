@@ -10,6 +10,8 @@ export type PlanState = {
   kind: "legacy" | "trial" | "paid";
   /** Teste vencido ou assinatura cancelada que passou da data: não monitora, não exporta, não gera voz. */
   ended: boolean;
+  /** Conta sem Twitch: o teste ainda não começou (também conta como `ended`, para bloquear). */
+  notStarted: boolean;
   endsAt: Date | null;
   cycle: { start: Date; end: Date } | null;
   includedMinutes: number;
@@ -27,6 +29,9 @@ export type PlanState = {
 export function storageLeft(s: PlanState): number {
   return s.kind === "legacy" ? Infinity : s.storageGb * 1024 ** 3 - s.storageUsedBytes;
 }
+
+/** Aviso para quem criou a conta por e-mail e ainda não conectou a Twitch. */
+export const TRIAL_NOT_STARTED = "Conecte sua conta da Twitch para começar o teste grátis.";
 
 export type MonitorBlock = "plan_ended" | "no_hours" | "storage_full";
 
@@ -83,6 +88,7 @@ export async function planState(db: Queryable, userId: string, now: Date = new D
     storageUsedBytes: files.rows[0].b,
     planId: r.id, name: r.name, kind: r.kind,
     ended: !legacy && endsAt !== null && endsAt <= now,
+    notStarted: r.kind === "trial" && !r.plan_started_at,
     endsAt, cycle, usedMinutes,
     includedMinutes: r.included_monitor_minutes,
     maxChannels: r.max_concurrent_monitors,

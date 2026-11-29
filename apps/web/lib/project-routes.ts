@@ -19,7 +19,7 @@ function mapError(err: unknown): Response {
 /** "Criar projeto": cria um projeto em branco (na proporção do corpo, padrão 9:16) e devolve o id para abrir no editor. */
 export function handleCreateProject(req: Request, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const aspect = (await readJson(req))?.aspect ?? "9:16";
     if (!ASPECTS.includes(aspect as Aspect)) return json(422, { error: "Proporção inválida." });
     return json(201, await createBlankProject(d.pool, s.userId, aspect as Aspect));
@@ -28,7 +28,7 @@ export function handleCreateProject(req: Request, d: ProjectDeps): Promise<Respo
 
 export function handleGetProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId)) return NOT_FOUND();
     const r = (await d.pool.query("SELECT doc, revision FROM projects WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [projectId, s.userId])).rows[0];
     return r ? json(200, { doc: r.doc, revision: r.revision }) : NOT_FOUND();
@@ -37,7 +37,7 @@ export function handleGetProject(req: Request, projectId: string, d: ProjectDeps
 
 export function handleSaveProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId)) return NOT_FOUND();
     const ifMatch = req.headers.get("if-match");
     const expected = ifMatch !== null && /^\d+$/.test(ifMatch) ? Number(ifMatch) : null;
@@ -54,7 +54,7 @@ export function handleSaveProject(req: Request, projectId: string, d: ProjectDep
 /** Só o nome exibido do projeto; o documento (e a revisão) não mudam. */
 export function handleRenameProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId)) return NOT_FOUND();
     const title = (await readJson(req))?.title;
     const t = typeof title === "string" ? title.trim() : "";
@@ -70,7 +70,7 @@ export function handleRenameProject(req: Request, projectId: string, d: ProjectD
  */
 export function handleDeleteProject(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId)) return NOT_FOUND();
     const client = await d.pool.connect();
     try {
@@ -99,7 +99,7 @@ export function handleDeleteProject(req: Request, projectId: string, d: ProjectD
 
 export function handleListVersions(req: Request, projectId: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId)) return NOT_FOUND();
     try {
       return json(200, await listVersions(d.pool, s.userId, projectId));
@@ -111,7 +111,7 @@ export function handleListVersions(req: Request, projectId: string, d: ProjectDe
 
 export function handleRestoreVersion(req: Request, projectId: string, rev: string, d: ProjectDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId) || !/^\d+$/.test(rev)) return NOT_FOUND();
     try {
       return json(200, await restoreVersion(d.pool, s.userId, projectId, Number(rev)));

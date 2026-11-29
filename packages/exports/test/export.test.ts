@@ -98,6 +98,8 @@ describe("createExport", () => {
     expect(await createExport(e.deps, other, e.projectId, "9:16")).toMatchObject({ error: "not_found" });
     await pool.query("UPDATE users SET status = 'suspended' WHERE id = $1", [e.userId]);
     expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ error: "suspended" });
+    await pool.query("UPDATE users SET status = 'active', plan_id = 'teste', plan_started_at = NULL, plan_ends_at = now() WHERE id = $1", [e.userId]);
+    expect(await createExport(e.deps, e.userId, e.projectId, "9:16")).toMatchObject({ error: "trial_not_started" });
     await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [e.userId]);
     const paused = { ...e.deps, checkPaused: async () => ({ paused: true, reason: "limite" }) };
     expect(await createExport(paused, e.userId, e.projectId, "9:16")).toMatchObject({ error: "paused" });

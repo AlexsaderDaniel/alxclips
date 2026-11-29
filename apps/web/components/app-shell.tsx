@@ -9,10 +9,12 @@ import { ICON } from "./ui/icons";
 
 export type Me = {
   login: string;
+  /** Nulo = conta por e-mail que ainda não conectou a Twitch. */
+  twitch: string | null;
   role: "user" | "admin";
   credits: number;
   plan: {
-    id: string; name: string; kind: "legacy" | "trial" | "paid"; ended: boolean; endsAt: number | null; renewsAt: number | null;
+    id: string; name: string; kind: "legacy" | "trial" | "paid"; ended: boolean; notStarted: boolean; endsAt: number | null; renewsAt: number | null;
     includedHours: number; maxConcurrentMonitors: number; maxRecording: number | null; maxAutoCutsPerHour: number | null; maxFps: number | null; storageGb: number;
   };
   usedHours: number;
@@ -130,9 +132,9 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
         <div className="flex-1" />
         {!admin && (
           <>
-            <Link href="/app/creditos" className="mb-2.5 block rounded-xl border border-line bg-surface-2 p-3 hover:border-line-2">
+            <Link href={me?.plan.notStarted ? "/app" : "/app/creditos"} className="mb-2.5 block rounded-xl border border-line bg-surface-2 p-3 hover:border-line-2">
               <div className="text-[13px] font-semibold leading-tight text-text">Plano {me?.plan.name ?? "…"}</div>
-              <div className="mb-2.5 mt-1 text-xs text-text-3">{me ? <><b className="font-medium text-text-2">{me.usedHours.toLocaleString("pt-BR")}</b> de {me.plan.includedHours.toLocaleString("pt-BR")} h {me.plan.ended ? "· plano encerrado" : me.plan.kind === "trial" ? "no teste" : me.plan.kind === "paid" ? "neste ciclo" : "neste mês"}</> : "Carregando…"}</div>
+              <div className="mb-2.5 mt-1 text-xs text-text-3">{me?.plan.notStarted ? "Conecte a Twitch para começar o teste" : me ? <><b className="font-medium text-text-2">{me.usedHours.toLocaleString("pt-BR")}</b> de {me.plan.includedHours.toLocaleString("pt-BR")} h {me.plan.ended ? "· plano encerrado" : me.plan.kind === "trial" ? "no teste" : me.plan.kind === "paid" ? "neste ciclo" : "neste mês"}</> : "Carregando…"}</div>
               <div className="h-[5px] overflow-hidden rounded-[9px] bg-line" role="progressbar" aria-label="Horas monitoradas do plano" aria-valuenow={usedPct} aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full rounded-[9px] bg-accent" style={{ width: `${Math.max(usedPct, me && me.usedHours > 0 ? 2 : 0)}%` }} />
               </div>
@@ -160,8 +162,8 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
           {menu && (
             <div role="menu" className="absolute right-0 top-[44px] w-[220px] animate-alx-up rounded-xl border border-line-2 bg-surface-2 p-1.5 shadow-popover">
               <div className="mb-1 border-b border-line px-2.5 pb-2.5 pt-2">
-                <div className="font-bold">{me?.login}</div>
-                <div className="text-xs text-text-3">Conta Twitch · plano {me?.plan.name}</div>
+                <div className="truncate font-bold">{me?.login}</div>
+                <div className="text-xs text-text-3">{me?.twitch ? `Twitch: ${me.twitch}` : "Twitch não conectada"} · plano {me?.plan.name}</div>
               </div>
               {me?.role === "admin" && <Link href="/admin/financeiro" onClick={() => setMenu(false)} className="block rounded-lg px-2.5 py-2 text-text hover:bg-surface-3 hover:text-text">Painel admin</Link>}
               <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.push("/"); router.refresh(); }}

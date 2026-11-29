@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { handleListMonitors, handleStartMonitor, handleStopMonitor } from "../lib/monitors";
+import { handleListMonitors, handleResumeMonitor, handleStartMonitor, handleStopMonitor } from "../lib/monitors";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -38,6 +38,22 @@ describe("rotas de monitor", () => {
     const deps = { pool, secret: SECRET, start: async () => ({ error: "link_invalido" as const }) };
     const res = await handleStartMonitor(new Request("http://x/api/monitors", { method: "POST" }), deps);
     expect(res.status).toBe(401);
+  });
+
+  it("conta sem Twitch conectada não liga monitor: pede para conectar", async () => {
+    const u = await seedUser(pool);
+    await pool.query("UPDATE users SET twitch_user_id = NULL, twitch_login = NULL, email = $2 WHERE id = $1", [u, `${u}@exemplo.com`]);
+    let called = false;
+    const start = async () => ((called = true), { error: "link_invalido" as const });
+    const m = await insertMonitor(u, "stopped");
+    for (const res of [
+      await handleStartMonitor(await as(u, "http://x/api/monitors", post("a")), { pool, secret: SECRET, start }),
+      await handleResumeMonitor(await as(u, "http://x/api/monitors", { method: "POST" }), m, { pool, secret: SECRET, start }),
+    ]) {
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "Conecte sua conta da Twitch para ligar monitores.", code: "sem_twitch" });
+    }
+    expect(called).toBe(false);
   });
 
   it("link inválido => 422 com mensagem em português", async () => {

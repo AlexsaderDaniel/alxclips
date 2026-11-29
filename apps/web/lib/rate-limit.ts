@@ -5,6 +5,9 @@
 const WINDOW_MS = 60_000;
 const MESSAGE = "Muitos pedidos. Espere um minuto.";
 
+/** O último valor de X-Forwarded-For é o que o Caddy escreve; os anteriores vêm do visitante. */
+export const clientIp = (req: Request): string => req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
+
 function bucket(method: string, path: string): [name: string, max: number] {
   if (path.startsWith("/api/auth/") && method === "GET") return ["login", 20];
   if (method === "GET" || method === "HEAD") return ["read", 600];
@@ -26,9 +29,7 @@ export function createLimiter(now: () => number = Date.now) {
     }
     const { pathname } = new URL(req.url);
     const [name, max] = bucket(req.method, pathname);
-    // o último valor é o que o Caddy escreve; os anteriores vêm do visitante
-    const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
-    const key = `${name} ${ip}`;
+    const key = `${name} ${clientIp(req)}`;
     let hit = hits.get(key);
     if (!hit || hit.resetAt <= t) hits.set(key, (hit = { count: 0, resetAt: t + WINDOW_MS }));
     if (++hit.count <= max) return null;

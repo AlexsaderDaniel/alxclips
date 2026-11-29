@@ -20,7 +20,7 @@ export type CreateExportResult =
   | { ok: true; exportId: string; estimateCredits: number; state: string; duplicate: boolean }
   | {
       ok: false;
-      error: "not_found" | "invalid" | "aspect_mismatch" | "empty" | "insufficient_credits" | "suspended" | "paused" | "queue_unavailable" | "plan_ended" | "plan_format" | "storage_full";
+      error: "not_found" | "invalid" | "aspect_mismatch" | "empty" | "insufficient_credits" | "suspended" | "paused" | "queue_unavailable" | "plan_ended" | "trial_not_started" | "plan_format" | "storage_full";
       detail?: string;
     };
 
@@ -84,7 +84,7 @@ async function create(d: ExportDeps, userId: string, projectId: string, aspect: 
   if (existing) return { ok: true, exportId: existing.id, estimateCredits, state: existing.state, duplicate: true };
 
   if (!legacy) {
-    if (plan.ended) return { ok: false, error: "plan_ended" };
+    if (plan.ended) return { ok: false, error: plan.notStarted ? "trial_not_started" : "plan_ended" };
     const shortSide = Math.min(doc.format.width, doc.format.height);
     if (shortSide > 1080 || (plan.maxFps !== null && doc.format.fps > plan.maxFps)) return { ok: false, error: "plan_format" };
     if (storageLeft(plan) <= 0) return { ok: false, error: "storage_full" };

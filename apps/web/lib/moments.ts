@@ -35,7 +35,7 @@ const toView = (r: Record<string, any>): MomentView => ({
 
 export function handleListMoments(req: Request, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const q = new URL(req.url).searchParams;
     const state = q.get("state");
     const monitorId = q.get("monitorId");
@@ -70,7 +70,7 @@ async function loadOwned(pool: Pool, userId: string, momentId: string): Promise<
 
 export function handleApprove(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const m = await loadOwned(d.pool, s.userId, momentId);
     if (!m) return NOT_FOUND();
     if (m.state === "expired") return json(410, { error: "Esse trecho já saiu do buffer." });
@@ -102,7 +102,7 @@ export function handleApprove(req: Request, momentId: string, d: MomentDeps): Pr
 
 export function handleDiscard(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const m = await loadOwned(d.pool, s.userId, momentId);
     if (!m) return NOT_FOUND();
     if (m.state === "discarded") return json(200, { ok: true });
@@ -129,7 +129,7 @@ export function handleDiscard(req: Request, momentId: string, d: MomentDeps): Pr
 /** Arrependeu-se: o corte descartado volta para Pendentes (o vídeo ainda precisa existir). */
 export function handleRestoreMoment(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const m = await loadOwned(d.pool, s.userId, momentId);
     if (!m) return NOT_FOUND();
     if (m.state !== "discarded") return json(409, { error: "Só dá para restaurar um corte descartado." });
@@ -156,7 +156,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const m = await loadOwned(d.pool, s.userId, momentId);
     if (!m) return NOT_FOUND();
     const b = await readJson(req);
@@ -208,7 +208,7 @@ export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Pro
  */
 export function handleDeleteMoment(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(momentId)) return NOT_FOUND();
     const own = (await d.pool.query("SELECT 1 FROM moments m JOIN monitors mo ON mo.id = m.monitor_id WHERE m.id = $1 AND mo.user_id = $2", [momentId, s.userId])).rows[0];
     if (!own) return NOT_FOUND();
@@ -234,7 +234,7 @@ export function handleDeleteMoment(req: Request, momentId: string, d: MomentDeps
 /** Tudo que a tela de corte precisa além da lista: janela do clipe no arquivo, ajuste salvo e chat por segundo. */
 export function handleMomentDetail(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const m = await loadOwned(d.pool, s.userId, momentId);
     if (!m) return NOT_FOUND();
     const row = (
@@ -289,7 +289,7 @@ export function handleMomentDetail(req: Request, momentId: string, d: MomentDeps
 
 export function handleAssetUrl(req: Request, assetId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(assetId)) return json(404, { error: "Arquivo não encontrado." });
     const a = (await d.pool.query("SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
     if (!a) return json(404, { error: "Arquivo não encontrado." });
@@ -299,7 +299,7 @@ export function handleAssetUrl(req: Request, assetId: string, d: MomentDeps): Pr
 /** Miniatura JPEG do vídeo (só o dono). 404 se ainda não foi gerada: a tela usa o degradê no lugar. */
 export function handleAssetThumb(req: Request, assetId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(assetId)) return json(404, { error: "Miniatura não encontrada." });
     const a = (await d.pool.query("SELECT kind, storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
     if (!a) return json(404, { error: "Miniatura não encontrada." });
@@ -322,7 +322,7 @@ export function handleAssetThumb(req: Request, assetId: string, d: MomentDeps): 
 /** Bytes do arquivo pelo próprio servidor (mesma origem: o editor não depende de CORS do S3). Só o dono. */
 export function handleAssetFile(req: Request, assetId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(assetId)) return json(404, { error: "Arquivo não encontrado." });
     const a = (await d.pool.query("SELECT storage_key FROM assets WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [assetId, s.userId])).rows[0];
     if (!a) return json(404, { error: "Arquivo não encontrado." });

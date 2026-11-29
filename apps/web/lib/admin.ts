@@ -21,7 +21,7 @@ async function userExists(pool: Pool, id: unknown): Promise<boolean> {
 /** Dá, troca ou cancela o plano de um usuário (enquanto não há pagamento). */
 export function handlePlan(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     if (!b || typeof b.planId !== "string") return bad("Escolha um plano.");
     if (!(await userExists(d.pool, b.userId))) return json(404, { error: "Usuário não encontrado." });
@@ -37,7 +37,7 @@ export function handlePlan(req: Request, d: AdminDeps): Promise<Response> {
 /** Ajusta créditos de um usuário (positivo concede, negativo desconta). */
 export function handleCredits(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     if (!b || !isInt(b.amount) || b.amount === 0 || Math.abs(b.amount) > 100_000) return bad("Informe um valor inteiro diferente de zero (até 100 mil).");
     if (typeof b.note !== "string" || !b.note.trim() || b.note.length > 200) return bad("Escreva uma nota curta explicando o ajuste.");
@@ -59,7 +59,7 @@ export function handleCredits(req: Request, d: AdminDeps): Promise<Response> {
 /** Suspende ou reativa um usuário; suspender para os monitores e bloqueia login, monitor novo e exportação. */
 export function handleSuspend(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     if (!b || typeof b.suspended !== "boolean") return bad("Informe suspended (verdadeiro ou falso).");
     if (!(await userExists(d.pool, b.userId))) return json(404, { error: "Usuário não encontrado." });
@@ -91,7 +91,7 @@ export function handleSuspend(req: Request, d: AdminDeps): Promise<Response> {
 /** Registra um pagamento manual (no beta a cobrança é feita à mão). */
 export function handlePayment(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     if (!b || !isInt(b.amountMinor) || b.amountMinor <= 0 || b.amountMinor > 1_000_000_000) return bad("Informe o valor em centavos (inteiro positivo).");
     if (typeof b.currency !== "string" || !/^[A-Z]{3}$/.test(b.currency)) return bad("Informe a moeda com 3 letras maiúsculas (ex.: BRL).");
@@ -107,7 +107,7 @@ const shortText = (v: unknown): v is string => typeof v === "string" && v.trim()
 /** Registra um custo fixo do mês (inclui a mensalidade do VPS). Um por (provedor, item, mês). */
 export function handleFixedCost(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     const short = (v: unknown) => typeof v === "string" && v.trim().length > 0 && v.length <= 80;
     if (!b || !short(b.provider) || !short(b.item)) return bad("Informe o provedor e o item.");
@@ -137,7 +137,7 @@ const validDay = (v: unknown): v is number => typeof v === "number" && Number.is
 /** Cria uma despesa fixa que se repete todo mês (valor em reais, dia de pagamento opcional, "estimado" se o valor ainda não está definido). Vale a partir do mês informado. */
 export function handleCreateRecurringCost(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     if (!b || !shortText(b.name)) return bad("Dê um nome à despesa (até 80 letras).");
     const minor = brlToMinor(b.amountBrl);
@@ -160,7 +160,7 @@ export function handleCreateRecurringCost(req: Request, d: AdminDeps): Promise<R
  */
 export function handleUpdateRecurringCost(req: Request, id: string, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     if (!isUuid(id)) return json(404, { error: "Despesa não encontrada." });
     const b = (await readJson(req)) ?? {};
     const month = b.month === undefined ? thisMonth() : b.month;
@@ -209,7 +209,7 @@ export function handleUpdateRecurringCost(req: Request, id: string, d: AdminDeps
 /** Tira uma despesa fixa a partir do mês `?mes=` (padrão: este). Se ela começou nesse mês, apaga; senão só a encerra no mês anterior, e os meses passados continuam com o custo. */
 export function handleDeleteRecurringCost(req: Request, id: string, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     if (!isUuid(id)) return json(404, { error: "Despesa não encontrada." });
     const mes = new URL(req.url).searchParams.get("mes") ?? thisMonth();
     if (!MONTH_RE.test(mes)) return bad("O mês deve estar no formato AAAA-MM.");
@@ -225,7 +225,7 @@ export function handleDeleteRecurringCost(req: Request, id: string, d: AdminDeps
 /** Cria um limite de custo (alerta ou pausa) para global, provedor ou usuário. */
 export function handleCreateLimit(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     if (!b || !["global", "provider", "user"].includes(b.scope as string)) return bad("Escolha o escopo: global, provedor ou usuário.");
     if (!["day", "month"].includes(b.period as string)) return bad("O período deve ser dia ou mês.");
@@ -244,7 +244,7 @@ export function handleCreateLimit(req: Request, d: AdminDeps): Promise<Response>
 
 export function handleReleasePause(req: Request, pauseId: string, d: AdminDeps): Promise<Response> {
   return guard(async () => {
-    const admin = await requireAdmin(req, d.secret);
+    const admin = await requireAdmin(req, d);
     if (!isUuid(pauseId) || !(await d.pool.query("SELECT 1 FROM pauses WHERE id = $1", [pauseId])).rowCount) return json(404, { error: "Pausa não encontrada." });
     await releasePause(d.pool, pauseId, admin.userId);
     return json(200, { ok: true });

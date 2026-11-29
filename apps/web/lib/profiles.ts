@@ -58,7 +58,7 @@ async function ensureDefault(pool: Pool, userId: string): Promise<void> {
 
 export function handleListProfiles(req: Request, d: ProfileDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     await ensureDefault(d.pool, s.userId);
     const rows = (await d.pool.query(`SELECT ${COLUMNS} FROM cut_profiles WHERE user_id = $1 ORDER BY is_default DESC, created_at`, [s.userId])).rows;
     return json(200, rows.map(view));
@@ -67,7 +67,7 @@ export function handleListProfiles(req: Request, d: ProfileDeps): Promise<Respon
 
 export function handleCreateProfile(req: Request, d: ProfileDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const p = parseProfile(await readJson(req));
     if (!p.ok) return json(422, { error: p.error });
     const v = p.value;
@@ -82,7 +82,7 @@ export function handleCreateProfile(req: Request, d: ProfileDeps): Promise<Respo
 
 export function handleUpdateProfile(req: Request, profileId: string, d: ProfileDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(profileId)) return json(404, { error: "Perfil não encontrado." });
     const own = await d.pool.query("SELECT 1 FROM cut_profiles WHERE id = $1 AND user_id = $2", [profileId, s.userId]);
     if (!own.rowCount) return json(404, { error: "Perfil não encontrado." });

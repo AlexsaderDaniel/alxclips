@@ -10,6 +10,12 @@ export type StartMonitorDeps = MonitorDeps & {
   start: (userId: string, link: string, opts?: { detection?: Detection; mode?: "buffer" | "official_clip"; sensitivity?: number | null; profile?: ProfileSpec; profileId?: string }) => Promise<StartResult>;
 };
 
+/** Monitor lê o chat com a Twitch da própria pessoa: sem ela conectada, não há o que ligar. */
+async function needsTwitch(pool: Pool, userId: string): Promise<Response | null> {
+  const r = await pool.query("SELECT 1 FROM users WHERE id = $1 AND twitch_user_id IS NULL", [userId]);
+  return r.rowCount ? json(409, { error: "Conecte sua conta da Twitch para ligar monitores.", code: "sem_twitch" }) : null;
+}
+
 const validSensitivity = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
 const MESSAGES: Record<string, { status: number; text: string }> = {
@@ -40,7 +46,9 @@ function startError(r: Extract<StartResult, { error: string }>): Response {
 
 export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
+    const noTwitch = await needsTwitch(d.pool, s.userId);
+    if (noTwitch) return noTwitch;
     const body = await readJson(req);
     const link = body?.link;
     if (typeof link !== "string" || !link.trim()) return json(422, { error: MESSAGES.link_invalido!.text });
@@ -66,7 +74,7 @@ export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<R
 
 export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const rows = (
       await d.pool.query(
         `SELECT m.id, m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode", m.detection_mode AS "detectionMode",
@@ -90,7 +98,7 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
  */
 export function handleUpdateMonitor(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const body = (await readJson(req)) ?? {};
     const hasSens = "sensitivity" in body;
@@ -111,7 +119,7 @@ export function handleUpdateMonitor(req: Request, monitorId: string, d: MonitorD
 
 export function handleStopMonitor(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const r = await d.pool.query(
       `UPDATE monitors SET status = 'stopped', error_message = NULL, stopped_at = COALESCE(stopped_at, now())
@@ -128,7 +136,7 @@ export function handleStopMonitor(req: Request, monitorId: string, d: MonitorDep
  */
 export function handleClipNow(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const m = (await d.pool.query("SELECT id, status, capture_mode FROM monitors WHERE id = $1 AND user_id = $2", [monitorId, s.userId])).rows[0];
     if (!m) return json(404, { error: "Monitor não encontrado." });
@@ -158,7 +166,7 @@ const ACTIVE = ["pending", "waiting_live", "running", "paused"];
 /** Tira um monitor parado da lista. O histórico (custos, cortes aprovados) continua no banco. */
 export function handleDeleteMonitor(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const m = (await d.pool.query("SELECT status FROM monitors WHERE id = $1 AND user_id = $2", [monitorId, s.userId])).rows[0];
     if (!m) return json(404, { error: "Monitor não encontrado." });
@@ -174,7 +182,9 @@ export function handleDeleteMonitor(req: Request, monitorId: string, d: MonitorD
  */
 export function handleResumeMonitor(req: Request, monitorId: string, d: StartMonitorDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
+    const noTwitch = await needsTwitch(d.pool, s.userId);
+    if (noTwitch) return noTwitch;
     if (!isUuid(monitorId)) return json(404, { error: "Monitor não encontrado." });
     const m = (
       await d.pool.query(

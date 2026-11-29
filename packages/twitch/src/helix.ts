@@ -23,7 +23,8 @@ export class HelixRateLimitError extends HelixError {
 export type HelixCore = Pick<Helix, "getSelf" | "getUserByLogin" | "getStream" | "getLatestArchive">;
 
 export interface Helix {
-  getSelf(): Promise<{ id: string; login: string }>;
+  /** `createdAt` = quando a conta da Twitch foi criada (epoch ms). */
+  getSelf(): Promise<{ id: string; login: string; createdAt?: number }>;
   getUserByLogin(login: string): Promise<{ id: string; login: string; profileImageUrl?: string } | null>;
   /** `null` = offline. */
   getStream(userId: string): Promise<{ id: string; startedAt: number } | null>;
@@ -74,7 +75,7 @@ export function createHelix(o: {
     async getSelf() {
       const [u] = await get("/users");
       if (!u) throw new HelixError(200, "Helix não devolveu o usuário do token");
-      return { id: u.id as string, login: u.login as string };
+      return { id: u.id as string, login: u.login as string, ...(u.created_at ? { createdAt: Date.parse(u.created_at) } : {}) };
     },
     async getUserByLogin(login) {
       const [u] = await get("/users", { login: login.toLowerCase() });

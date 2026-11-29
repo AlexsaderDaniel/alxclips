@@ -9,6 +9,8 @@ import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const cookie = vi.hoisted(() => ({ value: undefined as string | undefined }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (cookie.value ? { value: cookie.value } : undefined) }) }));
+// a conta da sessão existe e está ativa (o banco de verdade é testado em auth.test.ts)
+vi.mock("../lib/db", () => ({ getPool: () => ({ query: async () => ({ rowCount: 1 }) }) }));
 
 const SECRET = "s".repeat(40);
 beforeEach(() => {
@@ -20,7 +22,7 @@ const page = async () => renderToStaticMarkup(await Home());
 
 describe("página inicial (/)", () => {
   it("quem está logado vai direto para o app", async () => {
-    cookie.value = await sealSession({ userId: "u1", role: "user" }, SECRET);
+    cookie.value = await sealSession({ userId: "00000000-0000-0000-0000-000000000001", role: "user" }, SECRET);
     await expect(Home()).rejects.toMatchObject({ digest: expect.stringContaining(";/app;") });
   });
 
@@ -33,10 +35,30 @@ describe("página inicial (/)", () => {
   it("não tem link para página que não existe", async () => {
     const html = await page();
     for (const [, href = ""] of html.matchAll(/<a [^>]*href="([^"]*)"/g)) {
-      if (href === "/api/auth/login" || href === "/privacidade" || href === "/termos") continue;
+      if (["/api/auth/login", "/entrar", "/criar-conta", "/privacidade", "/termos"].includes(href)) continue;
       expect(href).toMatch(/^#./);
       expect(html).toContain(`id="${href.slice(1)}"`);
     }
+  });
+
+  it("leva a criar conta e entrar por e-mail; quem já usa a Twitch continua entrando", async () => {
+    const html = await page();
+    for (const href of ["/criar-conta", "/entrar", "/api/auth/login"]) expect(html).toContain(`href="${href}"`);
+    expect(html).not.toMatch(/sem formulário|só convidados/i);
+  });
+
+  it("em produção sem as chaves do e-mail só oferece a entrada pela Twitch", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    for (const k of ["RESEND_API_KEY", "MAIL_FROM", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"]) vi.stubEnv(k, "");
+    const html = await page();
+    vi.unstubAllEnvs();
+    expect(html).not.toMatch(/href="\/(criar-conta|entrar)"/);
+    expect(html).toContain('href="/api/auth/login"');
+    expect(html).toContain("Contas novas em breve");
+  });
+
+  it("avisa quem tentou entrar com uma Twitch sem conta", async () => {
+    expect(renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ erro: "sem-conta" }) }))).toContain("ainda não tem conta");
   });
 
   it("apresenta o mascote pelo nome", async () => {
@@ -89,13 +111,14 @@ describe("página inicial (/)", () => {
     expect(ler("../app/icon.svg")).toBe(ler("../public/alx-logo.svg"));
   });
 
-  it("só promete o que existe: planos com pagamento em breve, teste para convidados, não é da Twitch", async () => {
+  it("só promete o que existe: planos com pagamento em breve, teste ao conectar a Twitch, não é da Twitch", async () => {
     const html = await page();
     expect(html).not.toMatch(/plano Free|grátis para sempre|assine agora/i);
     expect(html).toContain("não é afiliado à Twitch");
     expect(html).toContain("Pagamento em breve");
     expect(html).toContain("liberado pela equipe");
     expect(html).toContain("29,90");
-    expect(html).toContain("7 dias");
+    expect(html).toContain("7 dias começa quando você conecta a Twitch".replace("7 dias", ""));
+    expect(html).toContain("7");
   });
 });

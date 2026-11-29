@@ -6,14 +6,14 @@ import { requireUser } from "./session";
 /** Dados da conta para o topo e a barra lateral: saldo, plano, uso do mês e cortes aguardando revisão. */
 export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const u = (
       await d.pool.query(
-        `SELECT u.twitch_login, u.role, p.max_auto_cuts_per_hour FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
+        `SELECT u.twitch_login, u.display_name, u.role, p.max_auto_cuts_per_hour FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
         [s.userId],
       )
     ).rows[0];
-    if (!u) return json(401, { error: "Entre com a Twitch para continuar." });
+    if (!u) return json(401, { error: "Entre na sua conta para continuar." });
     const pending = (
       await d.pool.query(
         `SELECT count(*)::int AS n FROM moments m JOIN monitors mo ON mo.id = m.monitor_id WHERE mo.user_id = $1 AND m.state = 'pending' AND m.deleted_at IS NULL`,
@@ -28,7 +28,8 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
     ).rows[0].n;
     const plan = (await planState(d.pool, s.userId))!;
     return json(200, {
-      login: u.twitch_login,
+      login: u.display_name ?? u.twitch_login,
+      twitch: u.twitch_login,
       role: u.role,
       credits: await getBalance(d.pool, s.userId),
       plan: {
@@ -36,6 +37,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
         name: plan.name,
         kind: plan.kind,
         ended: plan.ended,
+        notStarted: plan.notStarted,
         endsAt: plan.endsAt?.getTime() ?? null,
         renewsAt: plan.kind === "paid" && !plan.endsAt ? (plan.cycle?.end.getTime() ?? null) : null,
         includedHours: Math.round(plan.includedMinutes / 60),

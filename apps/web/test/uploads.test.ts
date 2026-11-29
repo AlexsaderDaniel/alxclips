@@ -53,6 +53,19 @@ describe("subir mídia para o projeto (importar no editor)", () => {
     expect([...(await s3.get(a.storage_key))]).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it("plano encerrado não envia; sem Twitch, a mensagem pede para conectar", async () => {
+    const u = await seedUser(pool);
+    const p = await project(u);
+    await pool.query("UPDATE users SET plan_id = 'teste', plan_ends_at = now() WHERE id = $1", [u]);
+    const never = (await upload(u, p)).res;
+    expect([never.status, await never.json()]).toEqual([403, { error: "Conecte sua conta da Twitch para começar o teste grátis." }]);
+    await pool.query("UPDATE users SET plan_started_at = now() - interval '8 days' WHERE id = $1", [u]);
+    const over = (await upload(u, p)).res;
+    expect(over.status).toBe(403);
+    expect(((await over.json()) as { error: string }).error).toContain("terminou");
+    expect((await pool.query("SELECT 1 FROM assets")).rowCount).toBe(0);
+  });
+
   it("vídeo e imagem também entram; o tipo do arquivo define o kind", async () => {
     const u = await seedUser(pool);
     const p = await project(u);

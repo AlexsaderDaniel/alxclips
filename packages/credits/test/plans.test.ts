@@ -55,6 +55,18 @@ describe("conta nova", () => {
   });
 });
 
+describe("conta sem Twitch", () => {
+  it("o teste não começou: conta como encerrado (bloqueia) e não dá créditos", async () => {
+    const u = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = 'teste', plan_started_at = NULL, plan_ends_at = $2 WHERE id = $1", [u, T0]);
+    await syncPlanCredits(pool, u, days(1));
+    expect(await planState(pool, u, days(1))).toMatchObject({ ended: true, notStarted: true });
+    expect(await getBalance(pool, u)).toBe(0);
+    await pool.query("UPDATE users SET plan_started_at = $2, plan_ends_at = $3 WHERE id = $1", [u, T0, days(7)]);
+    expect(await planState(pool, u, days(8))).toMatchObject({ ended: true, notStarted: false });
+  });
+});
+
 describe("assinatura", () => {
   it("na renovação nada acumula, mas crédito dado pelo admin fica", async () => {
     const u = await seedUser(pool);

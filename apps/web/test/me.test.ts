@@ -45,14 +45,21 @@ describe("GET /api/me", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       login: "alice",
+      twitch: "alice",
       role: "user",
       credits: 42,
-      plan: { id: "beta", name: "Beta fechado", kind: "legacy", ended: false, endsAt: null, renewsAt: null, includedHours: 100, maxConcurrentMonitors: 1, maxRecording: null, maxAutoCutsPerHour: 10, maxFps: null, storageGb: 20 },
+      plan: { id: "beta", name: "Beta fechado", kind: "legacy", ended: false, notStarted: false, endsAt: null, renewsAt: null, includedHours: 100, maxConcurrentMonitors: 1, maxRecording: null, maxAutoCutsPerHour: 10, maxFps: null, storageGb: 20 },
       storageUsedGb: 0,
       usedHours: 1.5,
       pendingMoments: 2,
       activeMonitors: 1,
     });
+  });
+
+  it("conta por e-mail mostra o nome, sem Twitch e com o teste por começar", async () => {
+    const r = await pool.query("INSERT INTO users (email, display_name, plan_id, plan_ends_at) VALUES ('a@b.com','Ana','teste',now()) RETURNING id");
+    const body = (await (await handleMe(await as(r.rows[0].id), { pool, secret: SECRET })).json()) as { login: string; twitch: string | null; plan: { notStarted: boolean } };
+    expect(body).toMatchObject({ login: "Ana", twitch: null, plan: { notStarted: true } });
   });
 
   it("admin aparece como admin; usuário novo tem saldo 0 e nada pendente", async () => {

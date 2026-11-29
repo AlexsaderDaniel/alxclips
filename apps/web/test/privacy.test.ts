@@ -18,6 +18,11 @@ describe("política de privacidade (/privacidade)", () => {
     }
   });
 
+  it("conta o que o cadastro por e-mail guarda e com quem passa", () => {
+    for (const t of ["e-mail", "senha", "termos que você aceitou", "Resend", "Cloudflare", "depois de 1 dia"]) expect(html()).toContain(t);
+    expect(html()).not.toMatch(/60 dias/);
+  });
+
   it("a página inicial leva até ela", () => {
     expect(renderToStaticMarkup(createElement(Landing))).toContain('href="/privacidade"');
   });

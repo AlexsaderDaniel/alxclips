@@ -70,6 +70,13 @@ describe("servidor em tempo real", () => {
     expect(await c.closed).toBe(4401);
   });
 
+  it("sessão antiga depois da troca de senha, ou conta suspensa => fecha com 4401", async () => {
+    const trocou = await seedUser(pool);
+    await pool.query("UPDATE users SET session_version = 1 WHERE id = $1", [trocou]);
+    const suspensa = await seedUser(pool, { status: "suspended" });
+    for (const id of [trocou, suspensa]) expect(await (await connect(id)).closed).toBe(4401);
+  });
+
   it("cookie adulterado => fecha com 4401", async () => {
     const good = await sealSession({ userId: "x", role: "user" }, SECRET);
     const mid = Math.floor(good.length / 2);

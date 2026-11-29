@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Landing } from "@/components/landing";
+import { emailFromEnv } from "@/lib/config";
 import { getPageSession } from "@/lib/page-session";
 
 export const metadata: Metadata = {
@@ -10,5 +11,5 @@ export const metadata: Metadata = {
 
 export default async function Home({ searchParams }: { searchParams?: Promise<{ erro?: string }> } = {}) {
   if (await getPageSession()) redirect("/app");
-  return <Landing erro={(await searchParams)?.erro} />;
+  return <Landing erro={(await searchParams)?.erro} emailAuth={!!emailFromEnv()} />;
 }

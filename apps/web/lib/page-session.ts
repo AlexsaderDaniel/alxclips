@@ -1,12 +1,13 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSession, SESSION_COOKIE, type Session } from "./session";
+import { getPool } from "./db";
+import { liveSession, SESSION_COOKIE, type Session } from "./session";
 
 /** Para páginas e layouts (Server Components): a sessão de quem está vendo, ou null. */
 export async function getPageSession(): Promise<Session | null> {
   const jar = await cookies();
   const value = jar.get(SESSION_COOKIE)?.value;
-  return value ? getSession(new Request("http://local/", { headers: { cookie: `${SESSION_COOKIE}=${value}` } })) : null;
+  return value ? liveSession(new Request("http://local/", { headers: { cookie: `${SESSION_COOKIE}=${value}` } }), getPool()) : null;
 }
 
 /** Devolve a sessão ou manda para a página inicial (onde se entra). */

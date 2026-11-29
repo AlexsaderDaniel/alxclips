@@ -1,3 +1,4 @@
+import { TRIAL_NOT_STARTED } from "@alx/credits";
 import { createExport, exportDownload, exportStatus, type ExportDeps } from "@alx/exports";
 import { ASPECTS, EXPORT_QUALITIES, type Aspect, type ExportQuality } from "@alx/project";
 import { guard, isUuid, json, readJson } from "./http";
@@ -13,6 +14,7 @@ const ERRORS: Record<string, { status: number; text: string }> = {
   insufficient_credits: { status: 402, text: "Créditos insuficientes para exportar." },
   suspended: { status: 403, text: "Sua conta está suspensa." },
   plan_ended: { status: 403, text: "Seu teste ou assinatura terminou, então não dá para exportar. Veja a tela Planos." },
+  trial_not_started: { status: 403, text: TRIAL_NOT_STARTED },
   plan_format: { status: 403, text: "Seu plano não exporta nesse formato. Troque para 30 fps (ou 1080p) no botão Resolução." },
   storage_full: { status: 403, text: "O armazenamento do seu plano está cheio. Exclua cortes ou espere os prazos." },
   paused: { status: 403, text: "Exportações pausadas por limite de custo. Fale com o administrador." },
@@ -21,7 +23,7 @@ const ERRORS: Record<string, { status: number; text: string }> = {
 
 export function handleCreateExport(req: Request, projectId: string, d: ExportRouteDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId)) return json(404, { error: ERRORS.not_found!.text });
     const body = await readJson(req);
     const aspect = body?.aspect as Aspect;
@@ -39,7 +41,7 @@ export function handleCreateExport(req: Request, projectId: string, d: ExportRou
 
 export function handleExportStatus(req: Request, exportId: string, d: ExportRouteDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const st = await exportStatus(d.pool, s.userId, exportId);
     return st ? json(200, st) : json(404, { error: "Exportação não encontrada." });
   });
@@ -48,7 +50,7 @@ export function handleExportStatus(req: Request, exportId: string, d: ExportRout
 /** Redireciona ao link assinado (10 min) do MP4 pronto. */
 export function handleExportDownload(req: Request, exportId: string, d: ExportRouteDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const r = await exportDownload(d.pool, d.s3, s.userId, exportId);
     if ("error" in r) {
       if (r.error === "expired") return json(410, { error: "O prazo de 7 dias desse vídeo acabou. Exporte de novo, se o corte ainda existir." });

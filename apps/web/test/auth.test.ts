@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { handleCallback, handleConnectChannel, handleLogin, handleLogout } from "../lib/auth";
+import { handleCallback, handleConnectChannel, handleLinkTwitch, handleLogin, handleLogout } from "../lib/auth";
 import { getSession, requireAdmin, requireUser, sealSession, SESSION_COOKIE, STATE_COOKIE } from "../lib/session";
 import type { WebConfig } from "../lib/config";
 
@@ -46,6 +46,13 @@ function cookieOf(res: Response, name: string): string | undefined {
   const all = res.headers.getSetCookie();
   const hit = all.find((c) => c.startsWith(`${name}=`));
   return hit?.split(";")[0]?.slice(name.length + 1);
+}
+
+/** Conta que já existe com essa Twitch. */
+async function account(twitchId: string, login: string) {
+  const id = await seedUser(pool, { login: `${login}_${twitchId}` });
+  await pool.query("UPDATE users SET twitch_user_id = $2 WHERE id = $1", [id, twitchId]);
+  return id;
 }
 
 async function startFlow() {
@@ -92,17 +99,23 @@ describe("callback", () => {
     expect(res.headers.get("location")).toBe("/?erro=negado");
   });
 
-  it("primeiro login cria usuário no teste grátis, abre sessão e vai a /app", async () => {
+  it("quem já tem conta entra: abre sessão e vai a /app", async () => {
+    const id = await account("501", "pessoa");
     const { state, stateCookie } = await startFlow();
-    const res = await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id: "501", login: "NovaPessoa" }) });
+    const res = await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id: "501", login: "PessoaNova" }) });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/app");
-    const u = (await pool.query("SELECT id, plan_id, role, twitch_login FROM users WHERE twitch_user_id = '501'")).rows[0];
-    expect(u.plan_id).toBe("teste");
-    expect((await pool.query("SELECT SUM(delta)::int n FROM credit_ledger WHERE user_id = $1", [u.id])).rows[0].n).toBe(50);
-    expect(u.role).toBe("user");
+    expect((await pool.query("SELECT twitch_login FROM users WHERE id = $1", [id])).rows[0].twitch_login).toBe("PessoaNova");
     const sess = await getSession(new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${cookieOf(res, SESSION_COOKIE)}` } }), cfg.sessionSecret);
-    expect(sess).toEqual({ userId: u.id, role: "user" });
+    expect(sess).toEqual({ userId: id, role: "user" });
+  });
+
+  it("Twitch sem conta não cria uma: volta à inicial pedindo o cadastro por e-mail", async () => {
+    const { state, stateCookie } = await startFlow();
+    const res = await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id: "601", login: "novato" }) });
+    expect(res.headers.get("location")).toBe("/?erro=sem-conta");
+    expect(cookieOf(res, SESSION_COOKIE)).toBeUndefined();
+    expect((await pool.query("SELECT 1 FROM users WHERE twitch_user_id = '601'")).rowCount).toBe(0);
   });
 
   it("id listado em ADMIN_TWITCH_IDS vira admin", async () => {
@@ -122,32 +135,8 @@ describe("callback", () => {
     expect((await pool.query("SELECT 1 FROM twitch_connections WHERE user_id = $1", [id])).rowCount).toBe(0);
   });
 
-  async function entrar(self: { id: string; login: string }, invited: string[]) {
-    const { state, stateCookie } = await startFlow();
-    return handleCallback(callbackReq(state, stateCookie), { pool, cfg: { ...cfg, invited }, fetchFn: fakeTwitch(self) });
-  }
-
-  it("cadastro fechado: pessoa nova sem convite volta à inicial, sem conta e sem sessão", async () => {
-    const res = await entrar({ id: "601", login: "intruso" }, []);
-    expect(res.headers.get("location")).toBe("/?erro=fechado");
-    expect(cookieOf(res, SESSION_COOKIE)).toBeUndefined();
-    expect((await pool.query("SELECT 1 FROM users WHERE twitch_user_id = '601'")).rowCount).toBe(0);
-  });
-
-  it("cadastro fechado: entram convidado, administrador, conta que já existe e todos com *", async () => {
-    const id = await seedUser(pool, { login: "antigo" });
-    await pool.query("UPDATE users SET twitch_user_id = '602' WHERE id = $1", [id]);
-    for (const [self, invited] of [
-      [{ id: "603", login: "Amiga" }, ["amiga"]],
-      [{ id: "777", login: "dono" }, []],
-      [{ id: "602", login: "antigo" }, []],
-      [{ id: "604", login: "qualquer" }, ["*"]],
-    ] as const) {
-      expect((await entrar(self, [...invited])).headers.get("location")).toBe("/app");
-    }
-  });
-
   it("tokens em twitch_connections não ficam em texto claro", async () => {
+    await account("502", "outra");
     const { state, stateCookie } = await startFlow();
     await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id: "502", login: "outra" }) });
     const row = (await pool.query("SELECT access_token_enc, refresh_token_enc FROM twitch_connections")).rows[0];
@@ -165,13 +154,30 @@ describe("sessão", () => {
     expect(await getSession(req, cfg.sessionSecret)).toBeNull();
   });
 
+  const withSession = async (userId: string, v?: number) =>
+    new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${await sealSession({ userId, role: "user", v }, cfg.sessionSecret)}` } });
+  const dep = () => ({ pool, secret: cfg.sessionSecret });
+
   it("requireUser sem sessão lança 401; requireAdmin de usuário comum lança 403", async () => {
-    const none = new Request("http://x/");
-    await expect(requireUser(none, cfg.sessionSecret)).rejects.toMatchObject({ status: 401 });
-    const user = await sealSession({ userId: "u1", role: "user" }, cfg.sessionSecret);
-    const req = new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${user}` } });
-    await expect(requireAdmin(req, cfg.sessionSecret)).rejects.toMatchObject({ status: 403 });
-    expect((await requireUser(req, cfg.sessionSecret)).userId).toBe("u1");
+    await expect(requireUser(new Request("http://x/"), dep())).rejects.toMatchObject({ status: 401 });
+    const u = await seedUser(pool);
+    await expect(requireAdmin(await withSession(u), dep())).rejects.toMatchObject({ status: 403 });
+    expect((await requireUser(await withSession(u), dep())).userId).toBe(u);
+  });
+
+  it("cookie antigo (sem versão) vale; depois de trocar a senha só vale o novo", async () => {
+    const u = await seedUser(pool);
+    expect((await requireUser(await withSession(u), dep())).userId).toBe(u);
+    await pool.query("UPDATE users SET session_version = 1 WHERE id = $1", [u]);
+    await expect(requireUser(await withSession(u), dep())).rejects.toMatchObject({ status: 401 });
+    expect((await requireUser(await withSession(u, 1), dep())).userId).toBe(u);
+  });
+
+  it("conta suspensa ou que não existe perde o acesso", async () => {
+    const u = await seedUser(pool, { status: "suspended" });
+    for (const id of [u, "u1", "00000000-0000-0000-0000-000000000000"]) {
+      await expect(requireUser(await withSession(id), dep()), id).rejects.toMatchObject({ status: 401 });
+    }
   });
 
   it("logout apaga o cookie e volta ao login", async () => {
@@ -184,6 +190,7 @@ describe("sessão", () => {
 
 describe("conectar o próprio canal (modo A)", () => {
   async function loggedIn(id: string, login: string) {
+    await account(id, login);
     const { state, stateCookie } = await startFlow();
     const res = await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id, login }) });
     return `${SESSION_COOKIE}=${cookieOf(res, SESSION_COOKIE)}`;
@@ -235,5 +242,100 @@ describe("conectar o próprio canal (modo A)", () => {
     );
     expect(res.status).toBe(403);
     expect((await pool.query("SELECT 1 FROM users WHERE twitch_user_id = '999'")).rowCount).toBe(0);
+  });
+});
+
+describe("conectar a Twitch numa conta de e-mail", () => {
+  const NOW = Date.parse("2026-11-29T12:00:00Z");
+  const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
+  let seq = 0;
+
+  async function emailAccount(plan = "teste") {
+    const r = await pool.query(
+      "INSERT INTO users (email, display_name, plan_id, plan_ends_at) VALUES ($1,'Ana',$2,$3) RETURNING id",
+      [`ana${++seq}@exemplo.com`, plan, plan === "teste" ? new Date(NOW) : null],
+    );
+    const id = r.rows[0].id as string;
+    return { id, cookie: `${SESSION_COOKIE}=${await sealSession({ userId: id, role: "user" }, cfg.sessionSecret)}` };
+  }
+  const start = (cookie: string) => handleLinkTwitch(new Request("http://localhost:3000/api/auth/conectar-twitch", { headers: { cookie } }), { pool, cfg });
+  const twitch = (self: { id: string; login: string; created_at?: string }) =>
+    (async (input: string | URL | Request) =>
+      new Response(
+        JSON.stringify(String(input).endsWith("/token") ? { access_token: "A", refresh_token: "R", expires_in: 3600, scope: ["user:read:chat"] } : { data: [self] }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
+  async function connect(cookie: string, self: { id: string; login: string; created_at?: string }, callbackCookie = cookie, at = NOW) {
+    const s = await start(cookie);
+    const state = new URL(s.headers.get("location") as string).searchParams.get("state") as string;
+    return handleCallback(
+      new Request(`http://localhost:3000/api/auth/callback?code=abc&state=${state}`, { headers: { cookie: `${callbackCookie}; ${STATE_COOKIE}=${cookieOf(s, STATE_COOKIE)}` } }),
+      { pool, cfg, fetchFn: twitch(self), now: () => at },
+    );
+  }
+  const row = async (id: string) =>
+    (await pool.query("SELECT u.twitch_user_id, u.twitch_login, u.role, u.plan_id, u.plan_started_at, u.plan_ends_at, (SELECT count(*)::int FROM twitch_connections c WHERE c.user_id = u.id) AS conns, (SELECT COALESCE(SUM(delta),0)::int FROM credit_ledger l WHERE l.user_id = u.id) AS credits FROM users u WHERE u.id = $1", [id])).rows[0];
+
+  it("sem sessão vai para a entrada", async () => {
+    const res = await start("");
+    expect(res.headers.get("location")).toBe("/entrar");
+  });
+
+  it("pede só a leitura do chat, deixando escolher a conta na Twitch", async () => {
+    const { cookie } = await emailAccount();
+    const url = new URL((await start(cookie)).headers.get("location") as string);
+    expect(url.searchParams.get("scope")).toBe("user:read:chat");
+    expect(url.searchParams.get("force_verify")).toBe("true");
+  });
+
+  it("com 60 dias conecta e o teste de 7 dias começa ali, com os créditos", async () => {
+    const a = await emailAccount();
+    const res = await connect(a.cookie, { id: "t1", login: "canal", created_at: daysAgo(60) });
+    expect(res.headers.get("location")).toBe("/app?twitch=ok");
+    expect(await row(a.id)).toEqual({ twitch_user_id: "t1", twitch_login: "canal", role: "user", plan_id: "teste", plan_started_at: new Date(NOW), plan_ends_at: new Date(NOW + 7 * 86_400_000), conns: 1, credits: 50 });
+    const { state, stateCookie } = await startFlow();
+    const login = await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: twitch({ id: "t1", login: "canal" }) });
+    const sess = await getSession(new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${cookieOf(login, SESSION_COOKIE)}` } }), cfg.sessionSecret);
+    expect(sess?.userId).toBe(a.id);
+  });
+
+  it("com menos de 60 dias, ou sem data, não salva nada", async () => {
+    const a = await emailAccount();
+    for (const self of [{ id: "t2", login: "novo", created_at: daysAgo(59) }, { id: "t2", login: "novo" }]) {
+      expect((await connect(a.cookie, self)).headers.get("location")).toBe("/app?twitch=nova");
+    }
+    expect(await row(a.id)).toMatchObject({ twitch_user_id: null, plan_started_at: null, conns: 0, credits: 0 });
+  });
+
+  it("conectar de novo a mesma Twitch não recomeça o teste", async () => {
+    const a = await emailAccount();
+    await connect(a.cookie, { id: "t3", login: "c", created_at: daysAgo(90) });
+    await connect(a.cookie, { id: "t3", login: "c", created_at: daysAgo(90) }, a.cookie, NOW + 3 * 86_400_000);
+    expect((await row(a.id)).plan_started_at).toEqual(new Date(NOW));
+  });
+
+  it("Twitch de outra conta é recusada (um teste por Twitch) e a conta com Twitch não troca", async () => {
+    const a = await emailAccount();
+    await connect(a.cookie, { id: "t4", login: "c", created_at: daysAgo(90) });
+    const b = await emailAccount();
+    expect((await connect(b.cookie, { id: "t4", login: "c", created_at: daysAgo(90) })).headers.get("location")).toBe("/app?twitch=ocupada");
+    expect(await row(b.id)).toMatchObject({ twitch_user_id: null, plan_started_at: null, conns: 0, credits: 0 });
+    expect((await connect(a.cookie, { id: "t5", login: "d", created_at: daysAgo(90) })).headers.get("location")).toBe("/app?twitch=outra");
+    expect((await row(a.id)).twitch_user_id).toBe("t4");
+  });
+
+  it("plano dado pelo admin não é mexido; conectar não dá papel de administrador", async () => {
+    const a = await emailAccount("pro");
+    await pool.query("UPDATE users SET twitch_user_id = 'antiga' WHERE twitch_user_id = '777'"); // o dono (ID de admin) ainda sem conta
+    await connect(a.cookie, { id: "777", login: "dono", created_at: daysAgo(900) });
+    expect(await row(a.id)).toMatchObject({ twitch_user_id: "777", plan_id: "pro", plan_ends_at: null, role: "user" });
+  });
+
+  it("o retorno só vale para quem começou o pedido", async () => {
+    const a = await emailAccount();
+    const b = await emailAccount();
+    const res = await connect(a.cookie, { id: "t6", login: "c", created_at: daysAgo(90) }, b.cookie);
+    expect(res.status).toBe(403);
+    expect((await row(a.id)).conns + (await row(b.id)).conns).toBe(0);
   });
 });

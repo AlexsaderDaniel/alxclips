@@ -42,6 +42,11 @@ describe("Helix", () => {
     expect([...(calls[0]?.url.searchParams.keys() ?? [])]).toEqual([]);
   });
 
+  it("getSelf devolve quando a conta foi criada", async () => {
+    const { helix } = setup([json([{ id: "9", login: "eu", created_at: "2020-05-01T10:00:00Z" }])]);
+    expect(await helix.getSelf()).toEqual({ id: "9", login: "eu", createdAt: Date.parse("2020-05-01T10:00:00Z") });
+  });
+
   it("getStream devolve null offline e startedAt em epoch ms quando no ar", async () => {
     expect(await setup([json([])]).helix.getStream("1")).toBeNull();
     const { helix, calls } = setup([json([{ id: "s1", user_id: "1", type: "live", started_at: "2026-11-23T20:00:00Z" }])]);

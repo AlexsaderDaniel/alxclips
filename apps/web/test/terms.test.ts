@@ -14,7 +14,7 @@ describe("termos de uso (/termos)", () => {
   });
 
   it("traz as regras combinadas", () => {
-    for (const t of ["18 anos", "permissão", "suspender", "1 hora", "48 horas", "7 dias", "em testes", "não é afiliado à Twitch", "não há cobrança"]) {
+    for (const t of ["18 anos", "permissão", "suspender", "1 hora", "48 horas", "7 dias", "em testes", "não é afiliado à Twitch", "não há cobrança", "começa quando você conecta a Twitch", "aceitar estes termos"]) {
       expect(html()).toContain(t);
     }
   });

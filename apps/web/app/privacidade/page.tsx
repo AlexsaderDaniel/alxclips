@@ -12,12 +12,14 @@ const SECTIONS: LegalSection[] = [
   {
     title: "Quais dados guardamos",
     items: [
-      "Da sua conta: o número e o nome de usuário na Twitch e as chaves de acesso que a Twitch entrega, guardadas criptografadas. Não recebemos a sua senha da Twitch.",
+      "Da sua conta: o seu e-mail, o nome que você escolher, a sua senha (guardada só embaralhada, de um jeito que não dá para ler) e a data e a versão dos termos que você aceitou.",
+      "Da Twitch, quando você a conecta: o número e o nome de usuário, as chaves de acesso que a Twitch entrega, guardadas criptografadas, e a data de criação da conta, conferida na hora e não guardada. Não recebemos a sua senha da Twitch.",
       "Dos monitores: o canal acompanhado, a foto do canal, os horários e os ajustes que você escolheu.",
       "Do chat: contamos mensagens, pessoas diferentes falando, risadas e emotes. Os nomes são lidos só para essa contagem e não guardamos o texto das mensagens.",
       "Dos vídeos: trechos da live, os cortes, o áudio e o que for transcrito dele em texto no nosso próprio servidor, seus projetos, os arquivos que você envia e os vídeos exportados.",
       "Do uso: plano, créditos, exportações, tempo de monitoramento e registros técnicos de erros e de funcionamento.",
       "Do acesso: o seu endereço IP é usado por alguns instantes, na memória do servidor, para limitar o número de pedidos.",
+      "Das tentativas de entrar e dos pedidos de link: e-mail, endereço IP e horário, para barrar abuso. São apagados depois de 1 dia (a limpeza acontece quando chega um novo pedido).",
     ],
   },
   {
@@ -47,7 +49,9 @@ const SECTIONS: LegalSection[] = [
   {
     title: "Com quem os dados passam",
     items: [
-      "Twitch: no login, na leitura do chat e do vídeo das lives. As fotos dos canais são carregadas direto dos servidores dela.",
+      "Twitch: no login ou na conexão da conta, na leitura do chat e do vídeo das lives. As fotos dos canais são carregadas direto dos servidores dela.",
+      "Resend: envia os e-mails com o link para criar a conta ou trocar a senha e, para isso, recebe o seu e-mail.",
+      "Cloudflare: o captcha Turnstile, nas telas de entrar, criar conta e recuperar a senha, recebe o seu endereço IP e dados do navegador para saber se é uma pessoa.",
       "StayCloud: empresa de hospedagem onde ficam o site, o banco de dados e os arquivos.",
       "Editor de vídeo: algumas ferramentas baixam arquivos de outros serviços (jsDelivr, unpkg, Hugging Face, OpenReel e Google Fonts). Nesses acessos, eles recebem o endereço IP e dados do seu navegador.",
     ],

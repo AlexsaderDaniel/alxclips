@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export default async function Clientes({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const month = currentMonth((await searchParams).mes);
   const rows = await usageByUser(getPool(), month);
-  const names = new Map<string, { login: string; plan: string }>(
-    (await getPool().query("SELECT u.id, u.twitch_login, p.name AS plan FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = ANY($1::uuid[])", [rows.map((r) => r.userId)])).rows.map((r) => [r.id, { login: r.twitch_login, plan: r.plan }]),
+  const names = new Map<string, { label: string; plan: string }>(
+    (await getPool().query("SELECT u.id, COALESCE(u.display_name, '@' || u.twitch_login) AS label, p.name AS plan FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = ANY($1::uuid[])", [rows.map((r) => r.userId)])).rows.map((r) => [r.id, { label: r.label, plan: r.plan }]),
   );
   return (
     <AdminPage>
@@ -19,7 +19,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
           const n = names.get(r.userId);
           return (
             <Tr key={r.userId} bad={r.negative}>
-              <Td><b>@{n?.login ?? r.userId}</b> {n && <span className="text-xs text-text-3">· {n.plan}</span>}</Td>
+              <Td><b>{n?.label ?? r.userId}</b> {n && <span className="text-xs text-text-3">· {n.plan}</span>}</Td>
               <Td numeric>{formatUsd(r.costMicroUsd)}</Td>
               <Td numeric>{formatBrl(r.revenueMinor)}</Td>
               <Td numeric><Chip tone={r.negative ? "bad" : "good"}>{formatBrl(r.marginMinor)}{r.negative ? " · prejuízo" : ""}</Chip></Td>

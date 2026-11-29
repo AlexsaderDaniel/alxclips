@@ -9,6 +9,7 @@ const pt = (v: number) => v.toLocaleString("pt-BR");
 
 function status(p: Me["plan"]): string {
   if (p.kind === "legacy") return "Conta anterior aos planos: continua como antes, sem cobrança.";
+  if (p.notStarted) return "Conecte sua conta da Twitch na tela Monitores para começar o teste grátis de 7 dias.";
   if (p.ended) return `${p.kind === "trial" ? "Seu teste terminou" : "Sua assinatura terminou"}. Você ainda baixa o que não venceu, mas não monitora, não exporta e não gera voz.`;
   if (p.kind === "trial") return `Teste grátis até ${day(p.endsAt!)}.`;
   return p.endsAt ? `Cancelado: vale até ${day(p.endsAt)}.` : `Renova em ${day(p.renewsAt!)}. O que sobrar de horas e créditos não acumula.`;

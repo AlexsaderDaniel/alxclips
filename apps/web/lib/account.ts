@@ -12,7 +12,7 @@ type Deps = { pool: Pool; secret?: string };
  */
 export function handleListProjects(req: Request, d: Deps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const rows = (
       await d.pool.query(
         `SELECT p.id, p.title, floor(extract(epoch FROM p.updated_at)*1000)::bigint AS updated_at, p.doc,
@@ -59,7 +59,7 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
 /** Saldo, uso do plano e extrato (últimos 100 lançamentos, com o saldo depois de cada um). */
 export function handleLedger(req: Request, d: Deps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const plan = (await planState(d.pool, s.userId))!;
     const balance = await getBalance(d.pool, s.userId);
     const rows = (

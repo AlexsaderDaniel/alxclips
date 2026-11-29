@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { planState, storageLeft } from "@alx/credits";
+import { planState, storageLeft, TRIAL_NOT_STARTED } from "@alx/credits";
 import type { S3Like } from "@alx/storage";
 import { guard, isUuid, json } from "./http";
 import { requireUser } from "./session";
@@ -31,7 +31,7 @@ function safeName(name: string, mime: string): { base: string; ext: string } {
  */
 export function handleUploadAsset(req: Request, projectId: string, d: UploadDeps): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     if (!isUuid(projectId) || !(await d.pool.query("SELECT 1 FROM projects WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL", [projectId, s.userId])).rowCount) {
       return json(404, { error: "Projeto não encontrado." });
     }
@@ -49,11 +49,12 @@ export function handleUploadAsset(req: Request, projectId: string, d: UploadDeps
       if (existing.user_id !== s.userId) return json(409, { error: "Essa mídia já existe." });
       return json(200, { assetId: id, kind, storageKey: existing.storage_key, url: `/api/assets/${id}/file` }); // repetição do mesmo envio
     }
+    const plan = await planState(d.pool, s.userId);
+    if (plan?.ended) return json(403, { error: plan.notStarted ? TRIAL_NOT_STARTED : "Seu teste ou assinatura terminou, então não dá para enviar arquivos. Veja a tela Planos." });
     const body = new Uint8Array(await req.arrayBuffer());
     if (!body.length) return json(422, { error: "O arquivo está vazio." });
     if (body.length > max) return json(413, { error: `O arquivo passa do limite de ${Math.round(max / 1024 / 1024)} MB.` });
 
-    const plan = await planState(d.pool, s.userId);
     if (plan && body.length > storageLeft(plan)) return json(413, { error: "Não cabe no armazenamento do seu plano. Exclua cortes ou espere os prazos." });
 
     const { base, ext } = safeName(q.get("name") ?? "", mime);

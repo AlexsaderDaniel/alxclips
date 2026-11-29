@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Pool } from "pg";
-import { creditsFor, debit, InsufficientCreditsError, planState, refund } from "@alx/credits";
+import { creditsFor, debit, InsufficientCreditsError, planState, refund, TRIAL_NOT_STARTED } from "@alx/credits";
 import { guard, json, readJson } from "./http";
 import { requireUser } from "./session";
 import { cleanText, VOICES, wavDurationMs } from "./voice-options";
@@ -54,17 +54,17 @@ export function localSynth(timeoutMs = 60_000): Synth {
 /** Texto em voz: devolve o áudio WAV (cabeçalho `x-duration-ms` com a duração). Nos planos novos cobra créditos. */
 export function handleVoice(req: Request, d: { secret?: string; pool: Pool; synth: Synth }): Promise<Response> {
   return guard(async () => {
-    const s = await requireUser(req, d.secret);
+    const s = await requireUser(req, d);
     const b = await readJson(req);
     const text = cleanText(b?.text);
     if (!text) return json(422, { error: "Escreva o texto da narração (até 1000 letras)." });
     const voice = b?.voice === undefined ? VOICES[0]!.id : b.voice;
     if (!VOICES.some((v) => v.id === voice)) return json(422, { error: "Escolha uma das vozes da lista." });
     const plan = await planState(d.pool, s.userId);
-    if (!plan) return json(401, { error: "Entre com a Twitch para continuar." });
+    if (!plan) return json(401, { error: "Entre na sua conta para continuar." });
     let charge: string | null = null; // contas antigas não pagam pela voz
     if (plan.kind !== "legacy") {
-      if (plan.ended) return json(403, { error: "Seu teste ou assinatura terminou, então não dá para gerar voz. Veja a tela Planos." });
+      if (plan.ended) return json(403, { error: plan.notStarted ? TRIAL_NOT_STARTED : "Seu teste ou assinatura terminou, então não dá para gerar voz. Veja a tela Planos." });
       const id = randomUUID();
       charge = `tts:${id}`;
       try {

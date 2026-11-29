@@ -17,14 +17,44 @@ export async function saveConnection(
     [o.twitchUserId, o.login],
   );
   const userId = (user.rows[0] as { id: string }).id;
+  await saveTokens(pool, userId, o.tokens, o.encKey);
+  return { userId };
+}
+
+async function saveTokens(pool: Pool, userId: string, tokens: TokenSet, encKey: string): Promise<void> {
   await pool.query(
     `INSERT INTO twitch_connections (user_id, scopes, access_token_enc, refresh_token_enc, expires_at)
      VALUES ($1, $2, $3, $4, to_timestamp($5::double precision / 1000))
      ON CONFLICT (user_id) DO UPDATE SET scopes = EXCLUDED.scopes, access_token_enc = EXCLUDED.access_token_enc,
        refresh_token_enc = EXCLUDED.refresh_token_enc, expires_at = EXCLUDED.expires_at, updated_at = now()`,
-    [userId, o.tokens.scopes, encryptToken(o.tokens.accessToken, o.encKey), encryptToken(o.tokens.refreshToken, o.encKey), o.tokens.expiresAt],
+    [userId, tokens.scopes, encryptToken(tokens.accessToken, encKey), encryptToken(tokens.refreshToken, encKey), tokens.expiresAt],
   );
-  return { userId };
+}
+
+/**
+ * Liga uma Twitch a uma conta que já existe (criada por e-mail). "ocupada" = essa Twitch é de outra conta;
+ * "outra" = a conta já tem uma Twitch diferente. Na primeira conexão o teste de 7 dias começa, se nunca começou.
+ */
+export async function linkTwitch(
+  pool: Pool,
+  userId: string,
+  o: { twitchUserId: string; login: string; tokens: TokenSet; encKey: string; now: Date },
+): Promise<"ok" | "ocupada" | "outra"> {
+  try {
+    const r = await pool.query(
+      `UPDATE users SET twitch_user_id = $2, twitch_login = $3,
+         plan_started_at = CASE WHEN plan_id = 'teste' AND plan_started_at IS NULL THEN $4::timestamptz ELSE plan_started_at END,
+         plan_ends_at = CASE WHEN plan_id = 'teste' AND plan_started_at IS NULL THEN $4::timestamptz + interval '7 days' ELSE plan_ends_at END
+       WHERE id = $1 AND (twitch_user_id IS NULL OR twitch_user_id = $2)`,
+      [userId, o.twitchUserId, o.login, o.now],
+    );
+    if (!r.rowCount) return "outra";
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") return "ocupada"; // twitch_user_id é único
+    throw err;
+  }
+  await saveTokens(pool, userId, o.tokens, o.encKey);
+  return "ok";
 }
 
 export async function updateTokens(pool: Pool, userId: string, tokens: TokenSet, encKey: string): Promise<void> {

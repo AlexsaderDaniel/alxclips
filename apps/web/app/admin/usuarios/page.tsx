@@ -20,7 +20,7 @@ export default async function Usuarios() {
         <Card key={u.userId} className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-[200px] flex-1">
-              <div className="flex items-center gap-2"><b className="text-base">@{u.login}</b>{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</div>
+              <div className="flex items-center gap-2"><b className="text-base">{u.label}</b>{u.email && <span className="text-xs text-text-3">{u.email}</span>}{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</div>
               <div className="mt-0.5 text-xs text-text-3">Plano {u.plan}{u.planEndsAt && ` (até ${new Date(u.planEndsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})`} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"} · <span className="font-mono">{u.userId}</span></div>
             </div>
             <div className="text-right"><div className="font-display text-[30px] font-extrabold leading-none">{u.balance}</div><div className="text-xs text-text-3">créditos</div></div>

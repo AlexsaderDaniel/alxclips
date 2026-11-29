@@ -11,14 +11,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type RealtimeOptions = { pool: Pool; redisUrl: string; sessionSecret: string; port?: number };
 
-async function userFromCookie(header: string | undefined, secret: string): Promise<string | null> {
+/** Mesma regra do site (liveSession): a conta precisa estar ativa e sem troca de senha depois do cookie. */
+async function userFromCookie(header: string | undefined, secret: string, pool: Pool): Promise<string | null> {
   if (!header) return null;
   for (const part of header.split(";")) {
     const i = part.indexOf("=");
     if (i > 0 && part.slice(0, i).trim() === SESSION_COOKIE) {
       try {
-        const s = await unsealData<{ userId?: string }>(part.slice(i + 1).trim(), { password: secret, ttl: SESSION_TTL_SEC });
-        return typeof s.userId === "string" ? s.userId : null;
+        const s = await unsealData<{ userId?: string; v?: number }>(part.slice(i + 1).trim(), { password: secret, ttl: SESSION_TTL_SEC });
+        if (typeof s.userId !== "string" || !UUID.test(s.userId)) return null;
+        const r = await pool.query("SELECT 1 FROM users WHERE id = $1 AND status = 'active' AND session_version = $2", [s.userId, s.v ?? 0]);
+        return r.rowCount ? s.userId : null;
       } catch {
         return null;
       }
@@ -83,7 +86,7 @@ export async function startRealtime(o: RealtimeOptions): Promise<{ port: number;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       void (async () => {
-        const userId = await userFromCookie(req.headers.cookie, o.sessionSecret);
+        const userId = await userFromCookie(req.headers.cookie, o.sessionSecret, o.pool);
         if (!userId) {
           ws.close(4401, "não autorizado");
           return;

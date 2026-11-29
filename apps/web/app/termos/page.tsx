@@ -20,6 +20,7 @@ const SECTIONS: LegalSection[] = [
     title: "Quem pode usar",
     items: [
       "Somente maiores de 18 anos.",
+      "Para criar a conta é preciso aceitar estes termos e a política de privacidade. Para ligar monitores, conecte a sua conta da Twitch.",
       "A conta é pessoal: não a empreste e avise se alguém a usar sem a sua permissão.",
     ],
   },
@@ -42,7 +43,8 @@ const SECTIONS: LegalSection[] = [
   {
     title: "Planos e créditos",
     items: [
-      "Cada plano tem limites de canais, horas de monitoramento, créditos e armazenamento, mostrados na tela Planos. O teste dura 7 dias.",
+      "Cada plano tem limites de canais, horas de monitoramento, créditos e armazenamento, mostrados na tela Planos.",
+      "O teste grátis dura 7 dias e começa quando você conecta a Twitch. Cada conta da Twitch dá direito a um teste.",
       "Exportar vídeo e gerar voz consomem créditos. Créditos não valem dinheiro nem podem ser transferidos.",
       "Hoje não há cobrança pelo site. Antes de existir pagamento, as regras de preço, cancelamento e reembolso serão publicadas aqui.",
     ],

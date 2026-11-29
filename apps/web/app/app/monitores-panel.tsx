@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { ADVANCED_LIMITS, STYLE_OPTIONS, type Advanced, type CutStyle } from "@/lib/cut-styles";
 import { ChannelAvatar } from "@/components/monitors/channel-avatar";
 import { SensitivitySlider } from "@/components/monitors/sensitivity-slider";
+import { TwitchConnect } from "@/components/monitors/twitch-connect";
 import { Mascot } from "@/components/ui/mascot";
 
 type Monitor = {
@@ -46,7 +47,7 @@ function ago(iso: string): string {
   return `há ${Math.round(m / 1440)} dias`;
 }
 
-export function MonitoresPanel() {
+export function MonitoresPanel({ twitchResult }: { twitchResult?: string }) {
   const { me, refresh } = useMe();
   const say = useToast();
   const [monitors, setMonitors] = useState<Monitor[] | null>(null);
@@ -131,6 +132,7 @@ export function MonitoresPanel() {
 
   return (
     <div className="mx-auto max-w-[1040px] px-10 pt-11">
+      <TwitchConnect connected={me ? !!me.twitch : null} result={twitchResult} />
       <form onSubmit={start} className="rounded-[22px] border border-line bg-[linear-gradient(180deg,#1c1c20,#141416)] px-[30px] pb-[26px] pt-[30px]">
         <label htmlFor="linkInput" className="mb-4 block font-display text-[26px] font-bold tracking-[-0.02em]">Cole o link da live</label>
         <div className="flex gap-3">
