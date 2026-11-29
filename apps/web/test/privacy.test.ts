@@ -18,6 +18,11 @@ describe("política de privacidade (/privacidade)", () => {
     }
   });
 
+  it("avisa das cópias de segurança do banco e que o excluído pode continuar nelas", () => {
+    expect(html()).toContain("cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor");
+    expect(html()).toContain("pode continuar nessas cópias até elas vencerem");
+  });
+
   it("conta o que o cadastro por e-mail guarda e com quem passa", () => {
     for (const t of ["e-mail", "senha", "termos que você aceitou", "Resend", "Cloudflare", "depois de 1 dia"]) expect(html()).toContain(t);
     expect(html()).not.toMatch(/60 dias/);
