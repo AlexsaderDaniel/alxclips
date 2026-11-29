@@ -18,6 +18,11 @@ describe("política de privacidade (/privacidade)", () => {
     }
   });
 
+  it("avisa das cópias de segurança do banco e que o excluído pode continuar nelas", () => {
+    expect(html()).toContain("cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor");
+    expect(html()).toContain("pode continuar nessas cópias até elas vencerem");
+  });
+
   it("a página inicial leva até ela", () => {
     expect(renderToStaticMarkup(createElement(Landing))).toContain('href="/privacidade"');
   });

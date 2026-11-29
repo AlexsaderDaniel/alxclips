@@ -38,6 +38,7 @@ const SECTIONS: LegalSection[] = [
       "Junto com o corte apagamos a cópia em qualidade menor, a miniatura e os arquivos que você enviou para o projeto dele. Os registros do corte (data, canal, nota e transcrição) continuam no banco de dados.",
       "Projetos criados em branco (com os arquivos enviados para eles) e dados da conta ficam guardados até você excluir ou pedir a exclusão. Algumas exclusões só podem ser feitas por pedido.",
       "O login dura até 14 dias; depois é preciso entrar de novo.",
+      "Fazemos todo dia uma cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor. Um dado excluído pode continuar nessas cópias até elas vencerem.",
     ],
   },
   {
