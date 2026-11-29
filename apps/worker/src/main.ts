@@ -114,7 +114,11 @@ function stop() {
   stopLimits();
   void renderWorker.close();
   supervisor.shutdown();
-  pool.end().finally(() => process.exit(0));
+  // a trava de "um worker só" segura uma conexão: sem soltar, pool.end() esperaria para sempre
+  releaseSingleton!()
+    .catch(() => undefined)
+    .then(() => pool.end())
+    .finally(() => process.exit(0));
 }
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
