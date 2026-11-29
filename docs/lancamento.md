@@ -120,7 +120,7 @@ O item 10 sobe para o começo da fila se o advogado disser que o modo B não pod
 - **Teste:** uma vez por conta Twitch. Se as 10 h acabarem antes, o monitor para e os créditos restantes valem até o 7º dia; no 7º dia tudo para. No máximo 3 testes gravando juntos.
 - **Limites:** sem horas, o monitor para; sem créditos, não exporta nem gera voz.
 - **Assinatura:** renova no dia em que foi feita, nada acumula, cancelando vale até essa data.
-- **Arquivos:** descartados somem em 1 h; pendentes em 48 h; **aprovados têm 7 dias para serem editados ou exportados e depois são excluídos** (junto com a cópia leve `proxies/`). Prazo dos vídeos já exportados: falta o dono decidir.
+- **Arquivos:** descartados somem em 1 h; pendentes em 48 h; **aprovados têm 7 dias para serem editados ou exportados e depois são excluídos** (junto com a cópia leve `proxies/`). **Vídeos exportados também são excluídos após 7 dias** (decidido em 29/11); ao implementar, avisar o prazo na tela e atualizar a política de privacidade (`/privacidade`) e a página inicial.
 - **Contas atuais:** continuam como estão.
 - **Promoção:** 20% nos 3 primeiros meses, para os 5 primeiros assinantes no total, na semana de lançamento.
 - **Vídeo com IA:** fica de fora até existir e ter API; depois os valores são revistos.
