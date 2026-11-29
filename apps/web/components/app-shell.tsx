@@ -44,6 +44,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/financeiro", label: "Financeiro", icon: ICON.a1 },
   { href: "/admin/usuarios", label: "Usuários", icon: ICON.a6 },
   { href: "/admin/operacao", label: "Operação", icon: ICON.a4 },
+  { href: "/admin/saude", label: "Saúde", icon: ICON.saude },
 ];
 
 function pageTitle(path: string, admin: boolean): string {

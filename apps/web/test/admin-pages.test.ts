@@ -5,6 +5,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import Operacao from "../app/admin/operacao/page";
+import Saude from "../app/admin/saude/page";
 import Usuarios from "../app/admin/usuarios/page";
 
 const db = vi.hoisted(() => ({ pool: null as unknown }));
@@ -39,6 +40,11 @@ describe("telas unidas do admin", () => {
   it("Operação mostra o monitor com erro, o corte sem vídeo, o aviso de custo e o limite com botão de excluir", async () => {
     const html = render("operacao", await Operacao());
     for (const t of ["canal_quebrado", "falhou 10 vezes seguidas", "O trecho saiu do buffer", "Avisos de custo", "US$ 2,50", "Excluir", "Pessoa Teste"]) expect(html).toContain(t);
+  });
+
+  it("Saúde mostra cada serviço com o estado; o gravador desligado aparece como problema", async () => {
+    const html = render("saude", await Saude());
+    for (const t of ["Gravador das lives", "Banco de dados", "Armazenamento dos vídeos", "Cópia de segurança", "nenhuma live está sendo gravada", "precisam de atenção"]) expect(html).toContain(t);
   });
 
   it("Usuários mostra a margem, busca e os planos à venda (sem o que está em breve)", async () => {

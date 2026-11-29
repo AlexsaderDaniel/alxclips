@@ -22,7 +22,7 @@ export function s3ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): S3Config 
   };
 }
 
-export function createS3(cfg: S3Config): S3Like & { ensureBucket(): Promise<void> } {
+export function createS3(cfg: S3Config): S3Like & { ensureBucket(): Promise<void>; ping(): Promise<void> } {
   const at = (endpoint: string) =>
     new S3Client({ endpoint, region: cfg.region, forcePathStyle: true, credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey } });
   const client = at(cfg.endpoint);
@@ -35,6 +35,10 @@ export function createS3(cfg: S3Config): S3Like & { ensureBucket(): Promise<void
       } catch {
         await client.send(new CreateBucketCommand({ Bucket: cfg.bucket }));
       }
+    },
+    /** O armazenamento responde e o balde existe? Só consulta. */
+    async ping() {
+      await client.send(new HeadBucketCommand({ Bucket: cfg.bucket }));
     },
     async put(key, body) {
       await client.send(new PutObjectCommand({ Bucket: cfg.bucket, Key: key, Body: body }));
