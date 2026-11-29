@@ -103,7 +103,7 @@ O login é **só pela Twitch** (conta do Google nova não entra), mas conta da T
 
 O item 10 sobe para o começo da fila se o advogado disser que o modo B não pode.
 
-## 8. Planos e preços (aprovados pelo dono em 28/11/2026, ainda não implementados)
+## 8. Planos e preços (aprovados em 28/11/2026; implementados em 29/11, sem pagamento)
 
 | | Teste | Starter | Pro | Editor | Studio | Business (em breve) |
 |---|---|---|---|---|---|---|
@@ -124,7 +124,8 @@ O item 10 sobe para o começo da fila se o advogado disser que o modo B não pod
 - **Contas atuais:** continuam como estão.
 - **Promoção:** 20% nos 3 primeiros meses, para os 5 primeiros assinantes no total, na semana de lançamento.
 - **Vídeo com IA:** fica de fora até existir e ter API; depois os valores são revistos.
-- **Em aberto:** em 26/11 o Starter teria só "silêncio" e "legendas" no Cortar com IA; não foi citado na aprovação de 28/11 (confirmar).
+- **Decidido em 29/11:** o Starter não limita o Cortar com IA; os prazos valem para todas as contas (cortes antigos contam da publicação); armazenamento cheio para o monitor e bloqueia envio e exportação; crédito extra dado pelo admin não zera na renovação; plano encerrado ainda baixa o que não venceu; os 7 dias contam da aprovação e editar não renova.
+- **Falta:** pagamento, promoção de lançamento e as camadas anti-abuso 2 a 5.
 
 ### Base do cálculo (28/11)
 - VPS R$ 148/mês usada em 25% do tempo = R$ 0,81 por hora de trabalho. Medido na VPS (vídeo de teste, por hora de conteúdo): corte + cópia leve 69 min (R$ 0,92); exportar 30 fps 34 min (R$ 0,45); 60 fps alta 104 min (R$ 1,40); voz Kokoro 29 min (R$ 0,40); voz Piper 4 min (R$ 0,05). Monitor (~R$ 0,08/h, 10 a 12 juntos) e memória por monitor são estimativas. 1 min de corte ocupa ~100 MB (~R$ 2,47 por GB ao mês).

@@ -183,7 +183,17 @@ describe("prazos dos arquivos", () => {
     for (const k of [`cut/${c.id}`, proxyKey(c.a), thumbKey(c.a), "exp/velho", "exp/novo"]) await s3.put(k, "x");
     await exportOf(s.u, c.p, "exp/velho", at(-1));
     await exportOf(s.u, c.p, "exp/novo", at(3600_000));
-    expect((await sweepExpired(pool, s3, NOW)).exports).toBe(1);
+    // exportação que falhou não tem arquivo: não há o que apagar
+    await pool.query("INSERT INTO exports (project_id, project_revision, user_id, aspect, state, expires_at) VALUES ($1,1,$2,'9:16','failed',$3)", [c.p, s.u, at(-1)]);
+    const strict = Object.assign(Object.create(s3), {
+      remove: async (k: string) => {
+        if (!k) throw new Error("chave vazia");
+        return s3.remove(k);
+      },
+    }) as MemoryS3;
+    const logs: string[] = [];
+    expect((await sweepExpired(pool, strict, NOW, (l) => logs.push(l))).exports).toBe(1);
+    expect(logs).toEqual([]);
     expect(s3.keys()).toEqual(["exp/novo"]);
   });
 

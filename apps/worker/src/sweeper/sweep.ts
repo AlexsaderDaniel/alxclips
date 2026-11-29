@@ -18,7 +18,7 @@ export async function sweepExpired(
     const rows = (
       await pool.query(
         `SELECT id, storage_key FROM ${table}
-         WHERE deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= to_timestamp($1::double precision / 1000)`,
+         WHERE deleted_at IS NULL AND storage_key IS NOT NULL AND expires_at <= to_timestamp($1::double precision / 1000)`,
         [now],
       )
     ).rows as { id: string; storage_key: string }[];

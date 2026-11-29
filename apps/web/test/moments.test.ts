@@ -147,6 +147,13 @@ describe("aprovar, descartar e ajustar", () => {
     await call(handleApprove);
     const list = (await (await handleListMoments(await as(a, "http://x/api/moments"), d())).json()) as { id: string; expiresAt: number }[];
     expect(Math.round((list.find((m) => m.id === c.momentId)!.expiresAt - Date.now()) / 86_400_000)).toBe(2);
+    // restaurado depois dos 7 dias: reaprovar não pode apagar na hora; vale o que já tinha como pendente (48 h)
+    await pool.query("UPDATE moments SET signals = jsonb_set(signals, '{approvedAt}', to_jsonb($2::bigint)) WHERE id = $1", [c.momentId, Date.now() - 9 * 86_400_000]);
+    await call(handleDiscard);
+    await call(handleRestoreMoment);
+    await call(handleApprove);
+    const h = (await pool.query("SELECT round(extract(epoch FROM (expires_at - now())) / 3600)::int AS h FROM assets WHERE id = $1", [c.assetId])).rows[0].h;
+    expect(h).toBe(48);
   });
 
   it("aprovar um expirado => 410", async () => {

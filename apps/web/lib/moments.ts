@@ -83,7 +83,7 @@ export function handleApprove(req: Request, momentId: string, d: MomentDeps): Pr
         // 7 dias contados da primeira aprovação: descartar, restaurar e aprovar de novo não renova
         const approvedAt = typeof m.signals.approvedAt === "number" ? m.signals.approvedAt : Date.now();
         await client.query("UPDATE moments SET state = 'approved', decided_at = now(), signals = signals || $2::jsonb WHERE id = $1", [momentId, JSON.stringify({ approvedAt })]);
-        await client.query("UPDATE assets SET expires_at = to_timestamp($2::double precision / 1000) + interval '7 days' WHERE id = $1", [m.asset_id, approvedAt]);
+        await client.query("UPDATE assets SET expires_at = GREATEST(to_timestamp($2::double precision / 1000) + interval '7 days', expires_at) WHERE id = $1", [m.asset_id, approvedAt]);
         await client.query(
           `INSERT INTO moment_feedback (moment_id, user_id, decision, start_adjust_ms, end_adjust_ms) VALUES ($1,$2,'approved',$3,$4)`,
           [momentId, s.userId, adj.startAdjustMs ?? 0, adj.endAdjustMs ?? 0],
