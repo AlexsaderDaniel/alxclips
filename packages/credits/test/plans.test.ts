@@ -1,0 +1,122 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { migrate, saveConnection } from "@alx/db";
+import { resetTestDb, seedUser } from "@alx/db/testing";
+import { recordCost } from "../../costs/src/index";
+import { cancelPlan, cycleOf, debit, getBalance, grant, planState, setPlan, syncPlanCredits } from "../src/index";
+
+let pool: Pool;
+beforeAll(async () => {
+  pool = await resetTestDb();
+  await migrate(pool);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+const T0 = new Date("2026-11-10T12:00:00Z");
+const days = (n: number) => new Date(T0.getTime() + n * 86_400_000);
+let n = 0;
+const spend = (u: string, amount: number) => debit(pool, u, amount, "render", { type: "export", id: "00000000-0000-0000-0000-000000000000" }, `t:${++n}`);
+
+describe("cycleOf", () => {
+  it("conta meses a partir da data da assinatura, encurtando o dia quando o mês é menor", () => {
+    const anchor = new Date("2026-01-31T10:00:00Z");
+    expect(cycleOf(anchor, new Date("2026-02-28T09:00:00Z"))).toEqual({ start: anchor, end: new Date("2026-02-28T10:00:00Z") });
+    expect(cycleOf(anchor, new Date("2026-03-01T00:00:00Z"))).toEqual({ start: new Date("2026-02-28T10:00:00Z"), end: new Date("2026-03-31T10:00:00Z") });
+  });
+});
+
+describe("conta nova", () => {
+  it("entra no teste de 7 dias com 50 créditos, uma vez só", async () => {
+    const tokens = { accessToken: "a", refreshToken: "r", expiresAt: Date.now(), scopes: [] };
+    const login = () => saveConnection(pool, { twitchUserId: "novo1", login: "novo1", tokens, encKey: "ab".repeat(32) });
+    const { userId } = await login();
+    await syncPlanCredits(pool, userId);
+    await login();
+    await syncPlanCredits(pool, userId);
+    const s = (await planState(pool, userId))!;
+    expect(s).toMatchObject({ planId: "teste", kind: "trial", ended: false, includedMinutes: 600, maxChannels: 1, maxRecording: 1, maxFps: 30, storageGb: 1 });
+    expect(Math.round((s.endsAt!.getTime() - Date.now()) / 86_400_000)).toBe(7);
+    expect(await getBalance(pool, userId)).toBe(50);
+  });
+
+  it("no fim do teste os créditos que sobraram vencem", async () => {
+    const u = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = 'teste', plan_started_at = $2, plan_ends_at = $3 WHERE id = $1", [u, T0, days(7)]);
+    await syncPlanCredits(pool, u, T0);
+    await spend(u, 10);
+    await syncPlanCredits(pool, u, days(6));
+    expect(await getBalance(pool, u)).toBe(40);
+    await syncPlanCredits(pool, u, days(7));
+    await syncPlanCredits(pool, u, days(8));
+    expect(await getBalance(pool, u)).toBe(0);
+    expect((await planState(pool, u, days(8)))!.ended).toBe(true);
+  });
+});
+
+describe("assinatura", () => {
+  it("na renovação nada acumula, mas crédito dado pelo admin fica", async () => {
+    const u = await seedUser(pool);
+    expect(await setPlan(pool, u, "pro", T0)).toBe(true);
+    expect(await getBalance(pool, u)).toBe(550);
+    await grant(pool, u, 30, "admin_grant", `g:${u}`);
+    await spend(u, 100);
+    await syncPlanCredits(pool, u, days(31));
+    await syncPlanCredits(pool, u, days(32));
+    expect(await getBalance(pool, u)).toBe(580);
+  });
+
+  it("gastar mais que o plano consome o extra e a renovação não tira nada além disso", async () => {
+    const u = await seedUser(pool);
+    await setPlan(pool, u, "starter", T0);
+    await grant(pool, u, 100, "admin_grant", `g:${u}`);
+    await spend(u, 250);
+    await syncPlanCredits(pool, u, days(31));
+    expect(await getBalance(pool, u)).toBe(60 + 210);
+  });
+
+  it("cancelar vale até a renovação; reativar o mesmo plano não zera o ciclo", async () => {
+    const u = await seedUser(pool);
+    await setPlan(pool, u, "starter", T0);
+    await spend(u, 10);
+    expect(await cancelPlan(pool, u, days(3))).toBe(true);
+    expect((await planState(pool, u, days(3)))!).toMatchObject({ ended: false, endsAt: new Date("2026-12-10T12:00:00Z") });
+    await setPlan(pool, u, "starter", days(4));
+    expect((await planState(pool, u, days(4)))!.endsAt).toBeNull();
+    expect(await getBalance(pool, u)).toBe(200);
+    await cancelPlan(pool, u, days(5));
+    await syncPlanCredits(pool, u, days(31));
+    expect(await getBalance(pool, u)).toBe(0);
+    expect((await planState(pool, u, days(31)))!.ended).toBe(true);
+  });
+
+  it("trocar de plano vence o saldo do antigo e começa o novo", async () => {
+    const u = await seedUser(pool);
+    await setPlan(pool, u, "starter", T0);
+    await setPlan(pool, u, "pro", days(2));
+    expect(await getBalance(pool, u)).toBe(550);
+    expect((await planState(pool, u, days(2)))!.cycle!.start).toEqual(days(2));
+  });
+
+  it("as horas contam só dentro do ciclo", async () => {
+    const u = await seedUser(pool);
+    await setPlan(pool, u, "starter", T0);
+    const hour = (key: string, at: Date) => recordCost(pool, { provider: "vps", service: "monitor_hour", unit: "hour", units: 10 / 60, unitCostUsd: 0, userId: u, idempotencyKey: `${u}:${key}`, occurredAt: at });
+    await hour("antes", days(-1));
+    await hour("a", days(1));
+    await hour("b", days(2));
+    await hour("proximo", days(31));
+    expect((await planState(pool, u, days(3)))!.usedMinutes).toBe(20);
+    expect((await planState(pool, u, days(32)))!.usedMinutes).toBe(10);
+  });
+
+  it("não deixa dar o teste, o Business (em breve) nem plano que não existe; contas antigas não ganham créditos", async () => {
+    const u = await seedUser(pool);
+    for (const id of ["teste", "business", "xyz"]) expect(await setPlan(pool, u, id, T0)).toBe(false);
+    await syncPlanCredits(pool, u, T0);
+    expect(await getBalance(pool, u)).toBe(0);
+    expect((await planState(pool, u, T0))!).toMatchObject({ planId: "beta", kind: "legacy", ended: false, cycle: null, maxRecording: null, maxFps: null });
+    expect(await cancelPlan(pool, u, T0)).toBe(false);
+  });
+});

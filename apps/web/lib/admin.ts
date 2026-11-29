@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { releasePause } from "@alx/admin";
-import { debit, grant, InsufficientCreditsError } from "@alx/credits";
+import { cancelPlan, debit, grant, InsufficientCreditsError, setPlan } from "@alx/credits";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireAdmin } from "./session";
 
@@ -16,6 +16,22 @@ async function audit(pool: Pool, actor: string, action: string, targetType: stri
 
 async function userExists(pool: Pool, id: unknown): Promise<boolean> {
   return typeof id === "string" && isUuid(id) && (await pool.query("SELECT 1 FROM users WHERE id = $1", [id])).rowCount === 1;
+}
+
+/** Dá, troca ou cancela o plano de um usuário (enquanto não há pagamento). */
+export function handlePlan(req: Request, d: AdminDeps): Promise<Response> {
+  return guard(async () => {
+    const admin = await requireAdmin(req, d.secret);
+    const b = await readJson(req);
+    if (!b || typeof b.planId !== "string") return bad("Escolha um plano.");
+    if (!(await userExists(d.pool, b.userId))) return json(404, { error: "Usuário não encontrado." });
+    const userId = b.userId as string;
+    if (b.planId === "cancelar") {
+      if (!(await cancelPlan(d.pool, userId))) return bad("Essa conta não tem assinatura ativa para cancelar.");
+    } else if (!(await setPlan(d.pool, userId, b.planId))) return bad("Esse plano não está disponível.");
+    await audit(d.pool, admin.userId, "user_plan", "user", userId, { planId: b.planId });
+    return json(200, { ok: true });
+  });
 }
 
 /** Ajusta créditos de um usuário (positivo concede, negativo desconta). */

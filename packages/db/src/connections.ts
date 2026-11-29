@@ -8,8 +8,10 @@ export async function saveConnection(
   pool: Pool,
   o: { twitchUserId: string; login: string; tokens: TokenSet; encKey: string },
 ): Promise<{ userId: string }> {
+  // conta nova entra no teste de 7 dias; quem já existe mantém o plano
   const user = await pool.query<{ id: string }>(
-    `INSERT INTO users (twitch_user_id, twitch_login, plan_id) VALUES ($1, $2, 'beta')
+    `INSERT INTO users (twitch_user_id, twitch_login, plan_id, plan_started_at, plan_ends_at)
+     VALUES ($1, $2, 'teste', now(), now() + interval '7 days')
      ON CONFLICT (twitch_user_id) DO UPDATE SET twitch_login = EXCLUDED.twitch_login
      RETURNING id`,
     [o.twitchUserId, o.login],

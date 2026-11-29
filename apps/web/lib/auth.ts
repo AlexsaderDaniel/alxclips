@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Pool } from "pg";
+import { syncPlanCredits } from "@alx/credits";
 import { saveConnection } from "@alx/db";
 import { buildAuthUrl, createHelix, exchangeCode, type TokenSet } from "@alx/twitch";
 import type { WebConfig } from "./config";
@@ -108,6 +109,7 @@ export async function handleCallback(req: Request, d: AuthDeps): Promise<Respons
   }
 
   const { userId } = await saveConnection(d.pool, { twitchUserId: self.id, login: self.login, tokens, encKey: d.cfg.encKey });
+  await syncPlanCredits(d.pool, userId); // conta nova já entra com os créditos do teste
   if (d.cfg.adminTwitchIds.includes(self.id)) await d.pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [userId]);
   const role = (await d.pool.query("SELECT role FROM users WHERE id = $1", [userId])).rows[0].role as "user" | "admin";
 

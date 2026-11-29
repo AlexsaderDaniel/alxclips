@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { getBalance, grant } from "@alx/credits";
-import { handleCreateLimit, handleCreateRecurringCost, handleCredits, handleDeleteRecurringCost, handleFixedCost, handleUpdateRecurringCost, handlePayment, handleReleasePause, handleSuspend } from "../lib/admin";
+import { handleCreateLimit, handleCreateRecurringCost, handleCredits, handleDeleteRecurringCost, handleFixedCost, handleUpdateRecurringCost, handlePayment, handlePlan, handleReleasePause, handleSuspend } from "../lib/admin";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -28,6 +28,7 @@ async function as(userId: string, role: "user" | "admin", body: unknown) {
 const handlers = [
   ["credits", (r: Request) => handleCredits(r, d()), { userId: randomUUID(), amount: 5, note: "x" }],
   ["suspend", (r: Request) => handleSuspend(r, d()), { userId: randomUUID(), suspended: true }],
+  ["plan", (r: Request) => handlePlan(r, d()), { userId: randomUUID(), planId: "pro" }],
   ["payments", (r: Request) => handlePayment(r, d()), { userId: randomUUID(), amountMinor: 100, currency: "BRL" }],
   ["fixed-costs", (r: Request) => handleFixedCost(r, d()), { provider: "vps", item: "m", month: "2026-11", amountMicroUsd: 1 }],
   ["limits", (r: Request) => handleCreateLimit(r, d()), { scope: "global", period: "day", limitMicroUsd: 1, action: "alert" }],
@@ -39,6 +40,28 @@ describe("acesso", () => {
     const u = await seedUser(pool);
     expect((await run(await as(u, "user", body))).status).toBe(403);
     expect((await run(new Request("http://x/", { method: "POST", body: JSON.stringify(body) }))).status).toBe(401);
+  });
+});
+
+describe("planos", () => {
+  it("o admin dá e cancela o plano, com auditoria", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const u = await seedUser(pool);
+    expect((await handlePlan(await as(admin, "admin", { userId: u, planId: "starter" }), d())).status).toBe(200);
+    expect(await getBalance(pool, u)).toBe(210);
+    expect((await handlePlan(await as(admin, "admin", { userId: u, planId: "cancelar" }), d())).status).toBe(200);
+    const r = (await pool.query("SELECT plan_id, plan_ends_at FROM users WHERE id = $1", [u])).rows[0];
+    expect(r.plan_id).toBe("starter");
+    expect(r.plan_ends_at).not.toBeNull();
+    expect((await pool.query("SELECT count(*)::int n FROM audit_log WHERE actor_user_id = $1 AND action = 'user_plan'", [admin])).rows[0].n).toBe(2);
+  });
+
+  it("recusa plano indisponível e cancelamento de quem não assina", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const u = await seedUser(pool);
+    for (const planId of ["business", "teste", "nada", "cancelar", 5]) {
+      expect((await handlePlan(await as(admin, "admin", { userId: u, planId }), d())).status).toBe(422);
+    }
   });
 });
 

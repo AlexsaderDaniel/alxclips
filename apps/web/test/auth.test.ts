@@ -92,13 +92,14 @@ describe("callback", () => {
     expect(res.headers.get("location")).toBe("/?erro=negado");
   });
 
-  it("primeiro login cria usuário no plano beta, abre sessão e vai a /app", async () => {
+  it("primeiro login cria usuário no teste grátis, abre sessão e vai a /app", async () => {
     const { state, stateCookie } = await startFlow();
     const res = await handleCallback(callbackReq(state, stateCookie), { pool, cfg, fetchFn: fakeTwitch({ id: "501", login: "NovaPessoa" }) });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/app");
     const u = (await pool.query("SELECT id, plan_id, role, twitch_login FROM users WHERE twitch_user_id = '501'")).rows[0];
-    expect(u.plan_id).toBe("beta");
+    expect(u.plan_id).toBe("teste");
+    expect((await pool.query("SELECT SUM(delta)::int n FROM credit_ledger WHERE user_id = $1", [u.id])).rows[0].n).toBe(50);
     expect(u.role).toBe("user");
     const sess = await getSession(new Request("http://x/", { headers: { cookie: `${SESSION_COOKIE}=${cookieOf(res, SESSION_COOKIE)}` } }), cfg.sessionSecret);
     expect(sess).toEqual({ userId: u.id, role: "user" });

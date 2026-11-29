@@ -13,7 +13,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-const env = { DATABASE_URL: "postgres://postgres:dev@localhost:5433/alx_test", TOKEN_ENC_KEY: "ab".repeat(32), TWITCH_CLIENT_ID: "c", TWITCH_CLIENT_SECRET: "s" };
+const env = { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://postgres:dev@localhost:5433/alx_test", TOKEN_ENC_KEY: "ab".repeat(32), TWITCH_CLIENT_ID: "c", TWITCH_CLIENT_SECRET: "s" };
 
 describe("runMonitor", () => {
   it("monitor inexistente falha com mensagem clara", async () => {

@@ -1,0 +1,151 @@
+import type { Pool } from "pg";
+import type { Queryable } from "@alx/db";
+import { getBalance } from "./ledger";
+import { minutesUsedThisMonth } from "./limits";
+
+export type PlanState = {
+  planId: string;
+  name: string;
+  /** legacy = conta anterior aos planos (beta, equipe): mês do calendário, sem fim, sem créditos automáticos. */
+  kind: "legacy" | "trial" | "paid";
+  /** Teste vencido ou assinatura cancelada que passou da data: não monitora, não exporta, não gera voz. */
+  ended: boolean;
+  endsAt: Date | null;
+  cycle: { start: Date; end: Date } | null;
+  includedMinutes: number;
+  usedMinutes: number;
+  maxChannels: number;
+  maxRecording: number | null;
+  maxFps: number | null;
+  storageGb: number;
+  cycleCredits: number | null;
+};
+
+function addMonths(d: Date, months: number): Date {
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + months;
+  const day = Math.min(d.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate());
+  return new Date(Date.UTC(y, m, day, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()));
+}
+
+/** Ciclo mensal contado da data da assinatura (dia 31 vira o último dia dos meses menores). */
+export function cycleOf(anchor: Date, now: Date): { start: Date; end: Date } {
+  let k = (now.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + (now.getUTCMonth() - anchor.getUTCMonth());
+  if (addMonths(anchor, k) > now) k--;
+  k = Math.max(0, k);
+  return { start: addMonths(anchor, k), end: addMonths(anchor, k + 1) };
+}
+
+export async function planState(db: Queryable, userId: string, now: Date = new Date()): Promise<PlanState | null> {
+  const r = (
+    await db.query(
+      `SELECT p.*, u.plan_started_at, u.plan_ends_at FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
+      [userId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const legacy = r.kind === "legacy";
+  const cycle = !legacy && r.plan_started_at ? cycleOf(r.plan_started_at, now) : null;
+  const endsAt = (r.plan_ends_at as Date | null) ?? null;
+  let usedMinutes = 0;
+  if (legacy) usedMinutes = await minutesUsedThisMonth(db, userId, now);
+  else if (cycle) {
+    const u = await db.query(
+      `SELECT COALESCE(SUM(units),0)::float8 AS h FROM cost_events
+       WHERE user_id = $1 AND service = 'monitor_hour' AND occurred_at >= $2 AND occurred_at < $3`,
+      [userId, cycle.start, cycle.end],
+    );
+    usedMinutes = Math.round(u.rows[0].h * 60);
+  }
+  return {
+    planId: r.id, name: r.name, kind: r.kind,
+    ended: !legacy && endsAt !== null && endsAt <= now,
+    endsAt, cycle, usedMinutes,
+    includedMinutes: r.included_monitor_minutes,
+    maxChannels: r.max_concurrent_monitors,
+    maxRecording: r.max_recording,
+    maxFps: r.max_fps,
+    storageGb: r.storage_gb,
+    cycleCredits: r.cycle_credits,
+  };
+}
+
+/**
+ * Deixa o saldo em dia com o plano: vence o que sobrou do crédito do ciclo anterior (o crédito do plano é gasto
+ * antes do extra) e libera o do ciclo atual. Pode ser chamada quantas vezes quiser.
+ */
+export async function syncPlanCredits(pool: Pool, userId: string, now: Date = new Date()): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [userId]); // a mesma trava do débito
+    const s = await planState(client, userId, now);
+    const want = s?.cycle && !s.ended && s.cycleCredits ? `plan:${userId}:${s.planId}:${s.cycle.start.toISOString()}` : null;
+    const last = (
+      await client.query(
+        "SELECT id, delta, idempotency_key AS key FROM credit_ledger WHERE user_id = $1 AND reason = 'plan_grant' ORDER BY id DESC LIMIT 1",
+        [userId],
+      )
+    ).rows[0];
+    if (last && last.key !== want) {
+      const spent = (
+        await client.query(
+          `SELECT GREATEST(0, -COALESCE(SUM(delta),0))::int AS s FROM credit_ledger
+           WHERE user_id = $1 AND id > $2 AND reason <> 'plan_expire' AND (delta < 0 OR reason = 'refund')`,
+          [userId, last.id],
+        )
+      ).rows[0].s;
+      const expire = Math.min(last.delta - spent, await getBalance(client, userId));
+      if (expire > 0) {
+        await client.query(
+          "INSERT INTO credit_ledger (user_id, delta, reason, idempotency_key) VALUES ($1,$2,'plan_expire',$3) ON CONFLICT (idempotency_key) DO NOTHING",
+          [userId, -expire, `expire:${last.key}`],
+        );
+      }
+    }
+    if (want && last?.key !== want) {
+      await client.query(
+        "INSERT INTO credit_ledger (user_id, delta, reason, idempotency_key) VALUES ($1,$2,'plan_grant',$3) ON CONFLICT (idempotency_key) DO NOTHING",
+        [userId, s!.cycleCredits, want],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Renova ou encerra os créditos de todo mundo que tem plano com ciclo. */
+export async function renewPlans(pool: Pool, now: Date = new Date()): Promise<void> {
+  // shortcut: uma conta por vez a cada rodada; com milhares de contas, filtrar só quem virou o ciclo
+  const users = await pool.query("SELECT u.id FROM users u JOIN plans p ON p.id = u.plan_id WHERE p.kind <> 'legacy'");
+  for (const u of users.rows) await syncPlanCredits(pool, u.id, now);
+}
+
+/** O administrador dá ou troca o plano (enquanto não há pagamento). Repetir o mesmo plano só desfaz o cancelamento. */
+export async function setPlan(pool: Pool, userId: string, planId: string, now: Date = new Date()): Promise<boolean> {
+  const plan = (await pool.query("SELECT kind FROM plans WHERE id = $1 AND active AND kind <> 'trial'", [planId])).rows[0];
+  if (!plan) return false;
+  const kept = await pool.query(
+    "UPDATE users SET plan_ends_at = NULL WHERE id = $1 AND plan_id = $2 AND (plan_ends_at IS NULL OR plan_ends_at > $3)",
+    [userId, planId, now],
+  );
+  if (!kept.rowCount) {
+    await pool.query("UPDATE users SET plan_id = $2, plan_started_at = $3, plan_ends_at = NULL WHERE id = $1", [
+      userId, planId, plan.kind === "paid" ? now : null,
+    ]);
+  }
+  await syncPlanCredits(pool, userId, now);
+  return true;
+}
+
+/** Cancelar vale até a data de renovação. */
+export async function cancelPlan(pool: Pool, userId: string, now: Date = new Date()): Promise<boolean> {
+  const s = await planState(pool, userId, now);
+  if (!s || s.kind !== "paid" || s.ended || !s.cycle) return false;
+  await pool.query("UPDATE users SET plan_ends_at = COALESCE(plan_ends_at, $2) WHERE id = $1", [userId, s.cycle.end]);
+  return true;
+}

@@ -4,7 +4,7 @@ import type { Queryable } from "@alx/db";
 export async function usersWithBalance(db: Queryable) {
   const rows = (
     await db.query(
-      `SELECT u.id, u.twitch_login, u.role, u.status, u.plan_id, u.created_at,
+      `SELECT u.id, u.twitch_login, u.role, u.status, u.plan_id, u.plan_ends_at, u.created_at,
               COALESCE((SELECT SUM(delta) FROM credit_ledger c WHERE c.user_id = u.id),0)::int AS balance,
               (SELECT count(*)::int FROM monitors m WHERE m.user_id = u.id AND m.status IN ('pending','waiting_live','running','paused')) AS active_monitors
        FROM users u ORDER BY u.created_at DESC LIMIT 500`,
@@ -12,7 +12,7 @@ export async function usersWithBalance(db: Queryable) {
   ).rows;
   return rows.map((r) => ({
     userId: r.id as string, login: r.twitch_login as string, role: r.role as string, status: r.status as string,
-    plan: r.plan_id as string, balance: r.balance as number, activeMonitors: r.active_monitors as number,
+    plan: r.plan_id as string, planEndsAt: r.plan_ends_at ? new Date(r.plan_ends_at).toISOString() : null, balance: r.balance as number, activeMonitors: r.active_monitors as number,
   }));
 }
 
