@@ -9,6 +9,8 @@ export type Crop = { x: number; y: number; w: number; h: number };
 export type Transform = {
   fit?: "cover" | "contain";
   crop?: Crop;
+  /** Lugar da camada na tela final, em frações (pode passar de 0..1 se arrastada para fora). Sem ele, ocupa a tela toda. */
+  frame?: Crop;
   scale?: number;
   offsetX?: number;
   offsetY?: number;

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Project } from "@alx/project";
+import { applyFraming, type Project } from "@alx/project";
 import example from "../../project/test/fixtures/exemplo-corte.v1.json";
 import { AssetFileMissingError, renderProject } from "../src/render";
 
@@ -55,6 +55,25 @@ describe("renderProject", () => {
     await renderProject(p, () => withAudio, out("f.mp4"), { quality: "alta" });
     const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", out("f.mp4")]).toString()) as { streams: { width: number; height: number; r_frame_rate: string }[] };
     expect(info.streams[0]).toMatchObject({ width: 1080, height: 1080, r_frame_rate: "60/1" });
+  }, 120_000);
+
+  it("vertical com câmera: o recorte da câmera sai em cima e o da ação embaixo", async () => {
+    // live de teste: metade esquerda vermelha (a "câmera"), metade direita azul (a "ação")
+    const live = out("duas-cores.mp4");
+    ff(["-f", "lavfi", "-i", "color=red:s=640x720:r=30", "-f", "lavfi", "-i", "color=blue:s=640x720:r=30", "-f", "lavfi", "-i", "sine=frequency=440", "-filter_complex", "[0:v][1:v]hstack[v]", "-map", "[v]", "-map", "2:a", "-t", "3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", live]);
+    const base = project((q) => {
+      Object.assign(q.assets[0], { width: 1280, height: 720, durationMs: 3000 });
+      q.tracks = [q.tracks[0]];
+      Object.assign(q.tracks[0].clips[0], { startMs: 0, inMs: 0, outMs: 2000, speed: 1 });
+    });
+    const p = applyFraming(base, "9:16", { camera: { x: 0, y: 0, w: 0.4, h: 0.4 }, action: { x: 0.55, y: 0, w: 0.4, h: 1 } });
+    await renderProject(p, () => live, out("cam.mp4"));
+    const pixel = (y: number) => [...execFileSync("ffmpeg", ["-v", "error", "-ss", "1", "-i", out("cam.mp4"), "-frames:v", "1", "-vf", `crop=2:2:540:${y},format=rgb24`, "-f", "rawvideo", "-"])].slice(0, 3);
+    const [topo, baixo] = [pixel(200), pixel(1500)];
+    expect(topo[0]!).toBeGreaterThan(200);
+    expect(topo[2]!).toBeLessThan(60);
+    expect(baixo[2]!).toBeGreaterThan(200);
+    expect(baixo[0]!).toBeLessThan(60);
   }, 120_000);
 
   it("velocidade 2 reduz a duração pela metade", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Project } from "@alx/project";
+import { applyFraming, type Project } from "@alx/project";
 import example from "../../project/test/fixtures/exemplo-corte.v1.json";
 import { buildFfmpegPlan, ProjectEmptyError } from "../src/plan";
 
@@ -32,6 +32,26 @@ describe("buildFfmpegPlan", () => {
     const a = buildFfmpegPlan(p, resolve, opts).args;
     expect(a[a.indexOf("-filter_complex") + 1]).toContain("color=c=black:s=1080x1080:r=60");
     expect(a[a.indexOf("-r") + 1]).toBe("60");
+  });
+
+  it("camadas com lugar na tela: cada uma no seu tamanho e posição, e o som uma vez só", () => {
+    const p = applyFraming(doc(), "9:16", { camera: { x: 0, y: 0, w: 0.25, h: 0.25 }, action: null });
+    const graph = (() => { const a = buildFfmpegPlan(p, resolve, opts).args; return a[a.indexOf("-filter_complex") + 1]!; })();
+    expect(graph).toContain("scale=1080:608,");
+    expect(graph).toContain("scale=1080:1312,");
+    expect(graph).toContain("overlay=x=0:y=608:");
+    expect(graph).toContain("overlay=x=0:y=0:");
+    expect(graph.match(/\]atrim=start=/g)).toHaveLength(1);
+  });
+
+  it("em 720p as duas partes se encaixam: sem linha preta entre elas nem no pé", () => {
+    const p = applyFraming(doc(), "9:16", { camera: { x: 0, y: 0, w: 0.25, h: 0.25 }, action: null });
+    p.format = { ...p.format, width: 720, height: 1280 };
+    const a = buildFfmpegPlan(p, resolve, opts).args;
+    const graph = a[a.indexOf("-filter_complex") + 1]!;
+    expect(graph).toContain("scale=720:406,"); // câmera: de 0 a 406
+    expect(graph).toContain("scale=720:874,"); // ação: de 406 a 1280
+    expect(graph).toContain("overlay=x=0:y=406:");
   });
 
   it("a duração é o fim do último clipe", () => {

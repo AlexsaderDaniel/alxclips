@@ -1,8 +1,7 @@
 import { PlanCards } from "@/components/plan-cards";
 import { TRIAL } from "@/lib/plan-table";
-import { STYLE_OPTIONS } from "@/lib/cut-styles";
 import { CreateButton, TwitchButton } from "./hero-parts";
-import { DurationBar, FEATURE_ART, STEP_ART } from "./landing-art";
+import { FEATURE_ART, STEP_ART } from "./landing-art";
 import { LiveDemo } from "./landing-live";
 import { RevealOnScroll } from "./landing-reveal";
 import { Logo } from "./ui/logo";
@@ -10,10 +9,15 @@ import { Mascot } from "./ui/mascot";
 
 // Só recursos que existem hoje: ao mudar o produto, atualize os textos daqui.
 const STEPS = [
-  { title: "Cole o link da live", text: "Informe o canal da Twitch, escolha o tamanho dos cortes e o formato: 9:16 ou 16:9." },
+  { title: "Cole o link da live", text: "Informe o canal da Twitch e como marcar os momentos. Os cortes saem com até 2 minutos." },
   { title: "Os momentos são marcados", text: "Pelo chat, pelo volume da live ou pelos dois. Passou algo sem marcação? O botão Cortar agora guarda os últimos 45 segundos." },
   { title: "Você revisa", text: "Cada corte chega com nota e motivo. Ajuste o começo e o fim, aprove ou descarte." },
   { title: "Edite e exporte", text: "Abra o corte no editor, finalize do seu jeito e baixe o vídeo em MP4." },
+];
+
+const FORMATS = [
+  { title: "Vertical (9:16)", text: "Para Shorts, TikTok e Reels. Se a live tem câmera, marque onde ela está: ela fica em cima e você enquadra a ação embaixo." },
+  { title: "Horizontal (16:9)", text: "A tela inteira da live, do jeito que foi transmitida." },
 ];
 
 const FEATURES = [
@@ -36,8 +40,6 @@ const CARD = "rounded-card border border-line bg-surface p-6 transition hover:-t
 // posição do item no grupo: escalona as entradas
 const at = (i: number) => ({ "--i": i }) as React.CSSProperties;
 const WRAP = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
-// régua das faixas de duração dos estilos
-const LONGEST = Math.max(...STYLE_OPTIONS.map((s) => s.spec.maxDurationMs));
 const NAV = "hidden font-semibold text-text-2 hover:text-text sm:block";
 
 /** Página pública de apresentação (/ sem sessão). Funciona do celular ao computador. */
@@ -96,13 +98,12 @@ export function Landing({ erro, emailAuth }: { erro?: string; emailAuth?: boolea
               </li>
             ))}
           </ol>
-          <h3 data-reveal="" className="mb-4 mt-12 font-display text-2xl font-bold">Três estilos de corte</h3>
-          <ul className="grid gap-4 md:grid-cols-3">
-            {STYLE_OPTIONS.map((s, i) => (
-              <li key={s.v} data-reveal="" style={at(i)} className="rounded-card border border-line px-6 py-4">
-                <b className="font-display text-lg">{s.label}</b>
-                <span className="block text-text-2">{s.sub}</span>
-                <DurationBar min={s.spec.minDurationMs} max={s.spec.maxDurationMs} of={LONGEST} />
+          <h3 data-reveal="" className="mb-4 mt-12 font-display text-2xl font-bold">Vertical ou horizontal, você escolhe depois</h3>
+          <ul className="grid gap-4 md:grid-cols-2">
+            {FORMATS.map((f, i) => (
+              <li key={f.title} data-reveal="" style={at(i)} className="rounded-card border border-line px-6 py-4">
+                <b className="font-display text-lg">{f.title}</b>
+                <span className="block text-text-2">{f.text}</span>
               </li>
             ))}
           </ul>

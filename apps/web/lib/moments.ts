@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import type { MomentView } from "@alx/db";
+import { applyFraming, mainAsset, parseFraming, type Framing, type Project } from "@alx/project";
 import { proxyKey, thumbKey, type S3Like } from "@alx/storage";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
@@ -19,11 +20,11 @@ const NOT_FOUND = () => json(404, { error: "Corte não encontrado." });
 const SELECT_VIEW = `
   SELECT m.id, m.monitor_id, m.score::float AS score, m.reason, m.state,
          floor(extract(epoch FROM m.start_ts) * 1000)::bigint AS s, floor(extract(epoch FROM m.end_ts) * 1000)::bigint AS e,
-         mo.channel_login, pr.aspect,
+         mo.channel_login, COALESCE(f.aspect, pr.aspect) AS aspect,
          f.asset_id, f.expires_ms
   FROM moments m JOIN monitors mo ON mo.id = m.monitor_id JOIN cut_profiles pr ON pr.id = mo.profile_id
   LEFT JOIN LATERAL (
-    SELECT a.id AS asset_id, floor(extract(epoch FROM a.expires_at) * 1000)::bigint AS expires_ms
+    SELECT a.id AS asset_id, floor(extract(epoch FROM a.expires_at) * 1000)::bigint AS expires_ms, p.doc->'format'->>'aspect' AS aspect
     FROM projects p JOIN assets a ON a.project_id = p.id AND a.origin <> 'upload' AND a.deleted_at IS NULL
     WHERE p.moment_id = m.id LIMIT 1
   ) f ON true`;
@@ -164,8 +165,9 @@ export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Pro
       return json(422, { error: "Informe startAdjustMs e endAdjustMs em milissegundos." });
     }
     if (!m.project_id || m.asset_deleted || m.state === "expired") return json(410, { error: "O arquivo desse corte não está mais disponível." });
-    const start = clamp(Math.round(b.startAdjustMs), -d.adjustMarginMs, d.adjustMarginMs);
-    const end = clamp(Math.round(b.endAdjustMs), -d.adjustMarginMs, d.adjustMarginMs);
+    // para fora, só a folga que o arquivo guarda; para dentro, o quanto quiser (o clipe nunca fica com menos de 1 s)
+    const start = Math.max(Math.round(b.startAdjustMs), -d.adjustMarginMs);
+    const end = Math.min(Math.round(b.endAdjustMs), d.adjustMarginMs);
 
     const client = await d.pool.connect();
     try {
@@ -176,10 +178,12 @@ export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Pro
       if (!clip) throw new Error("Projeto sem clipe de vídeo");
       const original = (m.signals.originalClip as { inMs: number; outMs: number } | undefined) ?? { inMs: clip.inMs, outMs: clip.outMs };
       const maxMs = doc.assets[0]?.durationMs ?? original.outMs + d.adjustMarginMs;
-      const nextIn = clamp(original.inMs + start, 0, maxMs - 1);
-      const nextOut = clamp(original.outMs + end, nextIn + 1, maxMs);
-      clip.inMs = nextIn;
-      clip.outMs = nextOut;
+      const nextOut = clamp(original.outMs + end, Math.min(1000, maxMs), maxMs);
+      const nextIn = clamp(original.inMs + start, 0, Math.max(0, nextOut - 1000));
+      // a camada da câmera é o mesmo trecho do mesmo vídeo
+      for (const c of doc.tracks.flatMap((t) => t.clips)) {
+        if (c === clip || (c as { id?: string }).id === `cam_${(clip as { id?: string }).id}`) Object.assign(c, { inMs: nextIn, outMs: nextOut });
+      }
       const revision = p.revision + 1;
       doc.revision = revision;
       await client.query("UPDATE projects SET doc = $2, revision = $3, updated_at = now() WHERE id = $1", [m.project_id, JSON.stringify(doc), revision]);
@@ -193,6 +197,74 @@ export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Pro
       );
       await client.query("COMMIT");
       return json(200, { startAdjustMs: start, endAdjustMs: end, inMs: nextIn, outMs: nextOut, revision });
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  });
+}
+
+/** Enquadramento salvo pela pessoa para o canal do corte. */
+async function channelFraming(db: Pick<Pool, "query">, userId: string, momentId: string): Promise<{ channel: string; framing: Framing | null }> {
+  const r = (
+    await db.query(
+      `SELECT mo.channel_login, c.framing FROM moments m JOIN monitors mo ON mo.id = m.monitor_id
+       LEFT JOIN channel_framing c ON c.user_id = $2 AND c.channel_login = mo.channel_login WHERE m.id = $1`,
+      [momentId, userId],
+    )
+  ).rows[0];
+  return { channel: r.channel_login, framing: parseFraming(r.framing) };
+}
+
+/**
+ * Formato do corte (vertical ou horizontal) e enquadramento da facecam. Sem `framing`, só troca o formato com o
+ * enquadramento deste corte (ou o do canal). Com `remember`, vale também para os pendentes do canal ainda não editados
+ * e para os cortes novos.
+ */
+export function handleFraming(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
+  return guard(async () => {
+    const s = await requireUser(req, d);
+    const m = await loadOwned(d.pool, s.userId, momentId);
+    if (!m) return NOT_FOUND();
+    const b = await readJson(req);
+    const aspect = b?.aspect;
+    if (aspect !== "9:16" && aspect !== "16:9") return json(422, { error: "Escolha vertical (9:16) ou horizontal (16:9)." });
+    const given = b?.framing === undefined ? undefined : parseFraming(b.framing);
+    if (given === null) return json(422, { error: "O enquadramento está fora da tela." });
+    if (!m.project_id || m.asset_deleted || m.state === "expired") return json(410, { error: "O arquivo desse corte não está mais disponível." });
+
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const saved = await channelFraming(client, s.userId, momentId);
+      const write = async (id: string, doc: Project, revision: number, framing: Framing | null, to: "9:16" | "16:9") => {
+        const next = { ...applyFraming(doc, to, framing), revision: revision + 1 };
+        await client.query("UPDATE projects SET doc = $2, revision = $3, updated_at = now() WHERE id = $1", [id, JSON.stringify(next), next.revision]);
+        return next.revision;
+      };
+      const p = (await client.query("SELECT doc, revision FROM projects WHERE id = $1 FOR UPDATE", [m.project_id])).rows[0];
+      const revision = await write(m.project_id, p.doc, p.revision, given ?? parseFraming(p.doc.ext?.framing) ?? saved.framing, aspect);
+      if (given && b?.remember === true) {
+        await client.query(
+          `INSERT INTO channel_framing (user_id, channel_login, framing) VALUES ($1,$2,$3)
+           ON CONFLICT (user_id, channel_login) DO UPDATE SET framing = EXCLUDED.framing, updated_at = now()`,
+          [s.userId, saved.channel, JSON.stringify(given)],
+        );
+        const others = (
+          await client.query(
+            `SELECT p.id, p.doc, p.revision FROM projects p JOIN moments m ON m.id = p.moment_id JOIN monitors mo ON mo.id = m.monitor_id
+             WHERE mo.user_id = $1 AND mo.channel_login = $2 AND m.id <> $3 AND m.state = 'pending' AND m.deleted_at IS NULL
+               AND p.deleted_at IS NULL AND p.edited_at IS NULL
+             ORDER BY p.id FOR UPDATE OF p`,
+            [s.userId, saved.channel, momentId],
+          )
+        ).rows;
+        for (const o of others) await write(o.id, o.doc, o.revision, given, o.doc.format?.aspect === "16:9" ? "16:9" : "9:16");
+      }
+      await client.query("COMMIT");
+      return json(200, { revision });
     } catch (err) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw err;
@@ -272,12 +344,23 @@ export function handleMomentDetail(req: Request, momentId: string, d: MomentDeps
     const volumeDb = Array.isArray(m.signals.volumeDb) ? (m.signals.volumeDb as number[]) : [];
     const firstSec = Math.round(((original?.inMs ?? margin) - margin) / 1000);
     const volume = volumeDb.length ? Array.from({ length: n }, (_, k) => volumeDb[firstSec + k] ?? -90) : [];
+    // camadas do vídeo da live (ação e, se houver, câmera): o que a prévia desenha
+    const doc = row.doc as Project | null;
+    const live = doc?.assets ? mainAsset(doc) : undefined;
+    const layers = (doc?.tracks ?? []).flatMap((t) => {
+      const c = t.kind === "video" ? t.clips.find((x) => x.type === "media" && x.assetId === live?.id) : undefined;
+      return c?.type === "media" ? [{ crop: c.transform?.crop ?? { x: 0, y: 0, w: 1, h: 1 }, ...(c.transform?.frame ? { frame: c.transform.frame } : {}) }] : [];
+    });
     return json(200, {
       startTs,
       endTs,
       marginMs: margin,
       volume,
-      aspect: (row.doc as { format?: { aspect?: string } } | null)?.format?.aspect ?? "9:16",
+      aspect: doc?.format?.aspect ?? "9:16",
+      output: doc?.format ? { width: doc.format.width, height: doc.format.height } : null,
+      source: live?.width && live.height ? { width: live.width, height: live.height } : null,
+      layers,
+      framing: parseFraming(doc?.ext?.framing) ?? (await channelFraming(d.pool, s.userId, momentId)).framing,
       originalInMs: original?.inMs ?? null,
       originalOutMs: original?.outMs ?? null,
       assetDurationMs: (row.doc as { assets?: { durationMs?: number }[] } | null)?.assets?.[0]?.durationMs ?? null,

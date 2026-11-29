@@ -70,6 +70,22 @@ const probeDuration = (file: string) =>
 const deps = () => ({ pool, s3, now: () => BASE + 60_000, adjustMarginMs: 5000, pendingTtlH: 48 });
 
 describe("cutMoment", () => {
+  it("canal com a câmera marcada: o corte novo já sai com as duas camadas; enquadramento de outro canal não vale", async () => {
+    const framing = { camera: { x: 0, y: 0, w: 0.25, h: 0.25 }, action: null };
+    const save = (channel: string) => pool.query("INSERT INTO channel_framing (user_id, channel_login, framing) VALUES ($1,$2,$3)", [userId, channel, JSON.stringify(framing)]);
+    const doc = async (id: string) => (await pool.query("SELECT doc FROM projects WHERE moment_id = $1", [id])).rows[0].doc;
+    await save("outro_canal");
+    const sem = await moment(5000, 15_000);
+    await cutMoment(deps(), sem);
+    expect((await doc(sem)).tracks).toHaveLength(1);
+    await save("canal_x");
+    const com = await moment(20_000, 30_000);
+    await cutMoment(deps(), com);
+    const d = await doc(com);
+    expect(d.tracks.map((t: { id: string }) => t.id)).toEqual(["t_video", "t_camera"]);
+    expect(validateProject(d).ok).toBe(true);
+  }, 60_000);
+
   it("janela de 20 s (+5 s de cada lado) vira um MP4 de ~30 s, projeto válido e asset com validade", async () => {
     const id = await moment(10_000, 30_000);
     const r = await cutMoment(deps(), id);

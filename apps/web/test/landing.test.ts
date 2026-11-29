@@ -61,6 +61,13 @@ describe("página inicial (/)", () => {
     expect(renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ erro: "sem-conta" }) }))).toContain("ainda não tem conta");
   });
 
+  it("fala dos cortes de até 2 minutos em vertical ou horizontal, sem os estilos antigos", async () => {
+    const html = await page();
+    expect(html).toContain("2 minutos");
+    expect(html).toContain("Vertical ou horizontal");
+    expect(html).not.toMatch(/Três estilos|escolha o tamanho dos cortes/i);
+  });
+
   it("apresenta o mascote pelo nome", async () => {
     expect(await page()).toContain("Oi, eu sou o Alxinho!");
   });

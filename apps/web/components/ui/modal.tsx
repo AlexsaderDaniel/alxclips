@@ -8,12 +8,15 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 /** Diálogo com foco preso, Esc fecha e clique fora fecha. */
 export function Modal({ open, onClose, title, children, className }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
+  // quem chama passa uma função nova a cada desenho: sem a referência, o foco voltava ao começo a cada mudança dentro da janela
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return onClose();
+      if (e.key === "Escape") return close.current();
       if (e.key !== "Tab" || !box.current) return;
       const els = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
       if (!els.length) return;
@@ -27,7 +30,7 @@ export function Modal({ open, onClose, title, children, className }: { open: boo
       document.removeEventListener("keydown", onKey);
       prev?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[rgba(4,4,5,.7)] backdrop-blur-[4px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

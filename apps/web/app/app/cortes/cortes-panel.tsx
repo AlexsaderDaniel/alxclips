@@ -9,8 +9,10 @@ import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { WhyCard } from "@/components/cortes/why-card";
 import { DB_OFFSET, TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
-import { ChevronDown, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
-import type { Project } from "@alx/project";
+import { ChevronDown, Crop, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
+import type { Aspect, Project } from "@alx/project";
+import type { Framing, Layer } from "@alx/project/framing";
+import { FramingDialog } from "@/components/cortes/framing-dialog";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
 import { timeLeft } from "@/lib/time-left";
 import { Button } from "@/components/ui/button";
@@ -27,7 +29,11 @@ type Detail = {
   originalOutMs: number | null;
   assetDurationMs: number | null;
   marginMs: number;
-  aspect: "9:16" | "16:9";
+  aspect: Aspect;
+  output: { width: number; height: number } | null;
+  source: { width: number; height: number } | null;
+  layers: Layer[];
+  framing: Framing | null;
   adjust: { startAdjustMs: number; endAdjustMs: number };
   chat: number[];
   /** Volume (dB) por segundo, na mesma escala do chat; vazio se o corte não foi medido. */
@@ -67,6 +73,9 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const [confirmDel, setConfirmDel] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [framingOpen, setFramingOpen] = useState(false);
+  const [savingFormat, setSavingFormat] = useState(false);
+  const [version, setVersion] = useState(0); // sobe para buscar o detalhe de novo depois de trocar o formato
   const [exportFor, setExportFor] = useState<{ projectId: string; name: string; doc: Project } | null>(null);
   const exporter = useRef<ExportDialogHandle>(null);
   const player = useRef<PlayerHandle>(null);
@@ -196,7 +205,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id, selected?.assetId]);
+  }, [selected?.id, selected?.assetId, version]);
 
   const dur = selected ? Math.max(2, Math.round((selected.endTs - selected.startTs) / 1000)) : 0;
   const d = selected && detail?.id === selected.id ? detail.d : null;
@@ -233,6 +242,20 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     },
     [toast],
   );
+
+  /** Vertical ou horizontal (e o enquadramento da câmera): grava no corte; Editar e Baixar já saem assim. */
+  const setFormat = async (to: "9:16" | "16:9", framing?: Framing, remember?: boolean) => {
+    if (!selected || savingFormat) return;
+    const id = selected.id;
+    setSavingFormat(true);
+    const r = await fetch(`/api/moments/${id}/framing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ aspect: to, framing, remember }) }).catch(() => null);
+    setSavingFormat(false);
+    if (!r?.ok) return toast(((await r?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? "Não consegui trocar o formato. Tente de novo.");
+    setAll((cur) => cur.map((m) => (m.id === id ? { ...m, aspect: to } : m)));
+    setVersion((v) => v + 1);
+    setFramingOpen(false);
+    if (framing) toast(remember ? "Enquadramento salvo para este canal." : "Enquadramento salvo neste corte.");
+  };
 
   const select = (id: string) => {
     setSelectedId(id);
@@ -361,7 +384,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      if (confirmDiscard || confirmDel) return; // com uma janela aberta, os atalhos da tela ficam parados
+      if (confirmDiscard || confirmDel || framingOpen) return; // com uma janela aberta, os atalhos da tela ficam parados
       const t = ev.target as HTMLElement;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.getAttribute("role") === "slider") return;
       const k = ev.key.toLowerCase();
@@ -380,7 +403,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [decide, move, askDiscard, confirmDiscard, confirmDel]);
+  }, [decide, move, askDiscard, confirmDiscard, confirmDel, framingOpen]);
 
   const seeNew = () => {
     setNewCount(0);
@@ -489,10 +512,26 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               )}
             </div>
 
+            {d && playerStatus === "ok" && (
+              <div className="mb-3 flex flex-wrap items-center gap-2.5">
+                <div role="radiogroup" aria-label="Formato do corte" className="flex gap-1 rounded-xl bg-surface-2 p-1">
+                  {([["9:16", "Vertical"], ["16:9", "Horizontal"]] as const).map(([value, label]) => (
+                    <button key={value} type="button" role="radio" aria-checked={aspect === value} disabled={savingFormat} onClick={() => aspect !== value && void setFormat(value)}
+                      className={cn("rounded-[9px] px-4 py-1.5 text-[13px] font-bold disabled:opacity-60", aspect === value ? "bg-accent text-white" : "text-text-2 hover:text-text")}>{label}</button>
+                  ))}
+                </div>
+                {aspect === "9:16" && d.source && (
+                  <button type="button" onClick={() => { player.current?.pause(); setFramingOpen(true); }} className="flex items-center gap-2 rounded-xl border border-line-2 px-3.5 py-2 text-[13px] font-bold hover:bg-surface-2">
+                    <Crop size={15} aria-hidden /> Enquadrar / câmera
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* prévia grande à esquerda; à direita o motivo da IA (cartão vertical); o ajuste de início e fim fica embaixo */}
-            <div className={cn("grid min-h-[340px] items-start justify-start gap-5", aspect === "9:16" ? "grid-cols-[auto_minmax(280px,340px)]" : "grid-cols-[minmax(0,1fr)_minmax(280px,340px)]")}>
+            <div className={cn("grid min-h-[340px] items-start justify-start gap-5", aspect !== "16:9" ? "grid-cols-[auto_minmax(280px,340px)]" : "grid-cols-[minmax(0,1fr)_minmax(280px,340px)]")}>
               <ClipPlayer
-                ref={player} aspect={aspect} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
+                ref={player} aspect={aspect} layers={d?.layers} output={d?.output} url={urlOk?.url ?? null} status={playerStatus} scene={sceneOf(selected)}
                 start={inS + s} end={inS + e} onTime={onTime}
               />
               {/* o cartão tem a mesma altura da prévia e reparte o conteúdo (motivo, pontuação, atalhos); rola por dentro só se faltar altura */}
@@ -522,6 +561,13 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           </>
         )}
       </section>
+
+      {framingOpen && selected && d?.source && d.output && urlOk?.url && (
+        <FramingDialog
+          url={urlOk.url} at={inS + Math.max(s, playT)} source={d.source} output={d.output} saved={d.framing} saving={savingFormat}
+          onClose={() => setFramingOpen(false)} onSave={(framing, remember) => void setFormat("9:16", framing, remember)}
+        />
+      )}
 
       {exportFor && (
         <ExportDialog

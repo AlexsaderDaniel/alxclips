@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateProject, type Project } from "@alx/project";
+import { applyFraming, validateProject, type MediaClip, type Project } from "@alx/project";
 import example from "../../project/test/fixtures/exemplo-corte.v1.json";
 import { fromOpenReel, toOpenReel } from "../src/index";
 
@@ -24,6 +24,58 @@ function rich(): Project {
   ];
   return p;
 }
+
+describe("vertical com câmera", () => {
+  const framed = () => applyFraming(base(), "9:16", { camera: { x: 0.02, y: 0.05, w: 0.25, h: 0.25 }, action: { x: 0.3, y: 0, w: 0.5, h: 1 } });
+
+  it("o editor recebe cada camada no seu lugar (pixels a partir do centro)", () => {
+    const [action, camera] = toOpenReel(framed()).timeline.tracks.slice(0, 2).map((t) => t.clips[0]!.transform);
+    for (const t of [action!, camera!]) {
+      expect(t.fitMode).toBe("contain");
+      expect(t.scale.x).toBeCloseTo(1, 2);
+      expect(t.scale.y).toBeCloseTo(1, 2);
+      expect(t.position.x).toBeCloseTo(0, 1);
+    }
+    expect(camera!.position.y).toBeCloseTo(304 - 960, 1);
+    expect(action!.position.y).toBeCloseTo(608 + 656 - 960, 1);
+  });
+
+  it("abrir sem mexer volta idêntico (nada é salvo à toa)", () => {
+    const p = framed();
+    expect(validateProject(p).ok).toBe(true);
+    expect(fromOpenReel(JSON.parse(JSON.stringify(toOpenReel(p))), p).project).toEqual(p);
+  });
+
+  it("mover e aumentar a camada no editor vale na exportação", () => {
+    const p = framed();
+    const o = toOpenReel(p);
+    const t = o.timeline.tracks[1]!.clips[0]!.transform;
+    t.position = { x: t.position.x + 108, y: t.position.y + 192 };
+    t.scale = { x: t.scale.x / 2, y: t.scale.y / 2 };
+    const clip = fromOpenReel(o, p).project.tracks[1]!.clips[0] as MediaClip;
+    expect(clip.transform!.frame!.w).toBeCloseTo(0.5, 3);
+    expect(clip.transform!.frame!.x).toBeCloseTo(0.25 + 0.1, 3);
+    expect(validateProject(fromOpenReel(o, p).project).ok).toBe(true);
+  });
+
+  it("dividir no editor: o pedaço novo continua no mesmo lugar", () => {
+    const p = framed();
+    const o = toOpenReel(p);
+    const track = o.timeline.tracks[1]!;
+    const first = track.clips[0]!;
+    track.clips.push({ ...structuredClone(first), id: "pedaco", startTime: first.startTime + first.duration });
+    const clips = fromOpenReel(o, p).project.tracks[1]!.clips as MediaClip[];
+    const original = (p.tracks[1]!.clips[0] as MediaClip).transform!.frame!;
+    for (const k of ["x", "y", "w", "h"] as const) expect(clips[1]!.transform!.frame![k]).toBeCloseTo(original[k], 3);
+  });
+
+  it("sem câmera, mexer na posição continua como antes (não cria lugar)", () => {
+    const p = base();
+    const o = toOpenReel(p);
+    o.timeline.tracks[0]!.clips[0]!.transform.position = { x: 100, y: 0 };
+    expect((fromOpenReel(o, p).project.tracks[0]!.clips[0] as MediaClip).transform!.frame).toBeUndefined();
+  });
+});
 
 describe("ida e volta", () => {
   it("o exemplo volta idêntico", () => {

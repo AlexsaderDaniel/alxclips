@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import type { StartResult } from "@alx/worker/monitor/start";
-import { styleProfile, type ProfileSpec } from "./cut-styles";
+import { cutProfile, type ProfileSpec } from "./cut-styles";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireUser } from "./session";
 
@@ -60,14 +60,10 @@ export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<R
     if (sensitivity !== undefined && sensitivity !== null && !validSensitivity(sensitivity)) {
       return json(422, { error: "A sensibilidade vai de 0 a 100%." });
     }
-    // estilo de corte (curto/padrão/longo + formato + ajuste fino): vira o perfil só deste monitor; sem estilo, vale o perfil padrão
-    let profile: ProfileSpec | undefined;
-    if (body?.style !== undefined) {
-      const p = styleProfile(body.style, body.aspect ?? "9:16", body.advanced);
-      if (!p.ok) return json(422, { error: p.error });
-      profile = p.value;
-    }
-    const r = await d.start(s.userId, link, { detection, sensitivity: sensitivity ?? null, ...(profile ? { profile } : {}) });
+    // perfil só deste monitor: cortes de até 2 minutos, com o ajuste fino se veio
+    const p = cutProfile(body?.advanced);
+    if (!p.ok) return json(422, { error: p.error });
+    const r = await d.start(s.userId, link, { detection, sensitivity: sensitivity ?? null, profile: p.value });
     return "error" in r ? startError(r) : json(201, r);
   });
 }
@@ -82,7 +78,16 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
                 m.avatar_url AS "avatarUrl", COALESCE(m.sensitivity, p.sensitivity)::float AS "sensitivity", (m.sensitivity IS NOT NULL) AS "customSensitivity",
                 COALESCE(m.session_started_at, m.started_at) AS "sessionStartedAt",
                 (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id AND x.deleted_at IS NULL AND x.created_at >= COALESCE(m.session_started_at, m.started_at)) AS "sessionMoments",
-                (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id AND x.deleted_at IS NULL) AS "moments"
+                (SELECT count(*)::int FROM moments x WHERE x.monitor_id = m.id AND x.deleted_at IS NULL) AS "moments",
+                -- pulso ao vivo do cartão: os últimos pontos do volume (detecção por volume) ou das mensagens por segundo
+                CASE WHEN m.status <> 'running' THEN ARRAY[]::float[]
+                     WHEN m.detection_mode = 'audio' THEN ARRAY(SELECT q.v FROM (SELECT mean_volume_db::float AS v, start_ts AS t FROM buffer_segments
+                            WHERE monitor_id = m.id AND mean_volume_db IS NOT NULL AND start_ts > now() - interval '5 minutes' ORDER BY start_ts DESC LIMIT 40) q ORDER BY q.t)
+                     ELSE ARRAY(SELECT q.v FROM (SELECT (msgs * 1000.0 / window_ms)::float AS v, window_start AS t FROM chat_windows
+                            WHERE monitor_id = m.id AND window_start > now() - interval '5 minutes' ORDER BY window_start DESC LIMIT 40) q ORDER BY q.t)
+                END AS "series",
+                ARRAY(SELECT a.id::text FROM moments x JOIN projects pj ON pj.moment_id = x.id JOIN assets a ON a.project_id = pj.id AND a.origin <> 'upload' AND a.deleted_at IS NULL
+                      WHERE m.status = 'running' AND x.monitor_id = m.id AND x.deleted_at IS NULL AND x.state <> 'discarded' ORDER BY x.created_at DESC LIMIT 4) AS "thumbs"
          FROM monitors m JOIN cut_profiles p ON p.id = m.profile_id
          WHERE m.user_id = $1 AND m.hidden_at IS NULL ORDER BY m.started_at DESC LIMIT 100`,
         [s.userId],

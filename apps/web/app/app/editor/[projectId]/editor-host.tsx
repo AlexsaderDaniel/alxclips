@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fromOpenReel, type OpenReelProject } from "@alx/openreel-adapter";
 import type { Project } from "@alx/project";
+import { removeCamera } from "@alx/project/framing";
 import { useMe } from "@/components/app-shell";
 import { ExportDialog, type ExportDialogHandle } from "@/components/editor/export-dialog";
 import { VersionsMenu } from "@/components/editor/versions-menu";
@@ -210,7 +211,8 @@ export function EditorHost({ projectId, initialRevision, project, orProject, med
     const res = await fetch(`/api/projects/${projectId}`, {
       method: "PUT",
       headers: { "content-type": "application/json", "if-match": String(revision.current) },
-      body: JSON.stringify({ ...base.current, format, revision: revision.current }),
+      // fora do vertical não há onde pôr a câmera em cima: a camada sai e o vídeo volta inteiro
+      body: JSON.stringify({ ...(format.aspect === "9:16" ? base.current : removeCamera(base.current)), format, revision: revision.current }),
     });
     if (!res.ok) {
       const b = await res.json().catch(() => ({}));
