@@ -47,6 +47,7 @@ describe("GET /api/me", () => {
       login: "alice",
       twitch: "alice",
       avatar: null,
+      country: null,
       role: "user",
       credits: 42,
       plan: { id: "beta", name: "Beta fechado", kind: "legacy", ended: false, notStarted: false, endsAt: null, renewsAt: null, filesDeleteAt: null, includedHours: 100, maxConcurrentMonitors: 1, maxRecording: null, maxAutoCutsPerHour: 10, maxFps: null, storageGb: 20 },

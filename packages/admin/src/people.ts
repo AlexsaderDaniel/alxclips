@@ -8,7 +8,7 @@ import { usageByUser } from "./usage";
 export async function usersWithBalance(db: Queryable, o: { month?: string; q?: string } = {}) {
   const rows = (
     await db.query(
-      `SELECT u.id, u.twitch_login, COALESCE(u.display_name, '@' || u.twitch_login) AS label, u.email, u.role, u.status, u.plan_id, u.plan_started_at, u.plan_ends_at, u.created_at,
+      `SELECT u.id, u.twitch_login, COALESCE(u.display_name, '@' || u.twitch_login) AS label, u.email, u.country, u.role, u.status, u.plan_id, u.plan_started_at, u.plan_ends_at, u.created_at,
               COALESCE((SELECT SUM(delta) FROM credit_ledger c WHERE c.user_id = u.id),0)::int AS balance,
               (SELECT count(*)::int FROM monitors m WHERE m.user_id = u.id AND m.status IN ('pending','waiting_live','running','paused')) AS active_monitors,
               (SELECT s.status FROM subscriptions s WHERE s.user_id = u.id AND s.status <> 'cancelled' ORDER BY s.status = 'active' DESC LIMIT 1) AS subscription,
@@ -25,7 +25,7 @@ export async function usersWithBalance(db: Queryable, o: { month?: string; q?: s
     .map((r) => {
       const u = usage.get(r.id as string);
       return {
-        userId: r.id as string, login: r.twitch_login as string | null, label: r.label as string, email: r.email as string | null, role: r.role as string, status: r.status as string,
+        userId: r.id as string, login: r.twitch_login as string | null, label: r.label as string, email: r.email as string | null, country: r.country as string | null, role: r.role as string, status: r.status as string,
         plan: r.plan_id as string, planEndsAt: r.plan_ends_at ? new Date(r.plan_ends_at).toISOString() : null, planStartedAt: r.plan_started_at ? new Date(r.plan_started_at).toISOString() : null, balance: r.balance as number, activeMonitors: r.active_monitors as number,
         subscription: r.subscription as "creating" | "pending" | "active" | null,
         /** Os 5 últimos ajustes de créditos feitos pelo admin. */

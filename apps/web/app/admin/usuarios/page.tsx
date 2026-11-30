@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { getPool } from "@/lib/db";
 import { PLAN_TABLE } from "@/lib/plan-table";
 import { planWhen } from "@/lib/plan-when";
+import { Flag } from "@/components/ui/flag";
+import { countryName } from "@/lib/countries";
 import { JsonForm } from "../json-form";
 import { currentMonth, monthLabel } from "../month";
 
@@ -37,8 +39,8 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
           <details className="group">
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 rounded-card px-[22px] py-5 hover:bg-white/[.03] [&::-webkit-details-marker]:hidden">
               <span className="block min-w-[200px] flex-1">
-                <span className="flex items-center gap-2"><b className="text-base">{u.label}</b>{u.email && <span className="text-xs text-text-3">{u.email}</span>}{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</span>
-                <span className="mt-0.5 block text-xs text-text-3">Plano {u.plan}{planWhen(u)} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"}{u.subscription && ` · Mercado Pago: ${u.subscription === "active" ? "assinatura ativa" : "pagamento em processamento"}`} · <span className="font-mono">{u.userId}</span></span>
+                <span className="flex items-center gap-2">{u.country && <Flag code={u.country} className="text-lg" />}<b className="text-base">{u.label}</b>{u.email && <span className="text-xs text-text-3">{u.email}</span>}{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</span>
+                <span className="mt-0.5 block text-xs text-text-3">{u.country ? countryName(u.country) : "país não informado"} · Plano {u.plan}{planWhen(u)} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"}{u.subscription && ` · Mercado Pago: ${u.subscription === "active" ? "assinatura ativa" : "pagamento em processamento"}`} · <span className="font-mono">{u.userId}</span></span>
                 <span className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[13px] text-text-2">
                   <span>Custo (est.) <b className="text-text">{formatBrl(microUsdToBrlMinor(u.costMicroUsd))}</b></span>
                   <span>Receita <b className="text-text">{formatBrl(u.revenueMinor)}</b></span>

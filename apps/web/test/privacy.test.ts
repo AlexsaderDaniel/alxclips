@@ -43,6 +43,10 @@ describe("política de privacidade (/privacidade)", () => {
     for (const t of ["foto de perfil, se você escolher uma", "enviada por você ou copiada da sua Twitch", "aparece só para você", "até você trocar ou remover"]) expect(html()).toContain(t);
   });
 
+  it("conta o país: é a pessoa que informa, se quiser, e para quê", () => {
+    for (const t of ["o país, se você quiser informar", "para saber de onde são as pessoas que usam o site"]) expect(html()).toContain(t);
+  });
+
   it("a página inicial leva até ela", () => {
     expect(renderToStaticMarkup(createElement(Landing))).toContain('href="/privacidade"');
   });

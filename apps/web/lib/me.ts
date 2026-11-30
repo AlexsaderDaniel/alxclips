@@ -10,7 +10,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
     const s = await requireUser(req, d);
     const u = (
       await d.pool.query(
-        `SELECT u.twitch_login, u.display_name, u.avatar_key, u.role, p.max_auto_cuts_per_hour FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
+        `SELECT u.twitch_login, u.display_name, u.avatar_key, u.country, u.role, p.max_auto_cuts_per_hour FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
         [s.userId],
       )
     ).rows[0];
@@ -37,6 +37,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
       login: u.display_name ?? u.twitch_login,
       twitch: u.twitch_login,
       avatar: avatarUrl(u.avatar_key),
+      country: u.country,
       role: u.role,
       credits: await getBalance(d.pool, s.userId),
       plan: {

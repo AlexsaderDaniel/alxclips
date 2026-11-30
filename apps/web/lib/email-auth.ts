@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { reserve } from "./attempts";
 import { verifyCaptcha } from "./captcha";
 import type { EmailConfig, WebConfig } from "./config";
+import { isCountry } from "./countries";
 import { guard, json, readJson } from "./http";
 import { linkEmail, mailer, type Send } from "./mail";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
@@ -103,6 +104,7 @@ export async function tokenInfo(pool: Pool, token: string, now: Date = new Date(
 export function handleSetPassword(req: Request, d: EmailAuthDeps): Promise<Response> {
   return route(req, d, async (c) => {
     const { token, password, name, accept } = c.body;
+    const country = c.body.country || null; // opcional
     if (typeof password !== "string" || password.length < 8 || password.length > 200) return json(422, { error: "A senha precisa ter de 8 a 200 caracteres." });
     if (typeof token !== "string" || !(await tokenInfo(d.pool, token, c.now))) return json(410, { error: DEAD_LINK });
     const passwordHash = await hashPassword(password);
@@ -123,13 +125,14 @@ export function handleSetPassword(req: Request, d: EmailAuthDeps): Promise<Respo
       } else {
         const shown = typeof name === "string" ? name.trim() : "";
         if (shown.length < 2 || shown.length > 40) return await refuse(422, "Escolha um nome com 2 a 40 letras.");
+        if (country !== null && !isCountry(country)) return await refuse(422, "Escolha um país da lista.");
         if (accept !== true) return await refuse(422, "Marque que você leu e aceita os termos de uso e a política de privacidade.");
         // o teste nasce sem começar: só vale quando a Twitch é conectada (plan_ends_at = agora bloqueia até lá)
         user = (
           await client.query(
-            `INSERT INTO users (email, display_name, password_hash, plan_id, plan_started_at, plan_ends_at, terms_version, terms_accepted_at)
-             VALUES ($1,$2,$3,'teste',NULL,$4,$5,$4) RETURNING id, role, session_version`,
-            [t.email, shown, passwordHash, c.now, TERMS_VERSION],
+            `INSERT INTO users (email, display_name, password_hash, plan_id, plan_started_at, plan_ends_at, terms_version, terms_accepted_at, country)
+             VALUES ($1,$2,$3,'teste',NULL,$4,$5,$4,$6) RETURNING id, role, session_version`,
+            [t.email, shown, passwordHash, c.now, TERMS_VERSION, country],
           )
         ).rows[0];
       }

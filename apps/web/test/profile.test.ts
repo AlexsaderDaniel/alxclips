@@ -6,7 +6,7 @@ import { MemoryS3 } from "@alx/storage";
 import type { WebConfig } from "../lib/config";
 import { handlePasswordLink } from "../lib/email-auth";
 import { handleMe } from "../lib/me";
-import { handleGetAvatar, handleLogoutAll, handleName, handleRemoveAvatar, handleSetAvatar } from "../lib/profile";
+import { handleGetAvatar, handleLogoutAll, handleProfile, handleRemoveAvatar, handleSetAvatar } from "../lib/profile";
 import { requireUser, sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -33,11 +33,11 @@ async function as(userId: string, init: { method?: string; body?: BodyInit; type
 }
 const d = (twitchPhoto: (id: string) => Promise<Buffer | null> = async () => null) => ({ pool, secret: SECRET, s3, twitchPhoto });
 const upload = async (u: string, bytes: Buffer) => handleSetAvatar(await as(u, { body: new Uint8Array(bytes), type: "image/png" }), d());
-const me = async (u: string) => (await (await handleMe(await as(u, { method: "GET" }), d())).json()) as { login: string; avatar: string | null };
+const me = async (u: string) => (await (await handleMe(await as(u, { method: "GET" }), d())).json()) as { login: string; avatar: string | null; country: string | null };
 const get = async (u: string) => handleGetAvatar(await as(u, { method: "GET" }), d());
 
 describe("nome no perfil", () => {
-  const rename = async (u: string, name: unknown) => handleName(await as(u, { method: "PATCH", body: JSON.stringify({ name }) }), d());
+  const rename = async (u: string, name: unknown) => handleProfile(await as(u, { method: "PATCH", body: JSON.stringify({ name }) }), d());
 
   it("troca o nome que aparece no site, aparando os espaços", async () => {
     const u = await seedUser(pool, { login: "alice" });
@@ -48,8 +48,26 @@ describe("nome no perfil", () => {
   it("recusa curto, longo ou que não é texto, e quem não entrou", async () => {
     const u = await seedUser(pool, { login: "alice" });
     for (const name of [" a ", "x".repeat(41), 123, undefined]) expect((await rename(u, name)).status, String(name)).toBe(422);
-    expect((await handleName(new Request("http://x/", { method: "PATCH" }), d())).status).toBe(401);
+    expect((await handleProfile(new Request("http://x/", { method: "PATCH" }), d())).status).toBe(401);
     expect((await me(u)).login).toBe("alice");
+  });
+});
+
+describe("país no perfil", () => {
+  const set = async (u: string, country: unknown) => handleProfile(await as(u, { method: "PATCH", body: JSON.stringify({ country }) }), d());
+
+  it("guarda o país escolhido, sem mexer no nome, e deixa tirar", async () => {
+    const u = await seedUser(pool, { login: "alice" });
+    expect((await set(u, "PT")).status).toBe(200);
+    expect(await me(u)).toMatchObject({ login: "alice", country: "PT" });
+    expect((await set(u, "")).status).toBe(200);
+    expect(await me(u)).toMatchObject({ country: null });
+  });
+
+  it("recusa o que não é um país da lista", async () => {
+    const u = await seedUser(pool);
+    for (const c of ["ZZ", "brasil", 7]) expect((await set(u, c)).status, String(c)).toBe(422);
+    expect(await me(u)).toMatchObject({ country: null });
   });
 });
 

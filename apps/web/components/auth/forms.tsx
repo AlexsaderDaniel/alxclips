@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CountrySelect } from "@/components/country-select";
 import { Button } from "@/components/ui/button";
 import { Turnstile } from "./turnstile";
 
@@ -101,16 +102,23 @@ export function PasswordForm({ token, email, isNew }: { token: string; email: st
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [accept, setAccept] = useState(false);
+  const [country, setCountry] = useState("");
   const f = useSend("/api/auth/senha");
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (password !== again) return f.setError("As duas senhas estão diferentes.");
-    if (await f.send({ token, password, ...(isNew ? { name, accept } : {}) })) enter();
+    if (await f.send({ token, password, ...(isNew ? { name, accept, country } : {}) })) enter();
   }
   return (
     <form className="flex flex-col gap-4" onSubmit={save}>
       <p className="break-all text-text-2">{email}</p>
       {isNew && <Field label="Como quer ser chamado" autoComplete="nickname" required minLength={2} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />}
+      {isNew && (
+        <label className="block">
+          <span className="mb-1.5 block text-[13px] font-semibold text-text-2">País (opcional)</span>
+          <CountrySelect value={country} onChange={(e) => setCountry(e.target.value)} className={INPUT} />
+        </label>
+      )}
       <Field label={isNew ? "Senha" : "Nova senha"} hint="Pelo menos 8 caracteres." type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
       <Field label="Repita a senha" type="password" autoComplete="new-password" required minLength={8} maxLength={200} value={again} onChange={(e) => setAgain(e.target.value)} />
       {isNew && (

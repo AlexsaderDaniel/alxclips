@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import type { S3Like } from "@alx/storage";
+import { isCountry } from "./countries";
 import { guard, json, readJson } from "./http";
 import { cookieHeader, requireUser, SESSION_COOKIE } from "./session";
 
@@ -32,10 +33,18 @@ async function swap(d: AvatarDeps, userId: string, key: string | null): Promise<
   if (old) await d.s3.remove(old).catch((err) => console.error(err));
 }
 
-export function handleName(req: Request, d: Deps): Promise<Response> {
+/** Corpo `{name}` troca o nome; `{country}` troca o país (vazio = tirar). */
+export function handleProfile(req: Request, d: Deps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d);
-    const raw = (await readJson(req))?.name;
+    const body = await readJson(req);
+    if (body && "country" in body) {
+      const country = body.country || null;
+      if (country !== null && !isCountry(country)) return json(422, { error: "Escolha um país da lista." });
+      await d.pool.query("UPDATE users SET country = $2 WHERE id = $1", [s.userId, country]);
+      return json(200, { ok: true });
+    }
+    const raw = body?.name;
     const name = typeof raw === "string" ? raw.trim() : "";
     if (name.length < 2 || name.length > 40) return json(422, { error: "Escolha um nome com 2 a 40 letras." });
     await d.pool.query("UPDATE users SET display_name = $2 WHERE id = $1", [s.userId, name]);

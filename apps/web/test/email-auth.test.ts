@@ -50,6 +50,21 @@ const sessionOf = (res: Response) => {
 };
 const body = async (r: Response) => (await r.json()) as { error?: string; message?: string };
 
+describe("país no cadastro", () => {
+  const create = async (email: string, extra: object) => {
+    await askLink(email);
+    return handleSetPassword(post({ token: tokenOf(sent.at(-1)!.text), password: "senha-bem-boa", name: "Ana", accept: true, ...extra }), d());
+  };
+  const countryOf = async (email: string) => (await pool.query("SELECT country FROM users WHERE email = $1", [email])).rows[0]?.country;
+
+  it("é opcional, é guardado quando vem e o que não é um país é recusado", async () => {
+    expect((await create("a@exemplo.com", {})).status).toBe(200);
+    expect((await create("b@exemplo.com", { country: "PT" })).status).toBe(200);
+    expect((await create("c@exemplo.com", { country: "ZZ" })).status).toBe(422);
+    expect([await countryOf("a@exemplo.com"), await countryOf("b@exemplo.com"), await countryOf("c@exemplo.com")]).toEqual([null, "PT", undefined]);
+  });
+});
+
 describe("senha", () => {
   it("confere a certa, recusa a errada e não guarda a senha", async () => {
     const h = await hashPassword("senha-bem-boa");

@@ -12,7 +12,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: "Quais dados guardamos",
     items: [
-      "Da sua conta: o seu e-mail, o nome que você escolher, a sua senha (guardada só embaralhada, de um jeito que não dá para ler) e a data e a versão dos termos que você aceitou. Também a foto de perfil, se você escolher uma (enviada por você ou copiada da sua Twitch); no site ela aparece só para você.",
+      "Da sua conta: o seu e-mail, o nome que você escolher, a sua senha (guardada só embaralhada, de um jeito que não dá para ler) e a data e a versão dos termos que você aceitou. Também a foto de perfil, se você escolher uma (enviada por você ou copiada da sua Twitch); no site ela aparece só para você. E o país, se você quiser informar, para saber de onde são as pessoas que usam o site.",
       "Da Twitch, quando você a conecta: o número e o nome de usuário, as chaves de acesso que a Twitch entrega, guardadas criptografadas, e a data de criação da conta, conferida na hora e não guardada. Não recebemos a sua senha da Twitch.",
       "Dos monitores: o canal acompanhado, a foto do canal, os horários e os ajustes que você escolheu.",
       "Do chat: contamos mensagens, pessoas diferentes falando, risadas e emotes. Os nomes são lidos só para essa contagem e não guardamos o texto das mensagens.",

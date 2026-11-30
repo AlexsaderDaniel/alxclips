@@ -26,7 +26,7 @@ const billing = (o: Partial<BillingView> = {}): BillingView => ({
   enabled: true, publicKey: "p", siteKey: "s", allowed: true, offers: OFFERS, current: null, processing: null, lastRejected: false, ...o,
 });
 const me = (o: Partial<Me["plan"]> = {}): Me => ({
-  login: "ana", twitch: "ana", avatar: null, role: "user", credits: 50,
+  login: "ana", twitch: "ana", avatar: null, country: null, role: "user", credits: 50,
   plan: { id: "teste", name: "Teste", kind: "trial", ended: false, notStarted: false, endsAt: at("2026-12-08T12:00:00Z"), renewsAt: null, filesDeleteAt: null, includedHours: 10, maxConcurrentMonitors: 1, maxRecording: 1, maxAutoCutsPerHour: 10, maxFps: 30, storageGb: 1, ...o },
   usedHours: 0, storageUsedGb: 0, pendingMoments: 0, activeMonitors: 0,
 });

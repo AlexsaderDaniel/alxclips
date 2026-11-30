@@ -61,6 +61,14 @@ describe("telas unidas do admin", () => {
     }
   });
 
+  it("Usuários mostra a bandeira e o país de quem informou", async () => {
+    const page = async () => render("usuarios", await Usuarios({ searchParams: Promise.resolve({}) }));
+    expect(await page()).toContain("país não informado");
+    await pool.query("UPDATE users SET country = 'PT' WHERE display_name = 'Pessoa Teste'");
+    const html = await page();
+    for (const t of ['class="fi fi-pt', "Portugal"]) expect(html).toContain(t);
+  });
+
   it("Suspender e Retirar plano agora ficam na mesma linha", async () => {
     const html = render("usuarios", await Usuarios({ searchParams: Promise.resolve({}) }));
     expect(html.split(">Suspender<")[1]?.split(">Retirar plano agora<")[0]).not.toContain("</div>");

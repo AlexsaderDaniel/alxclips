@@ -14,6 +14,8 @@ export type Me = {
   twitch: string | null;
   /** Endereço da foto de perfil; nulo = iniciais. */
   avatar: string | null;
+  /** Código do país que a pessoa informou; nulo = não informado. */
+  country: string | null;
   role: "user" | "admin";
   credits: number;
   plan: {

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useMe } from "@/components/app-shell";
+import { CountrySelect } from "@/components/country-select";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Flag } from "@/components/ui/flag";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 
@@ -93,6 +95,12 @@ export function ContaPanel({ tab, email }: { tab: Tab; email: string | null }) {
                 className="min-w-[240px] flex-1 rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5 outline-none focus:border-accent" />
               <Button type="submit" size="sm" disabled={busy || name === null}>Salvar</Button>
             </form>
+          </Block>
+          <Block title="País" hint="Opcional. Serve para sabermos de onde são as pessoas que usam o site.">
+            {me?.country && <Flag code={me.country} className="text-2xl" />}
+            <CountrySelect aria-label="País" value={me?.country ?? ""} disabled={busy || !me}
+              onChange={(e) => void send("/api/account/profile", asJson("PATCH", { country: e.target.value }), "País salvo.")}
+              className="min-w-[240px] flex-1 cursor-pointer rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5 outline-none focus:border-accent" />
           </Block>
         </div>
       ) : (
