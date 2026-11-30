@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/app-shell";
+import { PaymentResult, paymentStatus } from "@/components/billing/payment-result";
 import { SubscribeDialog } from "@/components/billing/subscribe-dialog";
+import { Modal } from "@/components/ui/modal";
 import type { BillingView } from "@/lib/billing";
 import { PLAN_TABLE } from "@/lib/plan-table";
 import { PlanosView } from "./planos-view";
@@ -12,6 +14,8 @@ export function PlanosPanel() {
   const [billing, setBilling] = useState<BillingView | null>(null);
   const [buying, setBuying] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [sent, setSent] = useState<{ id: string; planName: string } | null>(null);
+  const result = sent && paymentStatus(billing, sent.id);
 
   const load = useCallback(() => {
     fetch("/api/subscriptions")
@@ -24,6 +28,14 @@ export function PlanosPanel() {
     const t = setInterval(load, 15_000);
     return () => clearInterval(t);
   }, [load]);
+
+  // enquanto a confirmação está aberta esperando, pergunta mais vezes; aprovado, atualiza o plano na hora
+  useEffect(() => {
+    if (result === "confirmed") refresh();
+    if (result !== "processing") return;
+    const t = setInterval(load, 4000);
+    return () => clearInterval(t);
+  }, [result, load, refresh]);
 
   const changed = () => {
     load();
@@ -59,8 +71,13 @@ export function PlanosPanel() {
           siteKey={billing.siteKey}
           switching={billing.current !== null}
           onClose={() => setBuying(null)}
-          onDone={() => (setBuying(null), changed())}
+          onDone={(id) => (setBuying(null), setSent({ id, planName: plan.name }), changed())}
         />
+      )}
+      {sent && result && (
+        <Modal open onClose={() => setSent(null)} title="Pagamento">
+          <PaymentResult planName={sent.planName} status={result} onClose={() => setSent(null)} />
+        </Modal>
       )}
     </>
   );

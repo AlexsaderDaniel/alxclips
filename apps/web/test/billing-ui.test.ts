@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PlanosView } from "../app/app/planos/planos-view";
 import type { Me } from "../components/app-shell";
+import { PaymentResult, paymentStatus } from "../components/billing/payment-result";
 import { SubscribeDialog } from "../components/billing/subscribe-dialog";
 import { SubscriptionCard } from "../components/billing/subscription-card";
 import { Landing } from "../components/landing";
@@ -106,6 +107,32 @@ describe("formulário", () => {
     for (const t of ["Assinar Pro", "R$ 55,90 nas 3 primeiras cobranças", "O cartão vai direto para o Mercado Pago; o ALXclips não o vê.", "/termos"]) expect(html).toContain(t);
     expect(html).not.toContain("O novo plano é cobrado agora");
     expect(dialog(true)).toContain("O novo plano é cobrado agora, pelo valor cheio. O atual é cancelado quando o pagamento for aprovado, sem desconto dos dias que sobraram.");
+  });
+});
+
+describe("confirmação do pagamento", () => {
+  const result = (status: "processing" | "confirmed" | "refused") => renderToStaticMarkup(createElement(PaymentResult, { planName: "Pro", status, onClose: nothing }));
+
+  it("depois de enviar, diz que está confirmando e que dá para fechar", () => {
+    const html = result("processing");
+    for (const t of ["Pagamento enviado!", "O plano Pro é liberado assim que a cobrança for aprovada", "cerca de 1 hora", "Pode fechar", 'role="status"', "/mascote/joinha.webp"]) expect(html).toContain(t);
+  });
+
+  it("aprovado comemora; recusado diz que nada foi cobrado", () => {
+    const ok = result("confirmed");
+    for (const t of ["Pagamento confirmado!", "O plano Pro está liberado", "/mascote/comemorando.webp"]) expect(ok).toContain(t);
+    const no = result("refused");
+    for (const t of ["O pagamento não foi aprovado", "nada foi cobrado", "Tente outro cartão", "/mascote/confuso.webp"]) expect(no).toContain(t);
+  });
+
+  it("a situação vem do que o servidor diz sobre aquela assinatura", () => {
+    expect(paymentStatus(null, "s1")).toBe("processing");
+    expect(paymentStatus(billing({ processing: sub({ status: "processing" }) }), "s1")).toBe("processing");
+    expect(paymentStatus(billing({ current: sub() }), "s1")).toBe("confirmed");
+    expect(paymentStatus(billing({ lastRejected: true }), "s1")).toBe("refused");
+    // outra assinatura no ar (troca em andamento ou recusada) não conta como esta aprovada
+    expect(paymentStatus(billing({ current: sub({ id: "antiga" }), processing: sub({ status: "processing" }) }), "s1")).toBe("processing");
+    expect(paymentStatus(billing({ current: sub({ id: "antiga" }), lastRejected: true }), "s1")).toBe("refused");
   });
 });
 

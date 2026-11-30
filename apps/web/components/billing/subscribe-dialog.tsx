@@ -37,7 +37,8 @@ type Props = {
   siteKey: string;
   switching: boolean;
   onClose: () => void;
-  onDone: () => void;
+  /** Pagamento enviado: recebe o id da assinatura criada. */
+  onDone: (id: string) => void;
 };
 
 const BLOCKED = "O formulário do cartão não carregou. Recarregue a página ou desligue o bloqueador de anúncios.";
@@ -80,7 +81,7 @@ export function SubscribeDialog({ plan, offer, publicKey, siteKey, switching, on
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ planId: plan.id, amountMinor: amount, cardToken: card.token, email: card.payer?.email, captcha: live.current.captcha }),
         }).catch(() => null);
-        if (r?.ok) return live.current.onDone();
+        if (r?.ok) return live.current.onDone(((await r.json()) as { id: string }).id);
         const data = (await r?.json().catch(() => null)) as { error?: string } | null | undefined;
         throw refuse(data?.error ?? "Sem conexão. Confira na tela Planos antes de tentar de novo.");
       } finally {

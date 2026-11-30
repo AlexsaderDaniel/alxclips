@@ -24,7 +24,7 @@ Para saber se pagou: **o servidor pergunta à API do Mercado Pago** (decisão de
 1. Aba Planos: botão "Assinar" em cada plano ativo (Starter a Studio).
 2. Abre o formulário de cartão do Mercado Pago (Card Payment Brick, 1 parcela), com captcha (Turnstile, o mesmo do login). O script deles só carrega quando o formulário abre.
 3. O servidor recebe só o código temporário do cartão, o e-mail digitado e o plano. O preço vem do banco, nunca do navegador. Cria a assinatura já autorizada (`POST /preapproval`, `status: authorized`).
-4. A tela mostra "Processando pagamento". A primeira cobrança sai em cerca de 1 hora (o MP antes valida o cartão com um valor mínimo, devolvido).
+4. Abre a tela de confirmação ("Pagamento enviado!", com o Alxinho), que vira "Pagamento confirmado!" ou "não foi aprovado" sozinha enquanto estiver aberta; a aba Planos mostra "Processando pagamento". A primeira cobrança sai em cerca de 1 hora (o MP antes valida o cartão com um valor mínimo, devolvido).
 5. **O plano só é liberado com a primeira cobrança aprovada.** O ciclo conta dessa data.
 6. Primeira cobrança recusada: a assinatura é cancelada e a tela pede para tentar outro cartão.
 7. Dá para cancelar enquanto processa: nada é liberado. Se a cobrança passar mesmo assim, vale o período pago, com o direito ao reembolso de 7 dias. **Exceção (revisão de 30/11):** se a pessoa manteve outra assinatura ativa ou um plano sem fim dado pelo admin, ou já tem uma assinatura mais nova, o plano não é trocado e o valor é devolvido sozinho.
