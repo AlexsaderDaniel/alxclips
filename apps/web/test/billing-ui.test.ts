@@ -5,7 +5,7 @@ import { PlanosView } from "../app/app/planos/planos-view";
 import type { Me } from "../components/app-shell";
 import { PaymentResult, paymentStatus } from "../components/billing/payment-result";
 import { SubscribeDialog } from "../components/billing/subscribe-dialog";
-import { SubscriptionCard } from "../components/billing/subscription-card";
+import { cancelQuestion, SubscriptionCard } from "../components/billing/subscription-card";
 import { Landing } from "../components/landing";
 import { PlanCards } from "../components/plan-cards";
 import type { BillingView, SubscriptionView } from "../lib/billing";
@@ -27,7 +27,7 @@ const billing = (o: Partial<BillingView> = {}): BillingView => ({
 });
 const me = (o: Partial<Me["plan"]> = {}): Me => ({
   login: "ana", twitch: "ana", role: "user", credits: 50,
-  plan: { id: "teste", name: "Teste", kind: "trial", ended: false, notStarted: false, endsAt: at("2026-12-08T12:00:00Z"), renewsAt: null, includedHours: 10, maxConcurrentMonitors: 1, maxRecording: 1, maxAutoCutsPerHour: 10, maxFps: 30, storageGb: 1, ...o },
+  plan: { id: "teste", name: "Teste", kind: "trial", ended: false, notStarted: false, endsAt: at("2026-12-08T12:00:00Z"), renewsAt: null, filesDeleteAt: null, includedHours: 10, maxConcurrentMonitors: 1, maxRecording: 1, maxAutoCutsPerHour: 10, maxFps: 30, storageGb: 1, ...o },
   usedHours: 0, storageUsedGb: 0, pendingMoments: 0, activeMonitors: 0,
 });
 const screen = (b: BillingView | null, m: Me = me()) => renderToStaticMarkup(createElement(PlanosView, { me: m, billing: b, onSubscribe: nothing, onCancel: nothing, onRefund: nothing }));
@@ -97,6 +97,34 @@ describe("tela Planos", () => {
     expect(html).toContain("Pagamento não aprovado");
     expect(html).not.toContain("Cancelado: vale até");
     expect(html).toContain(">Trocar para este<");
+  });
+});
+
+describe("aviso da limpeza dos arquivos", () => {
+  const paid = (o: Partial<Me["plan"]>) => me({ id: "pro", name: "Pro", kind: "paid", ...o });
+  const WARNING = "Seus cortes, projetos e arquivos serão apagados em 4 de janeiro. Assine de novo antes disso para manter.";
+  const soon = paid({ endsAt: Date.now() + 86_400_000, filesDeleteAt: Date.UTC(2100, 0, 4, 12) });
+
+  it("plano cancelado ou terminado diz o dia; assinando, não", () => {
+    expect(screen(billing(), soon)).toContain(WARNING);
+    expect(screen(billing({ current: sub({ status: "cancelled" }) }), soon)).toContain(WARNING);
+    expect(screen(billing({ processing: sub({ status: "processing" }) }), soon)).not.toContain("serão apagados");
+    expect(screen(billing(), paid({ endsAt: null }))).not.toContain("serão apagados");
+  });
+
+  it("passado o prazo não promete mais download", () => {
+    const html = screen(billing(), paid({ ended: true, endsAt: at("2020-01-01T12:00:00Z"), filesDeleteAt: at("2020-01-04T12:00:00Z") }));
+    expect(html).toContain("O prazo para baixar os arquivos terminou");
+    expect(html).not.toContain("Você ainda baixa");
+    expect(html).not.toContain("serão apagados");
+  });
+
+  it("quem cancela, pede o dinheiro ou atrasa é avisado antes", () => {
+    expect(cancelQuestion(sub(), "cancel")).toContain("vale até 1 de janeiro. 3 dias depois disso, seus cortes, projetos e arquivos são apagados.");
+    expect(cancelQuestion(sub(), "refund")).toContain("o plano acaba agora e seus cortes, projetos e arquivos são apagados em 3 dias");
+    expect(cancelQuestion(sub({ status: "processing" }), "cancel")).toBe("Cancelar a assinatura? Nada será liberado.");
+    expect(card({ status: "late" })).toContain("Os arquivos são apagados 3 dias depois disso.");
+    expect(screen(billing())).toContain("os arquivos são apagados 3 dias depois");
   });
 });
 

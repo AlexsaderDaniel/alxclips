@@ -48,7 +48,7 @@ describe("GET /api/me", () => {
       twitch: "alice",
       role: "user",
       credits: 42,
-      plan: { id: "beta", name: "Beta fechado", kind: "legacy", ended: false, notStarted: false, endsAt: null, renewsAt: null, includedHours: 100, maxConcurrentMonitors: 1, maxRecording: null, maxAutoCutsPerHour: 10, maxFps: null, storageGb: 20 },
+      plan: { id: "beta", name: "Beta fechado", kind: "legacy", ended: false, notStarted: false, endsAt: null, renewsAt: null, filesDeleteAt: null, includedHours: 100, maxConcurrentMonitors: 1, maxRecording: null, maxAutoCutsPerHour: 10, maxFps: null, storageGb: 20 },
       storageUsedGb: 0,
       usedHours: 1.5,
       pendingMoments: 2,
@@ -60,6 +60,16 @@ describe("GET /api/me", () => {
     const r = await pool.query("INSERT INTO users (email, display_name, plan_id, plan_ends_at) VALUES ('a@b.com','Ana','teste',now()) RETURNING id");
     const body = (await (await handleMe(await as(r.rows[0].id), { pool, secret: SECRET })).json()) as { login: string; twitch: string | null; plan: { notStarted: boolean } };
     expect(body).toMatchObject({ login: "Ana", twitch: null, plan: { notStarted: true } });
+  });
+
+  it("plano pago com fim marcado diz quando os arquivos são apagados; assinatura em dia, não", async () => {
+    const u = await seedUser(pool);
+    const end = new Date("2100-01-01T12:00:00Z");
+    const filesAt = async () => ((await (await handleMe(await as(u), { pool, secret: SECRET })).json()) as { plan: { filesDeleteAt: number | null } }).plan.filesDeleteAt;
+    await pool.query("UPDATE users SET plan_id = 'pro', plan_started_at = now(), plan_ends_at = $2 WHERE id = $1", [u, end]);
+    expect(await filesAt()).toBe(Date.parse("2100-01-04T12:00:00Z"));
+    await pool.query("UPDATE users SET plan_paid_until = $2 WHERE id = $1", [u, new Date("2099-12-29T12:00:00Z")]); // renova: o fim inclui a tolerância
+    expect(await filesAt()).toBeNull();
   });
 
   it("admin aparece como admin; usuário novo tem saldo 0 e nada pendente", async () => {

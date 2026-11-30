@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb } from "@alx/db/testing";
 import { debit, getBalance, planState } from "@alx/credits";
-import { paidThrough, subscribe, syncDue, syncSubscription, type BillingDeps } from "../src/index";
+import { cancelSubscription, paidThrough, subscribe, syncDue, syncSubscription, type BillingDeps } from "../src/index";
 import { input, row, setup, T, trialUser } from "./helpers";
 
 let pool: Pool;
@@ -249,5 +249,43 @@ describe("outras regras", () => {
     expect(await syncDue(d)).toBe(1);
     clock.now = new Date(T.getTime() + 3 * 86_400_000);
     expect(await syncDue(d)).toBe(0);
+  });
+});
+
+describe("consulta depois do fim do período (para a limpeza dos arquivos)", () => {
+  const DAY = 86_400_000;
+
+  it("marca synced_at só quando o Mercado Pago responde", async () => {
+    const { d, mp, clock, id } = await active("pro");
+    expect((await row(pool, id)).synced_at).toEqual(T);
+    clock.now = new Date(T.getTime() + DAY);
+    mp.fail("get", 500);
+    await expect(sync(d, id)).rejects.toThrow();
+    expect((await row(pool, id)).synced_at).toEqual(T);
+  });
+
+  it("cancelada continua sendo consultada até uma resposta 3 dias depois do fim, e depois para", async () => {
+    const { d, mp, clock, id } = await active("pro");
+    await cancelSubscription(d, id, "user");
+    clock.now = new Date(NEXT.getTime() + DAY);
+    expect(await syncDue(d)).toBe(1);
+    clock.now = new Date(NEXT.getTime() + 3 * DAY + 3_600_000);
+    mp.fail("get", 500);
+    expect(await syncDue(d)).toBe(1); // sem resposta: tenta de novo
+    clock.now = new Date(clock.now.getTime() + 3_600_000);
+    expect(await syncDue(d)).toBe(1);
+    clock.now = new Date(clock.now.getTime() + 3_600_000);
+    expect(await syncDue(d)).toBe(0);
+  });
+
+  it("renovação cobrada pouco antes do cancelamento é percebida e devolve o período pago", async () => {
+    const { d, mp, clock, id, mpId, u } = await active("pro");
+    mp.charge(mpId, "approved", NEXT);
+    clock.now = new Date(NEXT.getTime() + 600_000);
+    await cancelSubscription(d, id, "user"); // ninguém consultou a cobrança ainda
+    expect((await planState(pool, u, clock.now))!.ended).toBe(true);
+    clock.now = new Date(NEXT.getTime() + 3_600_000);
+    expect(await syncDue(d)).toBe(1);
+    expect((await planState(pool, u, clock.now))!.ended).toBe(false);
   });
 });

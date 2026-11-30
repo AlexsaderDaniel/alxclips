@@ -7,6 +7,7 @@ import {
 import { reserve } from "./attempts";
 import { verifyCaptcha } from "./captcha";
 import { emailFromEnv } from "./config";
+import { CONTACT_EMAIL } from "./contact";
 import { guard, isUuid, json, readJson } from "./http";
 import { clientIp } from "./rate-limit";
 import { requireUser } from "./session";
@@ -147,7 +148,7 @@ export function handleRefund(req: Request, id: string, d: WebBillingDeps): Promi
       if (r === "ok") return json(200, { ok: true });
       return r === "not_eligible"
         ? fail(422, "O reembolso pelo site vale só nos 7 primeiros dias da primeira assinatura.")
-        : fail(502, "A cobrança foi cancelada, mas o reembolso falhou. Escreva para contatoalxclips@gmail.com.");
+        : fail(502, `A cobrança foi cancelada, mas o reembolso falhou. Escreva para ${CONTACT_EMAIL}.`);
     });
   });
 }

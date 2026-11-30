@@ -14,7 +14,7 @@ export type Me = {
   role: "user" | "admin";
   credits: number;
   plan: {
-    id: string; name: string; kind: "legacy" | "trial" | "paid"; ended: boolean; notStarted: boolean; endsAt: number | null; renewsAt: number | null;
+    id: string; name: string; kind: "legacy" | "trial" | "paid"; ended: boolean; notStarted: boolean; endsAt: number | null; renewsAt: number | null; filesDeleteAt: number | null;
     includedHours: number; maxConcurrentMonitors: number; maxRecording: number | null; maxAutoCutsPerHour: number | null; maxFps: number | null; storageGb: number;
   };
   usedHours: number;

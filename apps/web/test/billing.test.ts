@@ -225,7 +225,7 @@ describe("cancelar e reembolsar", () => {
     w.mp.fail("cancel", 0);
     expect(await error(await handleRefund(await req(u, "POST"), id, w.web))).toEqual([502, "O Mercado Pago não respondeu. Nada mudou; tente de novo."]);
     w.mp.fail("refund", 500);
-    expect(await error(await handleRefund(await req(u, "POST"), id, w.web))).toEqual([502, "A cobrança foi cancelada, mas o reembolso falhou. Escreva para contatoalxclips@gmail.com."]);
+    expect(await error(await handleRefund(await req(u, "POST"), id, w.web))).toEqual([502, "A cobrança foi cancelada, mas o reembolso falhou. Escreva para contato@alxclips.online."]);
     expect((await handleRefund(await req(u, "POST"), id, w.web)).status).toBe(200);
     expect(await error(await handleRefund(await req(u, "POST"), id, w.web))).toEqual([422, "O reembolso pelo site vale só nos 7 primeiros dias da primeira assinatura."]);
   });

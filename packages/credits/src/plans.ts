@@ -35,6 +35,9 @@ export function storageLeft(s: PlanState): number {
 /** Aviso para quem criou a conta por e-mail e ainda não conectou a Twitch. */
 export const TRIAL_NOT_STARTED = "Conecte sua conta da Twitch para começar o teste grátis.";
 
+/** Dias entre o fim de um plano pago e a limpeza dos arquivos dele (assinando de novo antes, nada se perde). */
+export const FILES_AFTER_END_DAYS = 3;
+
 export type MonitorBlock = "plan_ended" | "no_hours" | "storage_full";
 
 /** Por que um plano com ciclo não pode gravar agora (null = pode). Contas antigas não passam por aqui. */

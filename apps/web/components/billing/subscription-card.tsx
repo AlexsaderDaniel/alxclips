@@ -10,24 +10,25 @@ const day = (ts: number) => new Date(ts).toLocaleDateString("pt-BR", { day: "num
 
 function text(v: SubscriptionView): string {
   if (v.status === "processing") return "Processando o pagamento. A liberação leva cerca de 1 hora.";
-  if (v.status === "late") return `Pagamento não aprovado. O plano para em ${day(v.endsAt!)}.`;
+  if (v.status === "late") return `Pagamento não aprovado. O plano para em ${day(v.endsAt!)}. Os arquivos são apagados 3 dias depois disso.`;
   if (v.status === "cancelled") return `Cancelada: vale até ${day(v.endsAt ?? v.paidUntil!)}.`;
   const price = v.amountMinor < v.fullAmountMinor ? promoText(v.amountMinor, v.fullAmountMinor) : `R$ ${brl(v.amountMinor)} por mês`;
   return `Assinatura ativa: ${price}. Próxima cobrança por volta de ${day(v.paidUntil!)}.`;
 }
 
 type Ask = "cancel" | "refund";
+
+/** O que a pessoa confirma. Os 3 dias são `FILES_AFTER_END_DAYS` (@alx/credits, que não entra no navegador). */
+export function cancelQuestion(v: SubscriptionView, ask: Ask): string {
+  if (ask === "refund") return "Cancelar e receber o dinheiro de volta? O reembolso é total, o plano acaba agora e seus cortes, projetos e arquivos são apagados em 3 dias.";
+  if (v.status === "processing") return "Cancelar a assinatura? Nada será liberado.";
+  return `Cancelar a assinatura? Não há nova cobrança e o plano vale até ${day(v.paidUntil!)}. 3 dias depois disso, seus cortes, projetos e arquivos são apagados.`;
+}
 type Props = { view: SubscriptionView; onCancel: (id: string) => void; onRefund: (id: string) => void };
 
 /** A situação da assinatura, com cancelar e pedir o dinheiro de volta, os dois confirmados. */
 export function SubscriptionCard({ view, onCancel, onRefund }: Props) {
   const [ask, setAsk] = useState<Ask | null>(null);
-  const question =
-    ask === "refund"
-      ? "Cancelar e receber o dinheiro de volta? O reembolso é total e o plano acaba agora."
-      : view.status === "processing"
-        ? "Cancelar a assinatura? Nada será liberado."
-        : `Cancelar a assinatura? Não há nova cobrança e o plano vale até ${day(view.paidUntil!)}.`;
   const confirm = () => {
     (ask === "refund" ? onRefund : onCancel)(view.id);
     setAsk(null);
@@ -43,7 +44,7 @@ export function SubscriptionCard({ view, onCancel, onRefund }: Props) {
         {view.refundable && <Button size="sm" variant="danger" onClick={() => setAsk("refund")}>Cancelar e receber o dinheiro de volta</Button>}
       </div>
       <Modal open={ask !== null} onClose={() => setAsk(null)} title="Confirmar">
-        <p className="mb-5 text-[15px]">{question}</p>
+        <p className="mb-5 text-[15px]">{ask && cancelQuestion(view, ask)}</p>
         <div className="flex justify-end gap-2">
           <Button onClick={() => setAsk(null)}>Voltar</Button>
           <Button variant="danger" onClick={confirm}>Confirmar</Button>

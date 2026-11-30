@@ -67,6 +67,7 @@ const SECTIONS: LegalSection[] = [
     items: [
       "Corte descartado é apagado depois de 1 hora; não aprovado, depois de 48 horas; aprovado, 7 dias depois da aprovação.",
       "Vídeos exportados são apagados 7 dias depois de ficarem prontos.",
+      "Se o seu plano pago terminar (cancelamento, reembolso, cartão recusado ou encerramento pela equipe), todos os seus cortes, projetos, arquivos enviados e vídeos exportados são apagados 3 dias depois do fim do plano. Assinando de novo antes disso, nada é apagado. A conta e o histórico de pagamentos continuam guardados.",
       "O site não é um lugar para guardar arquivos: baixe o que quiser manter.",
     ],
   },

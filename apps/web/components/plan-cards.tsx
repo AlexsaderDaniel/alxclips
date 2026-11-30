@@ -36,7 +36,7 @@ export function PlanCards({ current, offers, onSubscribe, subscribed }: Props) {
               {offer?.promoPriceMinor != null && <p className="mt-1 text-[12px] font-semibold leading-snug text-success-text">{promoText(offer.promoPriceMinor, offer.priceMinor)}</p>}
             </div>
             <ul className="space-y-1.5 text-[13px] leading-snug text-text-2">
-              <li><b className="text-text">{p.channels}</b> canais, {p.recording} gravando juntos</li>
+              <li><b className="text-text">{p.channels}</b> {p.channels === 1 ? "canal" : "canais"}, {p.recording} gravando{p.recording === 1 ? "" : " juntos"}</li>
               <li><b className="text-text">{n(p.hours)} h</b> monitoradas</li>
               <li><b className="text-text">{n(p.credits)}</b> créditos</li>
               <li>{p.storageGb} GB de armazenamento</li>

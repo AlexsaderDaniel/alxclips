@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
-
-export const CONTACT_EMAIL = "contatoalxclips@gmail.com";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export type LegalSection = { title: string; text?: string[]; items?: string[] };
 

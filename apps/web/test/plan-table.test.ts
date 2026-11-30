@@ -30,6 +30,20 @@ describe("tabela de planos das telas", () => {
     expect(trial).toEqual({ channels: TRIAL.channels, recording: 1, hours: TRIAL.hours, credits: TRIAL.credits, storageGb: TRIAL.storageGb, maxFps: TRIAL.maxFps });
   });
 
+  it("limites aprovados em 30/11/2026", () => {
+    expect(PLAN_TABLE.map((p) => [p.id, p.name, p.channels, p.recording, p.storageGb])).toEqual([
+      ["starter", "Starter", 1, 1, 4],
+      ["pro", "Pro", 3, 3, 6],
+      ["editor", "Clipador", 6, 4, 8],
+      ["studio", "Studio", 12, 8, 12],
+      ["business", "Business", 18, 12, 15],
+    ]);
+    const html = renderToStaticMarkup(createElement(PlanCards, {}));
+    expect(html).toContain(">1</b> canal, 1 gravando");
+    expect(html).toContain(">3</b> canais, 3 gravando juntos");
+    expect(html).toContain("Clipador");
+  });
+
   it("mostra os preços e marca o Business como em breve", () => {
     const html = renderToStaticMarkup(createElement(PlanCards, { current: "pro" }));
     for (const t of ["29,90", "69,90", "119,90", "199,90", "849,90", "Em breve", "Seu plano"]) expect(html).toContain(t);

@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { getBalance, planState } from "@alx/credits";
+import { FILES_AFTER_END_DAYS, getBalance, planState } from "@alx/credits";
 import { guard, json } from "./http";
 import { requireUser } from "./session";
 
@@ -31,6 +31,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
     const renewing = !plan.ended && plan.paidUntil !== null && plan.endsAt !== null && plan.endsAt > plan.paidUntil;
     const endsAt = renewing ? null : plan.endsAt;
     const renewsAt = renewing ? plan.paidUntil : plan.kind === "paid" && !plan.endsAt ? (plan.cycle?.end ?? null) : null;
+    const filesDeleteAt = plan.kind === "paid" && endsAt ? endsAt.getTime() + FILES_AFTER_END_DAYS * 86_400_000 : null;
     return json(200, {
       login: u.display_name ?? u.twitch_login,
       twitch: u.twitch_login,
@@ -44,6 +45,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
         notStarted: plan.notStarted,
         endsAt: endsAt?.getTime() ?? null,
         renewsAt: renewsAt?.getTime() ?? null,
+        filesDeleteAt,
         includedHours: Math.round(plan.includedMinutes / 60),
         maxConcurrentMonitors: plan.maxChannels,
         maxRecording: plan.maxRecording,

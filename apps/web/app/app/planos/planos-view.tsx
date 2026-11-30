@@ -4,13 +4,16 @@ import { SubscriptionCard } from "@/components/billing/subscription-card";
 import { PlanCards } from "@/components/plan-cards";
 import type { BillingView } from "@/lib/billing";
 
-const day = (ts: number) => new Date(ts).toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+const day = (ts: number) => new Date(ts).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
 const pt = (v: number) => v.toLocaleString("pt-BR");
 
 function status(p: Me["plan"]): string {
   if (p.kind === "legacy") return "Conta anterior aos planos: continua como antes, sem cobrança.";
   if (p.notStarted) return "Conecte sua conta da Twitch na tela Monitores para começar o teste grátis de 7 dias.";
-  if (p.ended) return `${p.kind === "trial" ? "Seu teste terminou" : "Sua assinatura terminou"}. Você ainda baixa o que não venceu, mas não monitora, não exporta e não gera voz.`;
+  if (p.ended) {
+    const download = p.filesDeleteAt !== null && p.filesDeleteAt <= Date.now() ? "O prazo para baixar os arquivos terminou" : "Você ainda baixa o que não venceu";
+    return `${p.kind === "trial" ? "Seu teste terminou" : "Sua assinatura terminou"}. ${download}, mas não monitora, não exporta e não gera voz.`;
+  }
   if (p.kind === "trial") return `Teste grátis até ${day(p.endsAt!)}.`;
   return p.endsAt ? `Cancelado: vale até ${day(p.endsAt)}.` : `Renova em ${day(p.renewsAt!)}. O que sobrar de horas e créditos não acumula.`;
 }
@@ -55,6 +58,9 @@ export function PlanosView({ me, billing, error, onSubscribe, onCancel, onRefund
       {error && <p role="alert" className="text-[14px] text-danger-text">{error}</p>}
       {processing && <SubscriptionCard view={processing} onCancel={onCancel} onRefund={onRefund} />}
       {current && <SubscriptionCard view={current} onCancel={onCancel} onRefund={onRefund} />}
+      {!processing && me?.plan.filesDeleteAt != null && me.plan.filesDeleteAt > Date.now() && (
+        <p role="status" className="text-[14px] font-semibold text-warning-text">Seus cortes, projetos e arquivos serão apagados em {day(me.plan.filesDeleteAt)}. Assine de novo antes disso para manter.</p>
+      )}
 
       <PlanCards
         current={me?.plan.id}
@@ -72,6 +78,7 @@ export function PlanosView({ me, billing, error, onSubscribe, onCancel, onRefund
         <li>Exportar 10 segundos usa 1 crédito (30 fps) ou 2 (60 fps). Voz IA usa 1 crédito a cada 100 letras.</li>
         <li>Acabaram as horas ou o armazenamento, o monitor para. Sem créditos, não exporta nem gera voz.</li>
         <li>Cortes descartados somem em 1 hora, pendentes em 48 horas, aprovados em 7 dias; vídeos exportados, em 7 dias.</li>
+        <li>Se o plano pago terminar, os arquivos são apagados 3 dias depois.</li>
       </ul>
     </div>
   );

@@ -9,7 +9,11 @@ const html = () => renderToStaticMarkup(createElement(PrivacyPage));
 describe("política de privacidade (/privacidade)", () => {
   it("diz quem é o responsável e como falar com ele", () => {
     expect(html()).toContain("Alexsander Daniel Ribeiro Alencastro");
-    expect(html()).toContain('href="mailto:contatoalxclips@gmail.com"');
+    expect(html()).toContain('href="mailto:contato@alxclips.online"');
+  });
+
+  it("conta o prazo dos arquivos quando o plano pago termina", () => {
+    expect(html()).toContain("apagados 3 dias depois do fim do plano");
   });
 
   it("só afirma prazos que o código cumpre e avisa o que não é apagado sozinho", () => {

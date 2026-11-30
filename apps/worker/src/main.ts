@@ -10,6 +10,7 @@ import { startBillingJob } from "./billing/job";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds, getUserProfiles } from "@alx/twitch";
 import { fillAvatars } from "./monitor/avatars";
+import { purgeEndedPlans } from "./sweeper/ended-plans";
 import { purgeDiscarded, purgeExpiredCuts, sweepExpired } from "./sweeper/sweep";
 import { spawnChild } from "./monitor/child";
 import { Supervisor } from "./monitor/supervisor";
@@ -60,6 +61,10 @@ const sweeper = setInterval(() => {
   purgeExpiredCuts(pool, Date.now())
     .then((n) => n && console.log(`[sweeper] cortes vencidos excluídos: ${n}`))
     .catch((err) => console.error("[sweeper] erro ao excluir vencidos:", err));
+  // plano pago terminado há 3 dias: os arquivos da conta são apagados
+  purgeEndedPlans(pool, Date.now())
+    .then((n) => n && console.log(`[sweeper] contas com plano terminado limpas: ${n}`))
+    .catch((err) => console.error("[sweeper] erro ao limpar planos terminados:", err));
   // cortes descartados somem sozinhos depois de DISCARDED_TTL_H horas (padrão 1; 0 desliga)
   purgeDiscarded(pool, Date.now(), Number(process.env.DISCARDED_TTL_H ?? 1))
     .then((n) => n && console.log(`[sweeper] cortes descartados excluídos: ${n}`))

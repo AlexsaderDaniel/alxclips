@@ -9,7 +9,7 @@ const html = () => renderToStaticMarkup(createElement(TermsPage));
 describe("termos de uso (/termos)", () => {
   it("diz quem é o responsável, como falar com ele e leva à privacidade", () => {
     expect(html()).toContain("Alexsander Daniel Ribeiro Alencastro");
-    expect(html()).toContain('href="mailto:contatoalxclips@gmail.com"');
+    expect(html()).toContain('href="mailto:contato@alxclips.online"');
     expect(html()).toContain('href="/privacidade"');
   });
 
@@ -24,6 +24,10 @@ describe("termos de uso (/termos)", () => {
       expect(html()).toContain(t);
     }
     expect(html()).not.toMatch(/não há cobrança/i);
+  });
+
+  it("avisa que os arquivos do plano pago que terminou são apagados", () => {
+    expect(html()).toContain("apagados 3 dias depois do fim do plano");
   });
 
   it("a página inicial leva até eles", () => {

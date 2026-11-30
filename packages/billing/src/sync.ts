@@ -4,7 +4,7 @@
  */
 import type { Pool, PoolClient } from "pg";
 import type { Queryable } from "@alx/db";
-import { cycleOf, syncPlanCredits } from "@alx/credits";
+import { cycleOf, FILES_AFTER_END_DAYS, syncPlanCredits } from "@alx/credits";
 import type { MpCharge, MpSubscription } from "./mp";
 import { GRACE_DAYS, PROMO_CHARGES, type BillingDeps } from "./rules";
 
@@ -186,6 +186,7 @@ export async function syncSubscription(d: BillingDeps, id: string): Promise<void
   const remote = await d.mp.get(mpId);
   const charges = await d.mp.charges(mpId);
   const { cancellations, refunds, raisePriceTo } = await apply(d, id, sub.user_id, remote, charges);
+  await d.pool.query("UPDATE subscriptions SET synced_at = $2 WHERE id = $1", [id, d.now()]);
   for (const c of cancellations) {
     try {
       await d.mp.cancel(c.mpId);
@@ -218,10 +219,12 @@ export async function syncDue(d: BillingDeps): Promise<number> {
        OR ((checked_at IS NULL OR checked_at <= $1::timestamptz - interval '1 hour') AND
            (status = 'active'
             OR (status = 'cancelled' AND mp_id IS NOT NULL
-                AND (paid_until > $1 OR (paid_until IS NULL AND cancelled_at > $1::timestamptz - interval '3 days')))
+                -- depois do fim, até uma resposta passado o prazo de apagar os arquivos (uma cobrança tardia aparece aqui)
+                AND (paid_until > $1 OR synced_at < paid_until + make_interval(days => $2::int) OR (synced_at IS NULL AND paid_until IS NOT NULL)
+                     OR (paid_until IS NULL AND cancelled_at > $1::timestamptz - interval '3 days')))
             OR (status = 'cancelled' AND mp_id IS NULL AND end_reason = 'gateway' AND cancelled_at > $1::timestamptz - interval '3 days')))
      ORDER BY checked_at NULLS FIRST`,
-    [d.now()],
+    [d.now(), FILES_AFTER_END_DAYS],
   );
   for (const { id } of due.rows) {
     try {
