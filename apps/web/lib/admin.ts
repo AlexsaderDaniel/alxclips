@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { monthBr, releasePause } from "@alx/admin";
 import { cancelSubscription, MpError, type BillingDeps } from "@alx/billing";
-import { cancelPlan, debit, grant, InsufficientCreditsError, setPlan } from "@alx/credits";
+import { cancelPlan, debit, endPlan, grant, InsufficientCreditsError, setPlan } from "@alx/credits";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireAdmin } from "./session";
 
@@ -33,7 +33,10 @@ export function handlePlan(req: Request, d: AdminDeps): Promise<Response> {
     if (!(await userExists(d.pool, b.userId))) return json(404, { error: "Usuário não encontrado." });
     const userId = b.userId as string;
     const live = await liveSubscriptions(d.pool, userId);
-    if (b.planId === "cancelar" && live.length) {
+    const remove = b.planId === "retirar";
+    if (remove && userId === admin.userId) return bad("Você não pode retirar o plano da própria conta.");
+    // cancelar e retirar: primeiro o Mercado Pago para de cobrar
+    if ((b.planId === "cancelar" || remove) && live.length) {
       if (!d.billing) return json(502, { error: "Faltam as chaves do Mercado Pago no servidor. Nada mudou." });
       try {
         for (const id of live) await cancelSubscription(d.billing, id, "admin");
@@ -43,9 +46,10 @@ export function handlePlan(req: Request, d: AdminDeps): Promise<Response> {
       }
     } else if (b.planId === "cancelar") {
       if (!(await cancelPlan(d.pool, userId))) return bad("Essa conta não tem assinatura ativa para cancelar.");
-    } else if (live.length) {
+    } else if (!remove && live.length) {
       return bad("Essa conta tem assinatura no Mercado Pago. Cancele antes de trocar o plano.");
-    } else if (!(await setPlan(d.pool, userId, b.planId))) return bad("Esse plano não está disponível.");
+    } else if (!remove && !(await setPlan(d.pool, userId, b.planId))) return bad("Esse plano não está disponível.");
+    if (remove) await endPlan(d.pool, userId);
     await audit(d.pool, admin.userId, "user_plan", "user", userId, { planId: b.planId });
     return json(200, { ok: true });
   });

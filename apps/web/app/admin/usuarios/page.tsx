@@ -4,6 +4,7 @@ import { AdminHead, AdminPage, Card, Chip, FX_NOTE } from "@/components/admin/ui
 import { Button } from "@/components/ui/button";
 import { getPool } from "@/lib/db";
 import { PLAN_TABLE } from "@/lib/plan-table";
+import { planWhen } from "@/lib/plan-when";
 import { JsonForm } from "../json-form";
 import { currentMonth, monthLabel } from "../month";
 
@@ -37,7 +38,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 rounded-card px-[22px] py-5 hover:bg-white/[.03] [&::-webkit-details-marker]:hidden">
               <span className="block min-w-[200px] flex-1">
                 <span className="flex items-center gap-2"><b className="text-base">{u.label}</b>{u.email && <span className="text-xs text-text-3">{u.email}</span>}{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</span>
-                <span className="mt-0.5 block text-xs text-text-3">Plano {u.plan}{u.planEndsAt && ` (até ${new Date(u.planEndsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})`} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"}{u.subscription && ` · Mercado Pago: ${u.subscription === "active" ? "assinatura ativa" : "pagamento em processamento"}`} · <span className="font-mono">{u.userId}</span></span>
+                <span className="mt-0.5 block text-xs text-text-3">Plano {u.plan}{planWhen(u)} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"}{u.subscription && ` · Mercado Pago: ${u.subscription === "active" ? "assinatura ativa" : "pagamento em processamento"}`} · <span className="font-mono">{u.userId}</span></span>
                 <span className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[13px] text-text-2">
                   <span>Custo (est.) <b className="text-text">{formatBrl(microUsdToBrlMinor(u.costMicroUsd))}</b></span>
                   <span>Receita <b className="text-text">{formatBrl(u.revenueMinor)}</b></span>
@@ -53,6 +54,8 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
               <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste (a pessoa vê)", placeholder: "ex.: compensação" }]} />
               <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor (R$)", type: "brl", placeholder: "29,90" }]} />
               <JsonForm endpoint="/api/admin/plan" submit="Aplicar plano" hidden={{ userId: u.userId }} fields={[{ name: "planId", label: "Plano", type: "select", options: PLAN_OPTIONS }]} />
+              <JsonForm endpoint="/api/admin/plan" submit="Retirar plano agora" danger hidden={{ userId: u.userId, planId: "retirar" }} fields={[]}
+                confirm={`Retirar o plano de ${u.label} agora? A pessoa deixa de monitorar, exportar e gerar voz. Se paga pelo Mercado Pago, a cobrança é cancelada, sem reembolso automático. Se o plano for pago, os arquivos são apagados em 3 dias.`} />
               <JsonForm endpoint="/api/admin/suspend" submit={u.status === "suspended" ? "Reativar" : "Suspender"} danger={u.status !== "suspended"} hidden={{ userId: u.userId, suspended: u.status !== "suspended" }} fields={[]} />
               {u.adjustments.length > 0 && (
                 <div className="border-t border-line pt-3">

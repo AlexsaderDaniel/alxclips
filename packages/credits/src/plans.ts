@@ -179,6 +179,21 @@ export async function setPlan(pool: Pool, userId: string, planId: string, now: D
   return true;
 }
 
+/**
+ * O administrador tira o plano na hora; a assinatura no Mercado Pago é cancelada antes, por quem chama. Conta antiga
+ * (sem fim) vira um teste encerrado, e o começo é marcado para o teste não recomeçar ao conectar a Twitch.
+ */
+export async function endPlan(pool: Pool, userId: string, now: Date = new Date()): Promise<void> {
+  await pool.query(
+    `UPDATE users u SET plan_id = CASE WHEN p.kind = 'legacy' THEN 'teste' ELSE u.plan_id END,
+       plan_started_at = COALESCE(u.plan_started_at, $2), plan_ends_at = LEAST(u.plan_ends_at, $2),
+       plan_paid_until = NULL, subscription_id = NULL
+     FROM plans p WHERE p.id = u.plan_id AND u.id = $1`,
+    [userId, now],
+  );
+  await syncPlanCredits(pool, userId, now);
+}
+
 /** Cancelar vale até a data de renovação. */
 export async function cancelPlan(pool: Pool, userId: string, now: Date = new Date()): Promise<boolean> {
   const s = await planState(pool, userId, now);

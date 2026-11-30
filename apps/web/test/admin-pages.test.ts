@@ -55,7 +55,7 @@ describe("telas unidas do admin", () => {
     for (const t of ["Pessoa Teste", "Margem R$ 0,00", "créditos", "lucide-chevron-down"]) expect(summary).toContain(t);
     expect(summary).not.toContain("▼");
     for (const t of ["Últimos ajustes", "+25", "compensação de teste", "a pessoa vê"]) expect(rest).toContain(t);
-    for (const t of ["Ajustar créditos", "Registrar pagamento", "Aplicar plano", "Suspender"]) {
+    for (const t of ["Ajustar créditos", "Registrar pagamento", "Aplicar plano", "Suspender", "Retirar plano agora"]) {
       expect(rest).toContain(t);
       expect(summary).not.toContain(t);
     }

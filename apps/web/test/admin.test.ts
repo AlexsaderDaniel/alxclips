@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { getBalance, grant } from "@alx/credits";
+import { getBalance, grant, planState } from "@alx/credits";
 import { subscribe, syncSubscription } from "@alx/billing";
 import { usersWithBalance } from "@alx/admin";
 import { input, row, setup, T, trialUser } from "../../../packages/billing/test/helpers";
@@ -66,6 +66,51 @@ describe("planos", () => {
     for (const planId of ["business", "teste", "nada", "cancelar", 5]) {
       expect((await handlePlan(await as(admin, "admin", { userId: u, planId }), d())).status).toBe(422);
     }
+  });
+});
+
+describe("retirar o plano na hora", () => {
+  const remove = async (admin: string, userId: string, extra: object = {}) => handlePlan(await as(admin, "admin", { userId, planId: "retirar" }), { ...d(), ...extra });
+
+  it("plano pago acaba na hora, zera os créditos do plano e fica registrado; na própria conta não", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const u = await seedUser(pool);
+    await handlePlan(await as(admin, "admin", { userId: u, planId: "starter" }), d());
+    expect((await remove(admin, u)).status).toBe(200);
+    expect((await planState(pool, u))!).toMatchObject({ planId: "starter", ended: true, notStarted: false });
+    expect(await getBalance(pool, u)).toBe(0);
+    expect((await pool.query("SELECT count(*)::int n FROM audit_log WHERE action = 'user_plan' AND data->>'planId' = 'retirar'")).rows[0].n).toBe(1);
+    expect((await remove(admin, admin)).status).toBe(422);
+    expect((await planState(pool, admin))!.ended).toBe(false);
+  });
+
+  it("conta antiga vira teste encerrado, e teste sem começar não começa mais ao conectar a Twitch", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const old = await seedUser(pool);
+    const fresh = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = 'teste', plan_started_at = NULL, plan_ends_at = now() WHERE id = $1", [fresh]);
+    for (const u of [old, fresh]) {
+      expect((await remove(admin, u)).status).toBe(200);
+      expect((await planState(pool, u))!).toMatchObject({ planId: "teste", kind: "trial", ended: true, notStarted: false });
+    }
+  });
+
+  it("com assinatura: cancela no Mercado Pago antes, e a consulta depois não devolve o plano", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const w = setup(pool);
+    const u = await trialUser(pool);
+    const r = await subscribe(w.d, input(u, "pro"));
+    if (!r.ok) throw new Error(r.reason);
+    const mpId = (await row(pool, r.id)).mp_id as string;
+    w.mp.charge(mpId, "approved", T);
+    await syncSubscription(w.d, r.id);
+    expect((await remove(admin, u)).status).toBe(502); // sem as chaves do Mercado Pago nada muda
+    expect((await planState(pool, u, T))!.ended).toBe(false);
+    expect((await remove(admin, u, { billing: w.d })).status).toBe(200);
+    expect((await row(pool, r.id)).status).toBe("cancelled");
+    await syncSubscription(w.d, r.id);
+    expect((await planState(pool, u, new Date()))!).toMatchObject({ planId: "pro", ended: true, paidUntil: null });
+    expect((await pool.query("SELECT subscription_id FROM users WHERE id = $1", [u])).rows[0].subscription_id).toBeNull();
   });
 });
 
