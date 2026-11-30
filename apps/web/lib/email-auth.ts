@@ -7,7 +7,7 @@ import { guard, json, readJson } from "./http";
 import { linkEmail, mailer, type Send } from "./mail";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
 import { clientIp } from "./rate-limit";
-import { cookieHeader, sealSession, SESSION_COOKIE, SESSION_TTL_SEC, type Session } from "./session";
+import { cookieHeader, requireUser, sealSession, SESSION_COOKIE, SESSION_TTL_SEC, type Session } from "./session";
 import { TERMS_VERSION } from "./terms";
 
 export type EmailAuthDeps = { pool: Pool; cfg: WebConfig; fetchFn?: typeof fetch; now?: () => number; send?: Send };
@@ -46,6 +46,24 @@ async function signedIn(d: EmailAuthDeps, s: Session): Promise<Response> {
   return res;
 }
 
+/** Cria o link de uma hora para o e-mail (os anteriores deixam de valer) e manda. */
+async function sendLink(d: EmailAuthDeps, c: Ctx, to: string): Promise<Response> {
+  const hour = 60 * MIN;
+  const token = randomBytes(32).toString("base64url");
+  await d.pool.query("DELETE FROM auth_tokens WHERE email = $1 OR expires_at < $2", [to, new Date(c.now.getTime() - 24 * hour)]);
+  await d.pool.query("INSERT INTO auth_tokens (token_hash, email, expires_at) VALUES ($1,$2,$3)", [hashToken(token), to, new Date(c.now.getTime() + LINK_TTL_MS)]);
+  // a origem vem da configuração, nunca do cabeçalho Host do pedido
+  const link = `${new URL(d.cfg.redirectUri).origin}/senha?token=${token}`;
+  try {
+    const m = linkEmail(link);
+    await (d.send ?? mailer(c.email))(to, m.subject, m.text, m.html);
+  } catch (err) {
+    console.error(err);
+    return json(502, { error: "Não consegui enviar o e-mail agora. Tente de novo em instantes." });
+  }
+  return json(200, { message: SENT });
+}
+
 /** "Criar conta" e "Esqueci a senha": manda o link. A resposta é a mesma com ou sem conta. */
 export function handleLink(req: Request, d: EmailAuthDeps): Promise<Response> {
   return route(req, d, async (c) => {
@@ -56,19 +74,18 @@ export function handleLink(req: Request, d: EmailAuthDeps): Promise<Response> {
     if (!(await reserve(d.pool, [{ key: `link:ip:${c.ip}`, max: 5, windowMs: hour }, { key: `link:email:${to}`, max: 3, windowMs: hour }], c.now))) {
       return json(429, { error: "Muitos pedidos. Tente de novo mais tarde." });
     }
-    const token = randomBytes(32).toString("base64url");
-    await d.pool.query("DELETE FROM auth_tokens WHERE email = $1 OR expires_at < $2", [to, new Date(c.now.getTime() - 24 * hour)]);
-    await d.pool.query("INSERT INTO auth_tokens (token_hash, email, expires_at) VALUES ($1,$2,$3)", [hashToken(token), to, new Date(c.now.getTime() + LINK_TTL_MS)]);
-    // a origem vem da configuração, nunca do cabeçalho Host do pedido
-    const link = `${new URL(d.cfg.redirectUri).origin}/senha?token=${token}`;
-    try {
-      const m = linkEmail(link);
-      await (d.send ?? mailer(c.email))(to, m.subject, m.text, m.html);
-    } catch (err) {
-      console.error(err);
-      return json(502, { error: "Não consegui enviar o e-mail agora. Tente de novo em instantes." });
-    }
-    return json(200, { message: SENT });
+    return sendLink(d, c, to);
+  });
+}
+
+/** Trocar a senha de dentro da conta: já está logado, então sem captcha; o teto por e-mail é o mesmo. */
+export function handlePasswordLink(req: Request, d: EmailAuthDeps): Promise<Response> {
+  return route(req, d, async (c) => {
+    const s = await requireUser(req, { pool: d.pool, secret: d.cfg.sessionSecret });
+    const to = (await d.pool.query("SELECT lower(email) AS email FROM users WHERE id = $1", [s.userId])).rows[0]?.email as string | null;
+    if (!to) return json(409, { error: "Sua conta não tem e-mail: ela entra pela Twitch." });
+    if (!(await reserve(d.pool, [{ key: `link:email:${to}`, max: 3, windowMs: 60 * MIN }], c.now))) return json(429, { error: "Muitos pedidos. Tente de novo mais tarde." });
+    return sendLink(d, c, to);
   });
 }
 

@@ -12,7 +12,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: "Quais dados guardamos",
     items: [
-      "Da sua conta: o seu e-mail, o nome que você escolher, a sua senha (guardada só embaralhada, de um jeito que não dá para ler) e a data e a versão dos termos que você aceitou.",
+      "Da sua conta: o seu e-mail, o nome que você escolher, a sua senha (guardada só embaralhada, de um jeito que não dá para ler) e a data e a versão dos termos que você aceitou. Também a foto de perfil, se você escolher uma (enviada por você ou copiada da sua Twitch); no site ela aparece só para você.",
       "Da Twitch, quando você a conecta: o número e o nome de usuário, as chaves de acesso que a Twitch entrega, guardadas criptografadas, e a data de criação da conta, conferida na hora e não guardada. Não recebemos a sua senha da Twitch.",
       "Dos monitores: o canal acompanhado, a foto do canal, os horários e os ajustes que você escolheu.",
       "Do chat: contamos mensagens, pessoas diferentes falando, risadas e emotes. Os nomes são lidos só para essa contagem e não guardamos o texto das mensagens.",
@@ -41,6 +41,7 @@ const SECTIONS: LegalSection[] = [
       "Quando um plano pago termina, todos os cortes, projetos, arquivos enviados e vídeos exportados da conta são apagados 3 dias depois do fim do plano, a menos que você assine de novo antes.",
       "Junto com o corte apagamos a cópia em qualidade menor, a miniatura e os arquivos que você enviou para o projeto dele. Os registros do corte (data, canal, nota e transcrição) continuam no banco de dados.",
       "Projetos criados em branco (com os arquivos enviados para eles) ficam guardados até você excluir, pedir a exclusão ou um plano pago terminar (item acima); os dados da conta, até você pedir a exclusão. Algumas exclusões só podem ser feitas por pedido.",
+      "A foto de perfil fica guardada até você trocar ou remover, ou até a conta ser excluída.",
       "O login dura até 14 dias; depois é preciso entrar de novo.",
       "Os registros de assinatura e de pagamento continuam guardados depois do cancelamento, pelo tempo que a lei exigir.",
       "Fazemos todo dia uma cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor. Uma cópia vai também para o computador do responsável e, protegida por senha, para o Google Drive, pelo mesmo prazo (um arquivo apagado ainda pode ficar até 30 dias na lixeira do Google). Um dado excluído pode continuar nessas cópias até elas vencerem.",

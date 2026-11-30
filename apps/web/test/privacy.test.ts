@@ -39,6 +39,10 @@ describe("política de privacidade (/privacidade)", () => {
     }
   });
 
+  it("conta a foto de perfil: de onde vem, quem vê e até quando fica", () => {
+    for (const t of ["foto de perfil, se você escolher uma", "enviada por você ou copiada da sua Twitch", "aparece só para você", "até você trocar ou remover"]) expect(html()).toContain(t);
+  });
+
   it("a página inicial leva até ela", () => {
     expect(renderToStaticMarkup(createElement(Landing))).toContain('href="/privacidade"');
   });

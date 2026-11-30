@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { FILES_AFTER_END_DAYS, getBalance, planState } from "@alx/credits";
 import { guard, json } from "./http";
+import { avatarUrl } from "./profile";
 import { requireUser } from "./session";
 
 /** Dados da conta para o topo e a barra lateral: saldo, plano, uso do mês e cortes aguardando revisão. */
@@ -9,7 +10,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
     const s = await requireUser(req, d);
     const u = (
       await d.pool.query(
-        `SELECT u.twitch_login, u.display_name, u.role, p.max_auto_cuts_per_hour FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
+        `SELECT u.twitch_login, u.display_name, u.avatar_key, u.role, p.max_auto_cuts_per_hour FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
         [s.userId],
       )
     ).rows[0];
@@ -35,6 +36,7 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
     return json(200, {
       login: u.display_name ?? u.twitch_login,
       twitch: u.twitch_login,
+      avatar: avatarUrl(u.avatar_key),
       role: u.role,
       credits: await getBalance(d.pool, s.userId),
       plan: {

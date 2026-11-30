@@ -5,12 +5,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Logo } from "./ui/logo";
+import { Avatar } from "./ui/avatar";
 import { ICON } from "./ui/icons";
 
 export type Me = {
   login: string;
   /** Nulo = conta por e-mail que ainda não conectou a Twitch. */
   twitch: string | null;
+  /** Endereço da foto de perfil; nulo = iniciais. */
+  avatar: string | null;
   role: "user" | "admin";
   credits: number;
   plan: {
@@ -55,6 +58,7 @@ function pageTitle(path: string, admin: boolean): string {
   if (path.startsWith("/app/ia")) return "Vídeo IA";
   if (path.startsWith("/app/creditos")) return "Créditos";
   if (path.startsWith("/app/planos")) return "Planos";
+  if (path.startsWith("/app/conta")) return "Minha conta";
   return "Monitores";
 }
 
@@ -153,16 +157,21 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
             {me ? me.credits : "…"} <span className="font-medium text-text-2">créditos</span>
           </Link>
           <div ref={menuBox} className="relative">
-          <button onClick={() => setMenu((v) => !v)} aria-label="Menu da conta" aria-expanded={menu} aria-haspopup="menu"
-            className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[linear-gradient(140deg,#4067ff,#16246e)] text-[13px] font-extrabold text-white">
-            {(me?.login ?? "??").slice(0, 2).toUpperCase()}
+          <button onClick={() => setMenu((v) => !v)} aria-label="Menu da conta" aria-expanded={menu} aria-haspopup="menu" className="flex rounded-full">
+            <Avatar name={me?.login} url={me?.avatar} className="h-[34px] w-[34px] text-[13px]" />
           </button>
           {menu && (
-            <div role="menu" className="absolute right-0 top-[44px] w-[220px] animate-alx-up rounded-xl border border-line-2 bg-surface-2 p-1.5 shadow-popover">
-              <div className="mb-1 border-b border-line px-2.5 pb-2.5 pt-2">
-                <div className="truncate font-bold">{me?.login}</div>
-                <div className="text-xs text-text-3">{me?.twitch ? `Twitch: ${me.twitch}` : "Twitch não conectada"} · plano {me?.plan.name}</div>
+            <div role="menu" className="absolute right-0 top-[44px] w-[260px] animate-alx-up rounded-xl border border-line-2 bg-surface-2 p-1.5 shadow-popover">
+              <div className="mb-1 flex items-center gap-3 border-b border-line px-2.5 pb-2.5 pt-2">
+                <Avatar name={me?.login} url={me?.avatar} className="h-11 w-11 text-[15px]" />
+                <div className="min-w-0">
+                  <div className="truncate font-bold">{me?.login}</div>
+                  <div className="text-xs text-text-3">{me?.twitch ? `Twitch: ${me.twitch}` : "Twitch não conectada"} · plano {me?.plan.name}</div>
+                </div>
               </div>
+              {[["/app/conta", "Perfil"], ["/app/conta?aba=configuracoes", "Configurações"]].map(([href, label]) => (
+                <Link key={href} href={href!} onClick={() => setMenu(false)} className="block rounded-lg px-2.5 py-2 text-text hover:bg-surface-3 hover:text-text">{label}</Link>
+              ))}
               {me?.role === "admin" && <Link href="/admin/financeiro" onClick={() => setMenu(false)} className="block rounded-lg px-2.5 py-2 text-text hover:bg-surface-3 hover:text-text">Painel admin</Link>}
               <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.push("/"); router.refresh(); }}
                 className="block w-full rounded-lg px-2.5 py-2 text-left text-[#ff8f8f] hover:bg-surface-3">Sair</button>
