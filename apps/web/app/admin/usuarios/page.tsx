@@ -30,25 +30,29 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
       </form>
       {rows.length === 0 && <Card className="py-10 text-center text-text-2">{q ? "Ninguém encontrado com essa busca." : "Nenhum usuário ainda."}</Card>}
       {rows.map((u) => (
-        <Card key={u.userId} className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[200px] flex-1">
-              <div className="flex items-center gap-2"><b className="text-base">{u.label}</b>{u.email && <span className="text-xs text-text-3">{u.email}</span>}{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</div>
-              <div className="mt-0.5 text-xs text-text-3">Plano {u.plan}{u.planEndsAt && ` (até ${new Date(u.planEndsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})`} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"}{u.subscription && ` · Mercado Pago: ${u.subscription === "active" ? "assinatura ativa" : "pagamento em processamento"}`} · <span className="font-mono">{u.userId}</span></div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[13px] text-text-2">
-                <span>Custo (est.) <b className="text-text">{formatBrl(microUsdToBrlMinor(u.costMicroUsd))}</b></span>
-                <span>Receita <b className="text-text">{formatBrl(u.revenueMinor)}</b></span>
-                <Chip tone={u.marginMinor < 0 ? "bad" : u.marginMinor > 0 ? "good" : "neutral"}>Margem {formatBrl(u.marginMinor)}{u.marginMinor < 0 ? " · prejuízo" : ""}</Chip>
-              </div>
+        <Card key={u.userId} className="px-0! py-0!">
+          {/* abre e fecha pelo próprio navegador; continua aberto depois de aplicar uma ação */}
+          <details className="group">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 rounded-card px-[22px] py-5 hover:bg-white/[.03] [&::-webkit-details-marker]:hidden">
+              <span className="block min-w-[200px] flex-1">
+                <span className="flex items-center gap-2"><b className="text-base">{u.label}</b>{u.email && <span className="text-xs text-text-3">{u.email}</span>}{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</span>
+                <span className="mt-0.5 block text-xs text-text-3">Plano {u.plan}{u.planEndsAt && ` (até ${new Date(u.planEndsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})`} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"}{u.subscription && ` · Mercado Pago: ${u.subscription === "active" ? "assinatura ativa" : "pagamento em processamento"}`} · <span className="font-mono">{u.userId}</span></span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[13px] text-text-2">
+                  <span>Custo (est.) <b className="text-text">{formatBrl(microUsdToBrlMinor(u.costMicroUsd))}</b></span>
+                  <span>Receita <b className="text-text">{formatBrl(u.revenueMinor)}</b></span>
+                  <Chip tone={u.marginMinor < 0 ? "bad" : u.marginMinor > 0 ? "good" : "neutral"}>Margem {formatBrl(u.marginMinor)}{u.marginMinor < 0 ? " · prejuízo" : ""}</Chip>
+                </span>
+              </span>
+              <span className="block text-right"><span className="block font-display text-[30px] font-extrabold leading-none">{u.balance}</span><span className="block text-xs text-text-3">créditos</span></span>
+              <span aria-hidden="true" className="text-text-3 transition-transform group-open:rotate-180">▼</span>
+            </summary>
+            <div className="mx-[22px] flex flex-col gap-3 border-t border-line pb-5 pt-4">
+              <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste", placeholder: "ex.: compensação" }]} />
+              <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor (R$)", type: "brl", placeholder: "29,90" }]} />
+              <JsonForm endpoint="/api/admin/plan" submit="Aplicar plano" hidden={{ userId: u.userId }} fields={[{ name: "planId", label: "Plano", type: "select", options: PLAN_OPTIONS }]} />
+              <JsonForm endpoint="/api/admin/suspend" submit={u.status === "suspended" ? "Reativar" : "Suspender"} danger={u.status !== "suspended"} hidden={{ userId: u.userId, suspended: u.status !== "suspended" }} fields={[]} />
             </div>
-            <div className="text-right"><div className="font-display text-[30px] font-extrabold leading-none">{u.balance}</div><div className="text-xs text-text-3">créditos</div></div>
-          </div>
-          <div className="flex flex-col gap-3 border-t border-line pt-4">
-            <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste", placeholder: "ex.: compensação" }]} />
-            <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor (R$)", type: "brl", placeholder: "29,90" }]} />
-            <JsonForm endpoint="/api/admin/plan" submit="Aplicar plano" hidden={{ userId: u.userId }} fields={[{ name: "planId", label: "Plano", type: "select", options: PLAN_OPTIONS }]} />
-            <JsonForm endpoint="/api/admin/suspend" submit={u.status === "suspended" ? "Reativar" : "Suspender"} danger={u.status !== "suspended"} hidden={{ userId: u.userId, suspended: u.status !== "suspended" }} fields={[]} />
-          </div>
+          </details>
         </Card>
       ))}
     </AdminPage>

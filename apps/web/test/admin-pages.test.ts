@@ -47,6 +47,17 @@ describe("telas unidas do admin", () => {
     for (const t of ["Gravador das lives", "Banco de dados", "Armazenamento dos vídeos", "Cópia de segurança", "nenhuma live está sendo gravada", "precisam de atenção"]) expect(html).toContain(t);
   });
 
+  it("cada pessoa começa recolhida: o resumo aparece e as ações abrem ao clicar", async () => {
+    const html = render("usuarios", await Usuarios({ searchParams: Promise.resolve({}) }));
+    expect(html).toMatch(/<details(?![^>]*\sopen)[^>]*>/);
+    const [, summary = "", rest = ""] = html.match(/<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/) ?? [];
+    for (const t of ["Pessoa Teste", "Margem R$ 0,00", "créditos"]) expect(summary).toContain(t);
+    for (const t of ["Ajustar créditos", "Registrar pagamento", "Aplicar plano", "Suspender"]) {
+      expect(rest).toContain(t);
+      expect(summary).not.toContain(t);
+    }
+  });
+
   it("Usuários mostra a margem, busca e os planos à venda (sem o que está em breve)", async () => {
     const html = render("usuarios", await Usuarios({ searchParams: Promise.resolve({}) }));
     for (const t of ["Pessoa Teste", "Margem R$ 0,00", 'type="search"', ">Starter<", ">Studio<", "Beta (conta antiga)"]) expect(html).toContain(t);
