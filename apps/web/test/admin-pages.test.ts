@@ -23,6 +23,7 @@ beforeAll(async () => {
   const m = (await pool.query("INSERT INTO monitors (user_id, channel_id, channel_login, capture_mode, profile_id, status, error_message) VALUES ($1,'1','canal_quebrado','buffer',$2,'error','falhou 10 vezes seguidas') RETURNING id", [u, prof])).rows[0].id;
   await pool.query("INSERT INTO moments (monitor_id, start_ts, end_ts, peak_ts, score, reason, source, state) VALUES ($1, now() - interval '12 min', now() - interval '10 min', now() - interval '11 min', 0.5, 'chat_spike', 'buffer', 'expired')", [m]);
   await pool.query("INSERT INTO cost_limits (scope, user_id, period, limit_micro_usd, action) VALUES ('user',$1,'day',1000000,'alert')", [u]);
+  await pool.query("INSERT INTO audit_log (action, target_type, target_id, data) VALUES ('credits_adjust','user',$1,$2)", [u, JSON.stringify({ amount: 25, note: "compensação de teste" })]);
   await pool.query("INSERT INTO audit_log (action, target_type, target_id, data) VALUES ('cost_alert','cost_limit','x:day', $1)", [JSON.stringify({ scope: "user", period: "day", limitMicroUsd: 1_000_000, spentMicroUsd: 2_500_000, userId: u })]);
 });
 afterAll(async () => {
@@ -53,6 +54,7 @@ describe("telas unidas do admin", () => {
     const [, summary = "", rest = ""] = html.match(/<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/) ?? [];
     for (const t of ["Pessoa Teste", "Margem R$ 0,00", "créditos", "lucide-chevron-down"]) expect(summary).toContain(t);
     expect(summary).not.toContain("▼");
+    for (const t of ["Últimos ajustes", "+25", "compensação de teste", "a pessoa vê"]) expect(rest).toContain(t);
     for (const t of ["Ajustar créditos", "Registrar pagamento", "Aplicar plano", "Suspender"]) {
       expect(rest).toContain(t);
       expect(summary).not.toContain(t);

@@ -11,7 +11,9 @@ export async function usersWithBalance(db: Queryable, o: { month?: string; q?: s
       `SELECT u.id, u.twitch_login, COALESCE(u.display_name, '@' || u.twitch_login) AS label, u.email, u.role, u.status, u.plan_id, u.plan_ends_at, u.created_at,
               COALESCE((SELECT SUM(delta) FROM credit_ledger c WHERE c.user_id = u.id),0)::int AS balance,
               (SELECT count(*)::int FROM monitors m WHERE m.user_id = u.id AND m.status IN ('pending','waiting_live','running','paused')) AS active_monitors,
-              (SELECT s.status FROM subscriptions s WHERE s.user_id = u.id AND s.status <> 'cancelled' ORDER BY s.status = 'active' DESC LIMIT 1) AS subscription
+              (SELECT s.status FROM subscriptions s WHERE s.user_id = u.id AND s.status <> 'cancelled' ORDER BY s.status = 'active' DESC LIMIT 1) AS subscription,
+              (SELECT COALESCE(json_agg(json_build_object('id', x.id, 'at', x.created_at, 'amount', (x.data->>'amount')::int, 'note', x.data->>'note') ORDER BY x.id DESC), '[]')
+               FROM (SELECT id, created_at, data FROM audit_log WHERE action = 'credits_adjust' AND target_id = u.id::text ORDER BY id DESC LIMIT 5) x) AS adjustments
        FROM users u
        WHERE $1::text IS NULL OR position(lower($1) in lower(concat_ws(' ', u.display_name, u.twitch_login, u.email))) > 0
        ORDER BY u.created_at DESC LIMIT 500`,
@@ -26,6 +28,8 @@ export async function usersWithBalance(db: Queryable, o: { month?: string; q?: s
         userId: r.id as string, login: r.twitch_login as string | null, label: r.label as string, email: r.email as string | null, role: r.role as string, status: r.status as string,
         plan: r.plan_id as string, planEndsAt: r.plan_ends_at ? new Date(r.plan_ends_at).toISOString() : null, balance: r.balance as number, activeMonitors: r.active_monitors as number,
         subscription: r.subscription as "creating" | "pending" | "active" | null,
+        /** Os 5 últimos ajustes de créditos feitos pelo admin. */
+        adjustments: r.adjustments as { id: number; at: string; amount: number; note: string }[],
         costMicroUsd: u?.costMicroUsd ?? 0, revenueMinor: u?.revenueMinor ?? 0, marginMinor: u?.marginMinor ?? 0,
       };
     })

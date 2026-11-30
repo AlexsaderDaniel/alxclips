@@ -8,6 +8,7 @@ import { subscribe, syncSubscription } from "@alx/billing";
 import { usersWithBalance } from "@alx/admin";
 import { input, row, setup, T, trialUser } from "../../../packages/billing/test/helpers";
 import { handleCreateLimit, handleCreateRecurringCost, handleCredits, handleDeleteLimit, handleDeleteRecurringCost, handleUpdateRecurringCost,handlePayment, handlePlan, handleReleasePause, handleSuspend } from "../lib/admin";
+import { handleLedger } from "../lib/account";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
 const SECRET = "s".repeat(40);
@@ -89,6 +90,27 @@ describe("créditos", () => {
     expect(await getBalance(pool, u)).toBe(6);
     expect((await handleCredits(await as(admin, "admin", { userId: u, amount: -99, note: "x" }), d())).status).toBe(422);
     expect(await getBalance(pool, u)).toBe(6);
+  });
+
+  it("o motivo aparece no extrato de quem foi ajustado e na lista do admin, só para essa pessoa", async () => {
+    const admin = await seedUser(pool, { role: "admin" });
+    const [u, other] = [await seedUser(pool), await seedUser(pool)];
+    for (const [userId, amount, note] of [[u, 50, "bônus de boas-vindas"], [u, 50, "segundo bônus igual"], [u, -4, "correção"], [other, 7, "de outra pessoa"]] as const) {
+      expect((await handleCredits(await as(admin, "admin", { userId, amount, note }), d())).status).toBe(200);
+    }
+    const ledger = async (id: string) => ((await (await handleLedger(await as(id, "user", {}), d())).json()) as { entries: { delta: number; note: string | null }[] }).entries.map((e) => [e.delta, e.note]);
+    expect(await ledger(u)).toEqual([[-4, "correção"], [50, "segundo bônus igual"], [50, "bônus de boas-vindas"]]);
+    const row = (await usersWithBalance(pool)).find((x) => x.userId === u)!;
+    expect(row.adjustments.map((a) => [a.amount, a.note])).toEqual([[-4, "correção"], [50, "segundo bônus igual"], [50, "bônus de boas-vindas"]]);
+  });
+
+  it("ajuste feito antes de o extrato ligar o motivo ainda o mostra; outros lançamentos não ganham motivo", async () => {
+    const u = await seedUser(pool);
+    await grant(pool, u, 10, "admin_grant", `velho:${u}`);
+    await pool.query("INSERT INTO audit_log (action, target_type, target_id, data) VALUES ('credits_adjust','user',$1,$2)", [u, JSON.stringify({ amount: 10, note: "ajuste antigo" })]);
+    await grant(pool, u, 3, "plan_grant", `plano:${u}`);
+    const body = (await (await handleLedger(await as(u, "user", {}), d())).json()) as { entries: { delta: number; note: string | null }[] };
+    expect(body.entries.map((e) => [e.delta, e.note])).toEqual([[3, null], [10, "ajuste antigo"]]);
   });
 
   it("valor inválido, usuário inexistente ou sem nota => 422/404", async () => {

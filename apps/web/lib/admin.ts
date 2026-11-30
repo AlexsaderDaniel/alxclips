@@ -68,7 +68,8 @@ export function handleCredits(req: Request, d: AdminDeps): Promise<Response> {
       if (err instanceof InsufficientCreditsError) return bad("O desconto é maior que o saldo do usuário.");
       throw err;
     }
-    await audit(d.pool, admin.userId, "credits_adjust", "user", userId, { amount: b.amount, note: b.note.trim() });
+    // a chave liga o motivo ao lançamento no extrato da pessoa
+    await audit(d.pool, admin.userId, "credits_adjust", "user", userId, { amount: b.amount, note: b.note.trim(), key });
     return json(200, { ok: true });
   });
 }

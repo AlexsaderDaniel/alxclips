@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 
-type Entry = { id: number; at: number; delta: number; reason: string; ref: string | null; balance: number };
+type Entry = { id: number; at: number; delta: number; reason: string; ref: string | null; note: string | null; balance: number };
 type Ledger = {
   balance: number;
   plan: { name: string; kind: "legacy" | "trial" | "paid"; includedHours: number; storageGb: number };
@@ -93,7 +93,7 @@ export function CreditosPanel() {
                   <td className="px-6 py-[13px] text-[13px] text-text-2">{when(e.at)}</td>
                   <td className="py-[13px]">
                     <div className="font-semibold">{TITLE[e.reason] ?? e.reason}</div>
-                    {e.ref && <div className="text-[12.5px] text-text-3">{e.ref}</div>}
+                    {(e.ref || e.note) && <div className="break-words pr-4 text-[12.5px] text-text-3">{e.ref ?? e.note}</div>}
                   </td>
                   <td className={cn("py-[13px] text-right font-bold", e.delta > 0 ? "text-success-text" : "text-text")}>{e.delta > 0 ? "+" : "−"}{Math.abs(e.delta)}</td>
                   <td className="py-[13px] pr-6 text-right text-text-2">{pt(e.balance)}</td>

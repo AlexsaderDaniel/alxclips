@@ -68,14 +68,21 @@ export function handleLedger(req: Request, d: Deps): Promise<Response> {
                 CASE l.ref_type
                   WHEN 'export' THEN (SELECT p.title FROM exports e JOIN projects p ON p.id = e.project_id WHERE e.id = l.ref_id)
                   WHEN 'monitor' THEN (SELECT '@' || m.channel_login FROM monitors m WHERE m.id = l.ref_id)
-                END AS ref
+                END AS ref,
+                -- o motivo escrito pelo admin; os ajustes antigos, sem a chave, são achados por valor e horário
+                CASE WHEN l.reason IN ('admin_grant','adjustment') THEN (
+                  SELECT a.data->>'note' FROM audit_log a
+                  WHERE a.action = 'credits_adjust' AND a.target_id = l.user_id::text
+                    AND (a.data->>'key' = l.idempotency_key
+                      OR (a.data->>'key' IS NULL AND (a.data->>'amount')::int = l.delta AND abs(extract(epoch FROM a.created_at - l.created_at)) < 10))
+                  ORDER BY a.id LIMIT 1) END AS note
          FROM credit_ledger l WHERE l.user_id = $1 ORDER BY l.created_at DESC, l.id DESC LIMIT 100`,
         [s.userId],
       )
     ).rows;
     let running = balance;
     const entries = rows.map((r) => {
-      const e = { id: Number(r.id), at: Number(r.at), delta: r.delta as number, reason: r.reason as string, ref: (r.ref as string | null) ?? null, balance: running };
+      const e = { id: Number(r.id), at: Number(r.at), delta: r.delta as number, reason: r.reason as string, ref: (r.ref as string | null) ?? null, note: (r.note as string | null) ?? null, balance: running };
       running -= e.delta;
       return e;
     });

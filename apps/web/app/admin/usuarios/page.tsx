@@ -50,10 +50,24 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
               </span>
             </summary>
             <div className="mx-[22px] flex flex-col gap-3 border-t border-line pb-5 pt-4">
-              <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste", placeholder: "ex.: compensação" }]} />
+              <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste (a pessoa vê)", placeholder: "ex.: compensação" }]} />
               <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor (R$)", type: "brl", placeholder: "29,90" }]} />
               <JsonForm endpoint="/api/admin/plan" submit="Aplicar plano" hidden={{ userId: u.userId }} fields={[{ name: "planId", label: "Plano", type: "select", options: PLAN_OPTIONS }]} />
               <JsonForm endpoint="/api/admin/suspend" submit={u.status === "suspended" ? "Reativar" : "Suspender"} danger={u.status !== "suspended"} hidden={{ userId: u.userId, suspended: u.status !== "suspended" }} fields={[]} />
+              {u.adjustments.length > 0 && (
+                <div className="border-t border-line pt-3">
+                  <div className="mb-1.5 text-xs font-semibold text-text-2">Últimos ajustes de créditos</div>
+                  <ul className="space-y-1 text-[13px]">
+                    {u.adjustments.map((a) => (
+                      <li key={a.id} className="flex gap-3">
+                        <span className="flex-none text-text-3">{new Date(a.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "")}</span>
+                        <b className={a.amount > 0 ? "w-14 flex-none text-right text-success-text" : "w-14 flex-none text-right text-danger-text"}>{a.amount > 0 ? "+" : "−"}{Math.abs(a.amount)}</b>
+                        <span className="min-w-0 break-words text-text-2">{a.note}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </details>
         </Card>
