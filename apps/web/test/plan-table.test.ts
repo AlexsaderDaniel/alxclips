@@ -44,9 +44,10 @@ describe("tabela de planos das telas", () => {
     expect(html).toContain("Clipador");
   });
 
-  it("mostra os preços e marca o Business como em breve", () => {
+  it("mostra os preços, com o Business já à venda", () => {
     const html = renderToStaticMarkup(createElement(PlanCards, { current: "pro" }));
-    for (const t of ["29,90", "69,90", "119,90", "199,90", "849,90", "Em breve", "Seu plano"]) expect(html).toContain(t);
+    for (const t of ["29,90", "69,90", "119,90", "199,90", "849,90", "Seu plano"]) expect(html).toContain(t);
+    expect(html).not.toContain("Em breve");
     expect(html).not.toContain("23,90"); // a promoção entra junto com o pagamento
   });
 });

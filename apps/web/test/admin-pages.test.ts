@@ -66,11 +66,11 @@ describe("telas unidas do admin", () => {
     expect(html.split(">Suspender<")[1]?.split(">Retirar plano agora<")[0]).not.toContain("</div>");
   });
 
-  it("Usuários mostra a margem, busca e os planos à venda (sem o que está em breve nem o Beta antigo)", async () => {
+  it("Usuários mostra a margem, busca e os planos à venda (com o Business, sem o Beta antigo)", async () => {
     const html = render("usuarios", await Usuarios({ searchParams: Promise.resolve({}) }));
     for (const t of ["Pessoa Teste", "Margem R$ 0,00", 'type="search"', ">Starter<", ">Studio<", ">Equipe<"]) expect(html).toContain(t);
     expect(html).not.toContain("Beta (conta antiga)");
-    expect(html).not.toContain(">Business<");
+    expect(html).toContain(">Business<");
     expect(render("vazio", await Usuarios({ searchParams: Promise.resolve({ q: "ninguem" }) }))).toContain("Ninguém encontrado");
   });
 });

@@ -87,6 +87,13 @@ describe("assinar", () => {
     }
   });
 
+  it("o Business está à venda pelo preço cheio, sem promoção de lançamento", async () => {
+    const { d } = setup(pool);
+    const u = await trialUser(pool);
+    expect(await subscribe({ ...d, promoUntil: "2099-12-31" }, input(u, "business"))).toMatchObject({ ok: true });
+    expect((await pool.query("SELECT plan_id, amount_minor, promo FROM subscriptions WHERE user_id = $1", [u])).rows).toEqual([{ plan_id: "business", amount_minor: 84990, promo: false }]);
+  });
+
   it("conta antiga ou suspensa não assina; plano que não se vende não vale", async () => {
     const { d, mp } = setup(pool);
     expect(await subscribe(d, input(await seedUser(pool), "pro"))).toEqual({ ok: false, reason: "not_allowed" });
@@ -94,7 +101,7 @@ describe("assinar", () => {
     await pool.query("UPDATE users SET status = 'suspended' WHERE id = $1", [suspended]);
     expect(await subscribe(d, input(suspended, "pro"))).toEqual({ ok: false, reason: "not_allowed" });
     const u = await trialUser(pool);
-    for (const plan of ["teste", "business", "beta", "nada"]) expect(await subscribe(d, input(u, plan))).toEqual({ ok: false, reason: "unavailable_plan" });
+    for (const plan of ["teste", "beta", "nada"]) expect(await subscribe(d, input(u, plan))).toEqual({ ok: false, reason: "unavailable_plan" });
     expect(mp.subs.size).toBe(0);
   });
 
@@ -134,7 +141,7 @@ describe("promoção de lançamento", () => {
     const { d, clock } = setup(pool, { promoUntil: "2026-12-10" });
     const u = await trialUser(pool);
     expect((await offers(d, u)).map((o) => [o.planId, o.priceMinor, o.promoPriceMinor])).toEqual([
-      ["starter", 2990, 2390], ["pro", 6990, 5590], ["editor", 11990, 9590], ["studio", 19990, 15990],
+      ["starter", 2990, 2390], ["pro", 6990, 5590], ["editor", 11990, 9590], ["studio", 19990, 15990], ["business", 84990, null],
     ]);
     clock.now = new Date("2026-12-11T02:59:00Z");
     expect((await offers(d, u))[0]!.promoPriceMinor).toBe(2390);

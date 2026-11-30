@@ -123,9 +123,15 @@ describe("assinatura", () => {
     expect((await planState(pool, u, days(32)))!.usedMinutes).toBe(10);
   });
 
-  it("não deixa dar o teste, o Business (em breve) nem plano que não existe; contas antigas não ganham créditos", async () => {
+  it("o admin pode dar o Business, com 18 canais e 12 gravando juntos", async () => {
     const u = await seedUser(pool);
-    for (const id of ["teste", "business", "xyz"]) expect(await setPlan(pool, u, id, T0)).toBe(false);
+    expect(await setPlan(pool, u, "business", T0)).toBe(true);
+    expect((await planState(pool, u, T0))!).toMatchObject({ planId: "business", maxChannels: 18, maxRecording: 12, storageGb: 15, ended: false });
+  });
+
+  it("não deixa dar o teste nem plano que não existe; contas antigas não ganham créditos", async () => {
+    const u = await seedUser(pool);
+    for (const id of ["teste", "xyz"]) expect(await setPlan(pool, u, id, T0)).toBe(false);
     await syncPlanCredits(pool, u, T0);
     expect(await getBalance(pool, u)).toBe(0);
     expect((await planState(pool, u, T0))!).toMatchObject({ planId: "beta", kind: "legacy", ended: false, cycle: null, maxRecording: null, maxFps: null });

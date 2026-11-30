@@ -63,7 +63,7 @@ describe("planos", () => {
   it("recusa plano indisponível e cancelamento de quem não assina", async () => {
     const admin = await seedUser(pool, { role: "admin" });
     const u = await seedUser(pool);
-    for (const planId of ["business", "teste", "nada", "cancelar", 5]) {
+    for (const planId of ["teste", "nada", "cancelar", 5]) {
       expect((await handlePlan(await as(admin, "admin", { userId: u, planId }), d())).status).toBe(422);
     }
   });

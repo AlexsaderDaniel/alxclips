@@ -66,7 +66,7 @@ describe("GET /api/subscriptions", () => {
     const w = world();
     const v = await view(w, await trialUser(pool));
     expect(v).toMatchObject({ enabled: true, publicKey: "chave-publica", siteKey: "site", allowed: true, current: null, processing: null, lastRejected: false });
-    expect(v.offers.map((o) => o.planId)).toEqual(["starter", "pro", "editor", "studio"]);
+    expect(v.offers.map((o) => o.planId)).toEqual(["starter", "pro", "editor", "studio", "business"]);
     expect(JSON.stringify(v)).not.toContain("segredo");
   });
 
@@ -134,7 +134,7 @@ describe("assinar", () => {
     w.captcha.ok = false;
     expect(await error(await send(w, u))).toEqual([422, "Confirme que você não é um robô."]);
     w.captcha.ok = true;
-    expect(await error(await send(w, u, { planId: "business" }))).toEqual([422, "Esse plano não está disponível."]);
+    expect(await error(await send(w, u, { planId: "teste", amountMinor: 1 }))).toEqual([422, "Esse plano não está disponível."]);
     expect(await error(await send(w, await seedUser(pool)))).toEqual([403, "Sua conta não pode assinar. Fale com a gente."]);
     w.mp.fail("create", 400);
     expect(await error(await send(w, u))).toEqual([422, "O cartão foi recusado. Confira os dados ou use outro."]);
