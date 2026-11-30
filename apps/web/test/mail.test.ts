@@ -36,4 +36,14 @@ describe("e-mail do link", () => {
     await send("ana@exemplo.com", m.subject, m.text, m.html);
     expect(body).toEqual({ from: "ALXclips <a@b.test>", to: ["ana@exemplo.com"], subject: m.subject, text: m.text, html: m.html });
   });
+
+  it("leva o anexo em base64 (o relatório do vigia)", async () => {
+    let body: { attachments?: unknown } = {};
+    const send = mailer({ siteKey: "", secretKey: "", from: "a@b.test", resendKey: "re_x" }, async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return new Response("{}");
+    });
+    await send("dono@exemplo.com", "aviso", "texto", undefined, [{ filename: "relatorio.md", content: "# ação" }]);
+    expect(body.attachments).toEqual([{ filename: "relatorio.md", content: Buffer.from("# ação", "utf8").toString("base64") }]);
+  });
 });

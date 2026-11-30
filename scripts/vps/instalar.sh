@@ -52,3 +52,5 @@ systemctl restart alx-web alx-worker alx-realtime
 
 # cópia diária do banco
 sh scripts/vps/agendar-backup.sh
+# vigia: confere tudo a cada 5 minutos e avisa o dono
+sh scripts/vps/agendar-vigia.sh

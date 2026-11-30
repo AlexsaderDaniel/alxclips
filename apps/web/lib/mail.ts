@@ -1,6 +1,7 @@
 import type { EmailConfig } from "./config";
 
-export type Send = (to: string, subject: string, text: string, html?: string) => Promise<void>;
+export type Attachment = { filename: string; content: string };
+export type Send = (to: string, subject: string, text: string, html?: string, attachments?: Attachment[]) => Promise<void>;
 
 /**
  * O e-mail de criar conta e de trocar a senha. HTML de e-mail: só tabelas e estilo na própria marca (os leitores
@@ -38,7 +39,7 @@ export function linkEmail(link: string): { subject: string; text: string; html: 
 
 /** E-mails pelo Resend; trocar de serviço é trocar só esta função. Sem chave (só no PC), o texto sai no terminal. */
 export function mailer(cfg: EmailConfig, fetchFn: typeof fetch = fetch): Send {
-  return async (to, subject, text, html) => {
+  return async (to, subject, text, html, attachments) => {
     if (!cfg.resendKey) {
       console.log(`[e-mail para ${to}] ${subject}\n${text}`);
       return;
@@ -46,7 +47,10 @@ export function mailer(cfg: EmailConfig, fetchFn: typeof fetch = fetch): Send {
     const res = await fetchFn("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${cfg.resendKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: cfg.from, to: [to], subject, text, html }),
+      body: JSON.stringify({
+        from: cfg.from, to: [to], subject, text, html,
+        attachments: attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.content, "utf8").toString("base64") })),
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) throw new Error(`Resend respondeu ${res.status}`);

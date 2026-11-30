@@ -8,7 +8,7 @@
     "paths": { "@/*": ["./*"] },
     "plugins": [{ "name": "next" }]
   },
-  "include": ["next-env.d.ts", "app", "lib", "test", "next.config.ts", ".next/types/**/*.ts"],
+  "include": ["next-env.d.ts", "app", "lib", "test", "scripts", "next.config.ts", ".next/types/**/*.ts"],
   "exclude": ["node_modules"]
 }
 
