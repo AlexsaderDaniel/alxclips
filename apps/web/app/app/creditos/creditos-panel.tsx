@@ -51,12 +51,13 @@ export function CreditosPanel() {
   if (!l) return <div className="mx-auto h-[300px] max-w-[1040px] animate-alx-shim px-10 pt-10" aria-busy />;
 
   return (
-    <div className="mx-auto flex max-w-[1040px] flex-col gap-[22px] px-10 pt-10">
-      <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-5">
-        <div className="rounded-panel border border-[#2a3050] bg-[linear-gradient(135deg,#14204a,#141416_70%)] px-[30px] py-7">
+    // a página ocupa a tela e não rola: com muitos lançamentos, só o extrato rola dentro da caixa
+    <div className="mx-auto flex h-[calc(100vh-80px)] min-h-[480px] max-w-[1040px] flex-col gap-4 px-10 pt-6">
+      <div className="grid flex-none grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-4">
+        <div className="rounded-panel border border-[#2a3050] bg-[linear-gradient(135deg,#14204a,#141416_70%)] px-6 py-5">
           <div className="text-[13px] font-semibold text-text-2">Saldo atual</div>
-          <div className="my-1.5 mb-[18px] flex items-baseline gap-3">
-            <span className="font-display text-[92px] font-extrabold leading-none tracking-[-0.04em]">{pt(l.balance)}</span>
+          <div className="my-1 mb-3 flex items-baseline gap-3">
+            <span className="font-display text-[56px] font-extrabold leading-none tracking-[-0.04em]">{pt(l.balance)}</span>
             <span className="text-xl text-text-2">créditos</span>
           </div>
           <div className="flex items-center gap-3.5 rounded-xl border border-accent/35 bg-accent/10 px-3.5 py-3 text-[13.5px] text-[#b8c8ff]">
@@ -64,7 +65,7 @@ export function CreditosPanel() {
             <Link href="/app/planos" className="rounded-[9px] bg-accent px-3 py-[7px] text-[13px] font-extrabold text-white hover:bg-accent-hover hover:text-white">Ver planos</Link>
           </div>
         </div>
-        <div className="flex flex-col gap-[18px] rounded-panel border border-line bg-surface px-[26px] py-6">
+        <div className="flex flex-col gap-3.5 rounded-panel border border-line bg-surface px-6 py-5">
           <div className="flex items-baseline justify-between">
             <div className="text-base font-bold">Uso do plano {l.plan.name}</div>
             <div className="text-[12.5px] text-text-3">{PERIOD[l.plan.kind].now}</div>
@@ -75,13 +76,14 @@ export function CreditosPanel() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-panel border border-line bg-surface">
-        <div className="border-b border-line px-6 py-[18px] text-base font-bold">Extrato</div>
+      <div className="flex min-h-0 flex-col overflow-hidden rounded-panel border border-line bg-surface">
+        <div className="flex-none border-b border-line px-6 py-3 text-base font-bold">Extrato</div>
         {l.entries.length === 0 ? (
           <div className="px-6 py-10 text-center text-text-2">Nenhum lançamento ainda. Créditos usados e recebidos aparecem aqui.</div>
         ) : (
+          <div className="min-h-0 overflow-auto" tabIndex={0} aria-label="Lançamentos do extrato">
           <table className="w-full border-collapse">
-            <thead>
+            <thead className="sticky top-0 bg-surface">
               <tr className="text-left text-xs font-semibold uppercase tracking-[.04em] text-text-3">
                 <th className="w-[170px] px-6 py-2.5 font-semibold">Data</th><th className="py-2.5 font-semibold">Lançamento</th>
                 <th className="w-[90px] py-2.5 text-right font-semibold">Valor</th><th className="w-[114px] py-2.5 pr-6 text-right font-semibold">Saldo</th>
@@ -101,6 +103,7 @@ export function CreditosPanel() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

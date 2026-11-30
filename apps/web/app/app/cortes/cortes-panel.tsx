@@ -416,7 +416,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const changed = s !== 0 || e !== dur;
 
   return (
-    <div className="-mb-[90px] grid h-[calc(100vh-56px)] grid-cols-[372px_minmax(0,1fr)]">
+    <div className="-mb-6 grid h-[calc(100vh-56px)] grid-cols-[372px_minmax(0,1fr)]">
       <section className="flex min-h-0 flex-col border-r border-line bg-bg-side" aria-label="Lista de cortes">
         <div className="flex flex-col gap-3 px-4 pt-4">
           <div role="tablist" aria-label="Estado dos cortes" className="flex gap-1 rounded-xl bg-surface-2 p-1">

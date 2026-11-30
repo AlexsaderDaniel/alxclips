@@ -34,23 +34,22 @@ export function PlanosView({ me, billing, error, onSubscribe, onCancel, onRefund
   const processing = on ? billing.processing : null;
   const canBuy = on && billing.allowed && !processing;
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-6 px-10 pb-12 pt-10">
-      <div>
-        <h1 className="mb-1.5 font-display text-4xl font-extrabold tracking-[-0.025em]">Planos</h1>
-        <div className="text-text-2">Veja o plano que você usa hoje.</div>
-      </div>
+    <div className="mx-auto flex max-w-[1100px] flex-col gap-4 px-10 pt-6">
+      <h1 className="font-display text-[28px] font-extrabold tracking-[-0.025em]">Planos</h1>
 
       {me && (
-        <div className="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-accent bg-[#141a30] px-[22px] py-6">
-          <div className="font-display text-3xl font-extrabold tracking-[-0.02em]">{me.plan.name}</div>
-          {/* com assinatura, quem conta a situação é o cartão dela (o fim guardado inclui a tolerância) */}
-          {(!current || me.plan.ended) && <div className="text-text-2">{status(me.plan)}</div>}
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-text-2">
-            <span><b className="text-text">{pt(me.usedHours)}</b> de {pt(me.plan.includedHours)} h monitoradas</span>
-            <span><b className="text-text">{pt(me.storageUsedGb)}</b> de {me.plan.storageGb} GB usados</span>
-            <span><b className="text-text">{pt(me.credits)}</b> créditos</span>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[16px] border-[1.5px] border-accent bg-[#141a30] px-[22px] py-4">
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-2xl font-extrabold tracking-[-0.02em]">{me.plan.name}</div>
+            {/* com assinatura, quem conta a situação é o cartão dela (o fim guardado inclui a tolerância) */}
+            {(!current || me.plan.ended) && <div className="text-[14px] text-text-2">{status(me.plan)}</div>}
+            <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-text-2">
+              <span><b className="text-text">{pt(me.usedHours)}</b> de {pt(me.plan.includedHours)} h monitoradas</span>
+              <span><b className="text-text">{pt(me.storageUsedGb)}</b> de {me.plan.storageGb} GB usados</span>
+              <span><b className="text-text">{pt(me.credits)}</b> créditos</span>
+            </div>
           </div>
-          <Link href="/app/creditos" className="w-fit rounded-[9px] bg-accent px-3 py-[7px] text-[13px] font-extrabold text-white hover:bg-accent-hover hover:text-white">Ver meus créditos</Link>
+          <Link href="/app/creditos" className="flex-none rounded-[9px] bg-accent px-3 py-[7px] text-[13px] font-extrabold text-white hover:bg-accent-hover hover:text-white">Ver meus créditos</Link>
         </div>
       )}
 
@@ -69,7 +68,7 @@ export function PlanosView({ me, billing, error, onSubscribe, onCancel, onRefund
         subscribed={current?.planId}
       />
 
-      <ul className="list-disc space-y-1.5 rounded-xl border border-line bg-surface py-3.5 pl-9 pr-4 text-[13.5px] leading-[1.6] text-text-2">
+      <ul className="grid list-disc grid-cols-2 gap-x-10 gap-y-1 rounded-xl border border-line bg-surface py-3 pl-9 pr-4 text-[13px] leading-[1.5] text-text-2">
         {on ? (
           <li><b className="text-text">Assinatura no cartão,</b> cobrada todo mês. Cancele quando quiser. Se a renovação for recusada, o plano para 3 dias depois.</li>
         ) : (

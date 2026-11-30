@@ -180,7 +180,7 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
           </div>
         </div>
       </header>
-      <main className="ml-[216px] min-h-screen pb-[90px] pt-14">{children}</main>
+      <main className="ml-[216px] min-h-screen pb-6 pt-14">{children}</main>
     </MeCtx.Provider>
   );
 }
