@@ -52,7 +52,7 @@ export function localSynth(timeoutMs = 300_000): Synth {
   };
 }
 
-/** Texto em voz: devolve o áudio WAV (cabeçalho `x-duration-ms` com a duração). Nos planos novos cobra créditos. */
+/** Texto em voz: devolve o áudio WAV (cabeçalho `x-duration-ms` com a duração). Cobra créditos de todas as contas, inclusive as antigas. */
 export function handleVoice(req: Request, d: { secret?: string; pool: Pool; synth: Synth }): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d);
@@ -63,24 +63,21 @@ export function handleVoice(req: Request, d: { secret?: string; pool: Pool; synt
     if (!VOICES.some((v) => v.id === voice)) return json(422, { error: "Escolha uma das vozes da lista." });
     const plan = await planState(d.pool, s.userId);
     if (!plan) return json(401, { error: "Entre na sua conta para continuar." });
-    let charge: string | null = null; // contas antigas não pagam pela voz
-    if (plan.kind !== "legacy") {
-      if (plan.ended) return json(403, { error: plan.notStarted ? TRIAL_NOT_STARTED : "Seu teste ou assinatura terminou, então não dá para gerar voz. Veja a tela Planos." });
-      const id = randomUUID();
-      charge = `tts:${id}`;
-      try {
-        await debit(d.pool, s.userId, creditsFor("tts", { chars: text.length }), "tts", { type: "voice", id }, charge);
-      } catch (err) {
-        if (err instanceof InsufficientCreditsError) return json(402, { error: "Créditos insuficientes para gerar essa voz." });
-        throw err;
-      }
+    if (plan.ended) return json(403, { error: plan.notStarted ? TRIAL_NOT_STARTED : "Seu teste ou assinatura terminou, então não dá para gerar voz. Veja a tela Planos." });
+    const id = randomUUID();
+    const charge = `tts:${id}`;
+    try {
+      await debit(d.pool, s.userId, creditsFor("tts", { chars: text.length }), "tts", { type: "voice", id }, charge);
+    } catch (err) {
+      if (err instanceof InsufficientCreditsError) return json(402, { error: "Créditos insuficientes para gerar essa voz." });
+      throw err;
     }
     let wav: Buffer;
     try {
       wav = await d.synth(text, voice as string);
     } catch (err) {
       console.error("voz:", (err as Error).message);
-      if (charge) await refund(d.pool, charge);
+      await refund(d.pool, charge);
       return json(503, { error: "A voz não está disponível agora. Tente de novo em instantes." });
     }
     return new Response(new Uint8Array(wav), { status: 200, headers: { "content-type": "audio/wav", "x-duration-ms": String(wavDurationMs(wav)), "cache-control": "no-store" } });

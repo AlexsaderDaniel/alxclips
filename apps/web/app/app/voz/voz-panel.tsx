@@ -83,7 +83,7 @@ export function VozPanel() {
   async function generate() {
     setError(null);
     // confere antes: um roteiro em partes não deve parar no meio por falta de crédito
-    if (me && me.plan.kind !== "legacy" && scriptCredits(text) > me.credits) return setError(`Esse roteiro custa ${scriptCredits(text)} créditos e você tem ${me.credits}.`);
+    if (me && scriptCredits(text) > me.credits) return setError(`Esse roteiro custa ${scriptCredits(text)} créditos e você tem ${me.credits}.`);
     setPart({ n: 1, total: 1 });
     setBusy(true);
     try {
@@ -160,7 +160,7 @@ export function VozPanel() {
             {busy ? "Gerando a voz…" : "Gerar voz"}
           </Button>
           {busy && <span className="text-[13px] text-text-3" role="status">Gerando há {clock(waited)}{part.total > 1 && ` · parte ${part.n} de ${part.total}`} · costuma levar cerca de {clock(waitSeconds(chars, voice))}.</span>}
-          {!busy && me && me.plan.kind !== "legacy" && chars > 0 && (
+          {!busy && me && chars > 0 && (
             <span className="text-[13px] text-text-3">Custa {scriptCredits(text)} de {me.credits} créditos.</span>
           )}
         </div>

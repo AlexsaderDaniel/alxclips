@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { getBalance, setPlan } from "@alx/credits";
+import { getBalance, grant, setPlan } from "@alx/credits";
 import { cleanText, MAX_CHARS, VOICES, wavDurationMs, audioSeconds, clock, waitSeconds } from "../lib/voice-options";
 import { handleVoice, localPython, localSynth } from "../lib/voice";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
@@ -31,11 +31,12 @@ function fakeWav(sec: number, rate = 24000): Buffer {
 }
 
 let pool: Pool;
-let account: string; // conta antiga (beta): voz sem cobrança
+let account: string; // conta antiga (beta) com créditos
 beforeAll(async () => {
   pool = await resetTestDb();
   await migrate(pool);
   account = await seedUser(pool);
+  await grant(pool, account, 1000, "admin_grant", `g:${account}`);
 });
 afterAll(async () => {
   await pool.end();
@@ -162,6 +163,16 @@ describe("Voz IA nos planos", () => {
     expect(await getBalance(pool, u)).toBe(207);
     expect(await ask(u, 250, async () => { throw new Error("caiu"); })).toBe(503);
     expect(await getBalance(pool, u)).toBe(207);
+  });
+
+  it("conta antiga, inclusive a Equipe, também paga: sem crédito não gera", async () => {
+    const u = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = 'equipe' WHERE id = $1", [u]);
+    let calls = 0;
+    const synth = async () => (calls++, fakeWav(1));
+    expect([await ask(u, 250, synth), calls]).toEqual([402, 0]);
+    await grant(pool, u, 10, "admin_grant", `g:${u}`);
+    expect([await ask(u, 250, synth), await getBalance(pool, u)]).toEqual([200, 7]);
   });
 
   it("sem créditos ou com o plano encerrado, não gera", async () => {
