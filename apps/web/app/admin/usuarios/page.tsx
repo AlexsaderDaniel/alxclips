@@ -44,8 +44,8 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
             <div className="text-right"><div className="font-display text-[30px] font-extrabold leading-none">{u.balance}</div><div className="text-xs text-text-3">créditos</div></div>
           </div>
           <div className="flex flex-col gap-3 border-t border-line pt-4">
-            <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Nota" }]} />
-            <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor em centavos (BRL)", type: "number" }]} />
+            <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste", placeholder: "ex.: compensação" }]} />
+            <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor (R$)", type: "brl", placeholder: "29,90" }]} />
             <JsonForm endpoint="/api/admin/plan" submit="Aplicar plano" hidden={{ userId: u.userId }} fields={[{ name: "planId", label: "Plano", type: "select", options: PLAN_OPTIONS }]} />
             <JsonForm endpoint="/api/admin/suspend" submit={u.status === "suspended" ? "Reativar" : "Suspender"} danger={u.status !== "suspended"} hidden={{ userId: u.userId, suspended: u.status !== "suspended" }} fields={[]} />
           </div>

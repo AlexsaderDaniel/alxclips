@@ -3,9 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { toMinor } from "@/lib/brl";
 import { cn } from "@/lib/cn";
 
-type Field = { name: string; label: string; type?: "text" | "number" | "select" | "checkbox"; options?: [string, string][]; placeholder?: string };
+type Field = {
+  name: string;
+  label: string;
+  /** "brl": a pessoa digita em reais e o valor vai em centavos. */
+  type?: "text" | "number" | "brl" | "select" | "checkbox";
+  options?: [string, string][];
+  placeholder?: string;
+};
 
 const INPUT = "rounded-[10px] border border-surface-4 bg-bg px-3 py-2 text-sm outline-none focus:border-accent";
 
@@ -22,7 +30,10 @@ export function JsonForm({ endpoint, fields, submit, hidden, danger, method = "P
     const body: Record<string, unknown> = { ...hidden };
     for (const f of fields) {
       const v = fd.get(f.name);
-      body[f.name] = f.type === "number" ? (v === "" || v === null ? undefined : Number(v)) : f.type === "checkbox" ? v === "on" : v;
+      body[f.name] =
+        f.type === "number" ? (v === "" || v === null ? undefined : Number(v))
+        : f.type === "brl" ? toMinor(String(v ?? ""))
+        : f.type === "checkbox" ? v === "on" : v;
     }
     setBusy(true);
     const r = await fetch(endpoint, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -42,7 +53,7 @@ export function JsonForm({ endpoint, fields, submit, hidden, danger, method = "P
           {f.type === "select" ? (
             <select name={f.name} className={INPUT}>{f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           ) : (
-            <input name={f.name} type={f.type === "number" ? "number" : (f.type ?? "text")} placeholder={f.placeholder} className={cn(INPUT, "w-44")} />
+            <input name={f.name} type={f.type === "brl" ? "text" : (f.type ?? "text")} inputMode={f.type === "brl" ? "decimal" : undefined} placeholder={f.placeholder} className={cn(INPUT, "w-44")} />
           )}
         </label>
       ))}

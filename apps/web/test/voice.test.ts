@@ -47,6 +47,7 @@ describe("texto da voz", () => {
     expect(cleanText("linha 1\n\nlinha 2")).toBe("linha 1\n\nlinha 2");
     expect(cleanText("   ")).toBeNull();
     expect(cleanText(42)).toBeNull();
+    expect(MAX_CHARS).toBe(4000);
     expect(cleanText("a".repeat(MAX_CHARS))).toHaveLength(MAX_CHARS);
     expect(cleanText("a".repeat(MAX_CHARS + 1))).toBeNull();
   });

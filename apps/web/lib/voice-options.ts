@@ -21,7 +21,7 @@ export const SAMPLE_TEXT = "Olá, essa é a minha voz.";
 export const sampleUrl = (voiceId: string): string => `/voice-samples/${voiceId.replace(":", "-")}.mp3`;
 
 /** Limite de texto por pedido (rascunho local; a voz premium terá os limites e o preço dela). */
-export const MAX_CHARS = 1000;
+export const MAX_CHARS = 4000;
 
 /** Texto limpo (sem espaços nas pontas nem caracteres de controle) ou null se vazio, longo demais ou não for texto. */
 export function cleanText(raw: unknown): string | null {

@@ -1,5 +1,6 @@
 import { PlanCards } from "@/components/plan-cards";
 import { TRIAL } from "@/lib/plan-table";
+import { MAX_CHARS } from "@/lib/voice-options";
 import { CreateButton, TwitchButton } from "./hero-parts";
 import { FEATURE_ART, STEP_ART } from "./landing-art";
 import { LiveDemo } from "./landing-live";
@@ -23,7 +24,7 @@ const FORMATS = [
 const FEATURES = [
   { title: "Editor no navegador", text: "Linha do tempo em português, formatos 9:16, 16:9, 1:1 e 4:5, em 720p ou 1080p, a até 60 quadros por segundo." },
   { title: "Cortar com IA", text: "Atalhos no editor para cortar silêncios, encontrar cortes de cena e separar destaques." },
-  { title: "Voz IA", text: "Escreva um roteiro de até 1000 letras e gere a narração em português, com cinco vozes para escolher." },
+  { title: "Voz IA", text: `Escreva um roteiro de até ${MAX_CHARS} letras e gere a narração em português, com cinco vozes para escolher.` },
 ];
 
 const FAQ = [

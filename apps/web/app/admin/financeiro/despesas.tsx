@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { parseBrl } from "@/lib/brl";
 import { cn } from "@/lib/cn";
 
 export type Despesa = { id: string; name: string; amountBrl: number; dueDay: number | null; estimated: boolean };
@@ -10,12 +11,6 @@ export type Despesa = { id: string; name: string; amountBrl: number; dueDay: num
 const INPUT = "rounded-[10px] border border-surface-4 bg-bg px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60";
 const ROW = "grid grid-cols-[1fr_72px_130px_150px_auto] items-center gap-2.5";
 
-/** "110", "110,50" ou "110.50" em número; NaN se não for um valor. */
-const parseBrl = (s: string): number => {
-  const t = s.trim();
-  if (t === "") return NaN;
-  return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); // com vírgula, o ponto é separador de milhar
-};
 const show = (n: number) => String(n).replace(".", ",");
 
 /** Despesas que se repetem todo mês (assinaturas, servidor): edita na própria linha (salva ao sair do campo), exclui e adiciona. Valores em reais. */

@@ -8,7 +8,7 @@ import type { Pool } from "pg";
 import { creditsFor, debit, InsufficientCreditsError, planState, refund, TRIAL_NOT_STARTED } from "@alx/credits";
 import { guard, json, readJson } from "./http";
 import { requireUser } from "./session";
-import { cleanText, VOICES, wavDurationMs } from "./voice-options";
+import { cleanText, MAX_CHARS, VOICES, wavDurationMs } from "./voice-options";
 
 /** Gera o áudio (WAV) de um texto com uma voz. Hoje há só o provedor local; a ElevenLabs entra aqui como outro `Synth` no lançamento. */
 export type Synth = (text: string, voice: string) => Promise<Buffer>;
@@ -30,7 +30,8 @@ export const localPython = (): string =>
 let line: Promise<unknown> = Promise.resolve();
 
 /** Voz local de rascunho (Piper, sem API): chama tools/tts/sintetizar.py. Um pedido por vez (usa o processador). */
-export function localSynth(timeoutMs = 60_000): Synth {
+export function localSynth(timeoutMs = 300_000): Synth {
+  // o teto cobre o texto máximo na voz mais lenta (Kokoro: 4000 letras levaram 97 s na VPS parada)
   return (text, voice) => {
     const job = line.then(async () => {
       const dir = await mkdtemp(path.join(tmpdir(), "alx-voz-"));
@@ -57,7 +58,7 @@ export function handleVoice(req: Request, d: { secret?: string; pool: Pool; synt
     const s = await requireUser(req, d);
     const b = await readJson(req);
     const text = cleanText(b?.text);
-    if (!text) return json(422, { error: "Escreva o texto da narração (até 1000 letras)." });
+    if (!text) return json(422, { error: `Escreva o texto da narração (até ${MAX_CHARS} letras).` });
     const voice = b?.voice === undefined ? VOICES[0]!.id : b.voice;
     if (!VOICES.some((v) => v.id === voice)) return json(422, { error: "Escolha uma das vozes da lista." });
     const plan = await planState(d.pool, s.userId);

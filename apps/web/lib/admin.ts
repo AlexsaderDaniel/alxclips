@@ -57,7 +57,7 @@ export function handleCredits(req: Request, d: AdminDeps): Promise<Response> {
     const admin = await requireAdmin(req, d);
     const b = await readJson(req);
     if (!b || !isInt(b.amount) || b.amount === 0 || Math.abs(b.amount) > 100_000) return bad("Informe um valor inteiro diferente de zero (até 100 mil).");
-    if (typeof b.note !== "string" || !b.note.trim() || b.note.length > 200) return bad("Escreva uma nota curta explicando o ajuste.");
+    if (typeof b.note !== "string" || !b.note.trim() || b.note.length > 200) return bad("Escreva o motivo do ajuste (até 200 letras).");
     if (!(await userExists(d.pool, b.userId))) return json(404, { error: "Usuário não encontrado." });
     const userId = b.userId as string;
     const key = `admin:${randomUUID()}`;
@@ -119,7 +119,7 @@ export function handlePayment(req: Request, d: AdminDeps): Promise<Response> {
   return guard(async () => {
     const admin = await requireAdmin(req, d);
     const b = await readJson(req);
-    if (!b || !isInt(b.amountMinor) || b.amountMinor <= 0 || b.amountMinor > 1_000_000_000) return bad("Informe o valor em centavos (inteiro positivo).");
+    if (!b || !isInt(b.amountMinor) || b.amountMinor <= 0 || b.amountMinor > 1_000_000_000) return bad("Informe o valor em reais (ex.: 29,90).");
     if (typeof b.currency !== "string" || !/^[A-Z]{3}$/.test(b.currency)) return bad("Informe a moeda com 3 letras maiúsculas (ex.: BRL).");
     if (!(await userExists(d.pool, b.userId))) return json(404, { error: "Usuário não encontrado." });
     const r = await d.pool.query("INSERT INTO payments (user_id, amount_minor, currency, provider, status) VALUES ($1,$2,$3,'manual','paid') RETURNING id", [b.userId, b.amountMinor, b.currency]);

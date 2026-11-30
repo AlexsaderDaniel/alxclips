@@ -6,6 +6,7 @@ import LoginPage from "../app/login/page";
 import { handleCallback, handleLogout } from "../lib/auth";
 import { requirePageSession } from "../lib/page-session";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
+import { MAX_CHARS } from "../lib/voice-options";
 
 const cookie = vi.hoisted(() => ({ value: undefined as string | undefined }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (cookie.value ? { value: cookie.value } : undefined) }) }));
@@ -127,5 +128,11 @@ describe("página inicial (/)", () => {
     expect(html).toContain("29,90");
     expect(html).toContain("7 dias começa quando você conecta a Twitch".replace("7 dias", ""));
     expect(html).toContain("7");
+  });
+});
+
+describe("limite da voz na página inicial", () => {
+  it("diz o mesmo limite que o servidor aplica", async () => {
+    expect(await page()).toContain(`até ${MAX_CHARS} letras`);
   });
 });
