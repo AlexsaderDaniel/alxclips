@@ -43,7 +43,7 @@ const WRAP = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
 const NAV = "hidden font-semibold text-text-2 hover:text-text sm:block";
 
 /** Página pública de apresentação (/ sem sessão). Funciona do celular ao computador. */
-export function Landing({ erro, emailAuth }: { erro?: string; emailAuth?: boolean }) {
+export function Landing({ erro, emailAuth, paid }: { erro?: string; emailAuth?: boolean; paid?: boolean }) {
   // sem as chaves do e-mail só dá para entrar quem já tem conta
   const cta = emailAuth ? <CreateButton /> : <TwitchButton />;
   return (
@@ -126,7 +126,7 @@ export function Landing({ erro, emailAuth }: { erro?: string; emailAuth?: boolea
           <div data-reveal="" className="alx-glow rounded-panel border-[1.5px] border-accent bg-[#141a30] p-7 md:p-10">
             <h2 className={`${H2} mb-4`}>Planos</h2>
             <p className="mb-6 max-w-[720px] text-lg leading-relaxed text-text-2">
-              O teste grátis de {TRIAL.days} dias começa quando você conecta a Twitch: {TRIAL.channels} canal, {TRIAL.hours} horas monitoradas e {TRIAL.credits} créditos. Pagamento em breve: por enquanto o plano é liberado pela equipe.
+              O teste grátis de {TRIAL.days} dias começa quando você conecta a Twitch: {TRIAL.channels} canal, {TRIAL.hours} horas monitoradas e {TRIAL.credits} créditos. {paid ? "Assine na tela Planos, com cartão." : "Pagamento em breve: por enquanto o plano é liberado pela equipe."}
             </p>
             <PlanCards />
             <p className="mt-5 text-[14px] leading-relaxed text-text-2">

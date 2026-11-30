@@ -1,0 +1,119 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { PlanosView } from "../app/app/planos/planos-view";
+import type { Me } from "../components/app-shell";
+import { SubscribeDialog } from "../components/billing/subscribe-dialog";
+import { SubscriptionCard } from "../components/billing/subscription-card";
+import { Landing } from "../components/landing";
+import { PlanCards } from "../components/plan-cards";
+import type { BillingView, SubscriptionView } from "../lib/billing";
+
+const nothing = () => undefined;
+const at = (iso: string) => Date.parse(iso);
+const sub = (o: Partial<SubscriptionView> = {}): SubscriptionView => ({
+  id: "s1", planId: "pro", planName: "Pro", status: "active", amountMinor: 6990, fullAmountMinor: 6990,
+  paidUntil: at("2027-01-01T12:00:00Z"), endsAt: at("2027-01-04T12:00:00Z"), refundable: false, ...o,
+});
+const card = (o: Partial<SubscriptionView> = {}) => renderToStaticMarkup(createElement(SubscriptionCard, { view: sub(o), onCancel: nothing, onRefund: nothing }));
+
+const OFFERS = [
+  { planId: "starter", priceMinor: 2990, promoPriceMinor: null },
+  { planId: "pro", priceMinor: 6990, promoPriceMinor: 5590 },
+];
+const billing = (o: Partial<BillingView> = {}): BillingView => ({
+  enabled: true, publicKey: "p", siteKey: "s", allowed: true, offers: OFFERS, current: null, processing: null, lastRejected: false, ...o,
+});
+const me = (o: Partial<Me["plan"]> = {}): Me => ({
+  login: "ana", twitch: "ana", role: "user", credits: 50,
+  plan: { id: "teste", name: "Teste", kind: "trial", ended: false, notStarted: false, endsAt: at("2026-12-08T12:00:00Z"), renewsAt: null, includedHours: 10, maxConcurrentMonitors: 1, maxRecording: 1, maxAutoCutsPerHour: 10, maxFps: 30, storageGb: 1, ...o },
+  usedHours: 0, storageUsedGb: 0, pendingMoments: 0, activeMonitors: 0,
+});
+const screen = (b: BillingView | null, m: Me = me()) => renderToStaticMarkup(createElement(PlanosView, { me: m, billing: b, onSubscribe: nothing, onCancel: nothing, onRefund: nothing }));
+
+describe("cartão da assinatura", () => {
+  it("processando", () => {
+    const html = card({ status: "processing", paidUntil: null, endsAt: null });
+    expect(html).toContain("Processando o pagamento. A liberação leva cerca de 1 hora.");
+    expect(html).toContain("Cancelar assinatura");
+    expect(html).not.toContain("receber o dinheiro");
+  });
+  it("ativa, com a próxima cobrança, a promoção e o reembolso quando vale", () => {
+    const html = card({ amountMinor: 5590, refundable: true });
+    for (const t of ["R$ 55,90 nas 3 primeiras cobranças, depois R$ 69,90", "1 de janeiro", "Cancelar assinatura", "Cancelar e receber o dinheiro de volta"]) expect(html).toContain(t);
+    expect(card()).not.toContain("receber o dinheiro");
+    expect(card()).toContain("R$ 69,90 por mês");
+  });
+  it("atrasada diz quando o plano para; cancelada, até quando vale e sem cancelar de novo", () => {
+    expect(card({ status: "late" })).toContain("Pagamento não aprovado. O plano para em 4 de janeiro.");
+    const gone = card({ status: "cancelled", endsAt: at("2027-01-01T12:00:00Z") });
+    expect(gone).toContain("Cancelada: vale até 1 de janeiro.");
+    expect(gone).not.toContain("Cancelar assinatura");
+  });
+});
+
+describe("planos à venda", () => {
+  const cards = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(PlanCards, props));
+  it("sem oferta não há botão nem preço promocional", () => {
+    expect(cards({})).not.toMatch(/Assinar|55,90/);
+  });
+  it("com oferta: Assinar, ou Trocar para quem já assina, e a promoção explicada", () => {
+    const html = cards({ offers: OFFERS, onSubscribe: nothing });
+    expect(html).toContain("R$ 55,90 nas 3 primeiras cobranças, depois R$ 69,90");
+    expect(html.match(/>Assinar</g)).toHaveLength(2);
+    const switching = cards({ offers: OFFERS, onSubscribe: nothing, subscribed: "pro" });
+    expect(switching.match(/>Trocar para este</g)).toHaveLength(1);
+    expect(switching).not.toContain(">Assinar<");
+  });
+});
+
+describe("tela Planos", () => {
+  it("sem pagamento ligado continua em breve", () => {
+    for (const b of [null, billing({ enabled: false, offers: [] })]) {
+      const html = screen(b);
+      expect(html).toContain("Pagamento em breve");
+      expect(html).not.toContain(">Assinar<");
+    }
+  });
+  it("ligado: botões e as regras da cobrança", () => {
+    const html = screen(billing());
+    expect(html).toContain(">Assinar<");
+    expect(html).toContain("cobrada todo mês");
+    expect(html).not.toContain("Pagamento em breve");
+    expect(html).toContain("Teste grátis até");
+  });
+  it("conta antiga não vê botão; processando esconde os botões", () => {
+    expect(screen(billing({ allowed: false }), me({ id: "beta", kind: "legacy", endsAt: null }))).not.toContain(">Assinar<");
+    const html = screen(billing({ processing: sub({ status: "processing" }) }));
+    expect(html).toContain("Processando o pagamento");
+    expect(html).not.toContain(">Assinar<");
+  });
+  it("cobrança recusada avisa", () => {
+    expect(screen(billing({ lastRejected: true }))).toContain("O cartão foi recusado na cobrança. Tente outro.");
+  });
+  it("quem assina não lê 'Cancelado' quando só atrasou", () => {
+    const html = screen(billing({ current: sub({ status: "late" }) }), me({ id: "pro", name: "Pro", kind: "paid", endsAt: at("2027-01-04T12:00:00Z") }));
+    expect(html).toContain("Pagamento não aprovado");
+    expect(html).not.toContain("Cancelado: vale até");
+    expect(html).toContain(">Trocar para este<");
+  });
+});
+
+describe("formulário", () => {
+  const dialog = (switching: boolean) => renderToStaticMarkup(createElement(SubscribeDialog, { plan: { id: "pro", name: "Pro" }, offer: OFFERS[1]!, publicKey: "p", siteKey: "s", switching, onClose: nothing, onDone: nothing }));
+  it("mostra o preço, a promoção e quem vê o cartão; na troca avisa como cobra", () => {
+    const html = dialog(false);
+    for (const t of ["Assinar Pro", "R$ 55,90 nas 3 primeiras cobranças", "O cartão vai direto para o Mercado Pago; o ALXclips não o vê.", "/termos"]) expect(html).toContain(t);
+    expect(html).not.toContain("O novo plano é cobrado agora");
+    expect(dialog(true)).toContain("O novo plano é cobrado agora, pelo valor cheio. O atual é cancelado quando o pagamento for aprovado, sem desconto dos dias que sobraram.");
+  });
+});
+
+describe("página inicial", () => {
+  it("só convida a assinar quando o pagamento está ligado", () => {
+    const on = renderToStaticMarkup(createElement(Landing, { paid: true }));
+    expect(on).toContain("Assine na tela Planos, com cartão.");
+    expect(on).not.toContain("Pagamento em breve");
+    expect(renderToStaticMarkup(createElement(Landing))).toContain("Pagamento em breve");
+  });
+});

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { mpFromEnv } from "@alx/billing";
 import { Landing } from "@/components/landing";
 import { emailFromEnv } from "@/lib/config";
 import { getPageSession } from "@/lib/page-session";
@@ -11,5 +12,6 @@ export const metadata: Metadata = {
 
 export default async function Home({ searchParams }: { searchParams?: Promise<{ erro?: string }> } = {}) {
   if (await getPageSession()) redirect("/app");
-  return <Landing erro={(await searchParams)?.erro} emailAuth={!!emailFromEnv()} />;
+  const email = !!emailFromEnv(); // o captcha do pagamento usa as mesmas chaves
+  return <Landing erro={(await searchParams)?.erro} emailAuth={email} paid={email && !!mpFromEnv()} />;
 }
