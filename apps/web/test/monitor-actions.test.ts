@@ -243,3 +243,17 @@ describe("sessão atual do monitor na lista", () => {
     expect(row!.sessionStartedAt).toBe(row!.startedAt);
   });
 });
+
+describe("canal online ou offline na lista", () => {
+  it("só os monitores parados dizem se o canal está no ar", async () => {
+    const u = await seedUser(pool);
+    const stopped = await monitor(u, { status: "stopped", login: "parado" });
+    const running = await monitor(u, { status: "running", login: "rodando" });
+    const asked: string[][] = [];
+    const live = async (ids: string[]) => (asked.push(ids), new Map(ids.map((id) => [id, true])));
+    const list = (await (await handleListMonitors(await as(u), { ...d(), live })).json()) as { id: string; live: boolean | null; channelId?: string }[];
+    expect(Object.fromEntries(list.map((m) => [m.id, m.live]))).toEqual({ [stopped]: true, [running]: null });
+    expect(asked.map((ids) => ids.length)).toEqual([1]);
+    expect(list.some((m) => "channelId" in m)).toBe(false);
+  });
+});

@@ -2,10 +2,12 @@ import type { Pool } from "pg";
 import type { StartResult } from "@alx/worker/monitor/start";
 import { cutProfile, type ProfileSpec } from "./cut-styles";
 import { guard, isUuid, json, readJson } from "./http";
+import type { LiveStatus } from "./live-status";
 import { requireUser } from "./session";
 
 export type MonitorDeps = { pool: Pool; secret?: string };
 export type Detection = "chat" | "audio" | "both";
+const ACTIVE = ["pending", "waiting_live", "running", "paused"];
 export type StartMonitorDeps = MonitorDeps & {
   start: (userId: string, link: string, opts?: { detection?: Detection; mode?: "buffer" | "official_clip"; sensitivity?: number | null; profile?: ProfileSpec; profileId?: string }) => Promise<StartResult>;
 };
@@ -68,12 +70,12 @@ export function handleStartMonitor(req: Request, d: StartMonitorDeps): Promise<R
   });
 }
 
-export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Response> {
+export function handleListMonitors(req: Request, d: MonitorDeps & { live?: LiveStatus }): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d);
     const rows = (
       await d.pool.query(
-        `SELECT m.id, m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode", m.detection_mode AS "detectionMode",
+        `SELECT m.id, m.channel_id AS "channelId", m.channel_login AS "channelLogin", m.status, m.capture_mode AS "captureMode", m.detection_mode AS "detectionMode",
                 m.minutes_monitored AS "minutesMonitored", m.started_at AS "startedAt", m.error_message AS "errorMessage",
                 m.avatar_url AS "avatarUrl", COALESCE(m.sensitivity, p.sensitivity)::float AS "sensitivity", (m.sensitivity IS NOT NULL) AS "customSensitivity",
                 COALESCE(m.session_started_at, m.started_at) AS "sessionStartedAt",
@@ -93,7 +95,10 @@ export function handleListMonitors(req: Request, d: MonitorDeps): Promise<Respon
         [s.userId],
       )
     ).rows;
-    return json(200, rows);
+    // só os parados: nos ativos a própria situação do monitor já diz se a live está no ar
+    const idle = rows.filter((m) => !ACTIVE.includes(m.status)).map((m) => m.channelId as string);
+    const live = idle.length ? await d.live?.(idle) : undefined;
+    return json(200, rows.map(({ channelId, ...m }) => ({ ...m, live: ACTIVE.includes(m.status) ? null : (live?.get(channelId) ?? null) })));
   });
 }
 
@@ -165,8 +170,6 @@ export function handleClipNow(req: Request, monitorId: string, d: MonitorDeps): 
     return json(201, { momentId: r.rows[0].id });
   });
 }
-
-const ACTIVE = ["pending", "waiting_live", "running", "paused"];
 
 /** Tira um monitor parado da lista. O histórico (custos, cortes aprovados) continua no banco. */
 export function handleDeleteMonitor(req: Request, monitorId: string, d: MonitorDeps): Promise<Response> {

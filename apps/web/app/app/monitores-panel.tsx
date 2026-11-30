@@ -20,6 +20,8 @@ type Monitor = {
   id: string; channelLogin: string; status: MonitorStatus; captureMode: string; detectionMode: "chat" | "audio" | "both";
   minutesMonitored: number; startedAt: string; sessionStartedAt: string; sessionMoments: number; errorMessage: string | null; moments: number; sensitivity: number; customSensitivity: boolean; avatarUrl: string | null;
   series: number[]; thumbs: string[];
+  /** Só nos parados; null = não deu para saber. */
+  live: boolean | null;
 };
 type Detection = "chat" | "audio" | "both";
 type Err = { kind: "invalid" | "limit" | "other"; text: string } | null;
@@ -310,7 +312,15 @@ export function MonitoresPanel({ twitchResult }: { twitchResult?: string }) {
               <div key={m.id} className="flex items-center gap-3.5 rounded-[14px] border border-line bg-surface px-[18px] py-3.5">
                 <ChannelAvatar login={m.channelLogin} url={m.avatarUrl} size={38} seed={5} dim />
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold">@{m.channelLogin}</div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="truncate font-bold">@{m.channelLogin}</span>
+                    {m.live !== null && (
+                      <span className={cn("flex flex-none items-center gap-1.5 text-xs font-bold", m.live ? "text-success-text" : "text-text-3")}>
+                        <span className={cn("h-2 w-2 rounded-full", m.live ? "bg-success" : "bg-text-3")} aria-hidden />
+                        {m.live ? "Online" : "Offline"}
+                      </span>
+                    )}
+                  </div>
                   <div className="truncate text-[13px] text-text-3">{m.errorMessage || `${m.moments} cortes · iniciado ${ago(m.startedAt)}`}</div>
                 </div>
                 <StatusChip status={m.status} />
