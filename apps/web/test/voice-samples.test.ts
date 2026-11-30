@@ -14,6 +14,11 @@ describe("amostras de voz (a pessoa ouve antes de gastar créditos)", () => {
     expect(SAMPLE_TEXT.length).toBeLessThan(120);
   });
 
+  it("a frase deixa ouvir o sotaque: tem sons em que o Brasil e Portugal falam diferente", () => {
+    expect(SAMPLE_TEXT).toMatch(/de noite/);
+    expect(SAMPLE_TEXT).toMatch(/gente/);
+  });
+
   it("toda voz da lista tem a amostra gerada em public/voice-samples (rode scripts/make-voice-samples.ts ao acrescentar uma voz)", () => {
     for (const v of VOICES) {
       const file = path.join(__dirname, "..", "public", sampleUrl(v.id));

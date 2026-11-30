@@ -177,7 +177,7 @@ describe("Voz IA nos planos", () => {
 
   it("conta sem Twitch: pede para conectar, em vez de dizer que o teste terminou", async () => {
     const u = await seedUser(pool);
-    await pool.query("UPDATE users SET plan_id = 'teste', plan_ends_at = now() WHERE id = $1", [u]);
+    await pool.query("UPDATE users SET plan_id = 'teste', plan_ends_at = now() - interval '1 second' WHERE id = $1", [u]); // o relógio do banco do Docker pode ir milissegundos à frente
     const headers = { "content-type": "application/json", cookie: `${SESSION_COOKIE}=${await sealSession({ userId: u, role: "user" }, SECRET)}` };
     const res = await handleVoice(new Request("http://x/api/voice", { method: "POST", headers, body: JSON.stringify({ text: "oi" }) }), { secret: SECRET, pool, synth: async () => fakeWav(1) });
     expect(res.status).toBe(403);

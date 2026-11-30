@@ -1,4 +1,5 @@
 /** Texto em voz: partes puras (seguras para o navegador). O que roda o programa de voz fica em voice.ts (só servidor). */
+import { creditsFor } from "@alx/credits";
 
 export type VoiceOption = { id: string; label: string; hint: string };
 
@@ -15,13 +16,67 @@ export const VOICES: VoiceOption[] = [
 ];
 
 /** Frase das amostras: a pessoa ouve cada voz antes de gerar o roteiro (de graça, sem gastar créditos). */
-export const SAMPLE_TEXT = "Olá, essa é a minha voz.";
+export const SAMPLE_TEXT = "Olá, essa é a minha voz. Hoje de noite tem live, gente!";
 
 /** Arquivo público da amostra de uma voz (gerado por scripts/make-voice-samples.ts). */
 export const sampleUrl = (voiceId: string): string => `/voice-samples/${voiceId.replace(":", "-")}.mp3`;
 
-/** Limite de texto por pedido (rascunho local; a voz premium terá os limites e o preço dela). */
+/** Limite de um pedido ao servidor: a geração precisa caber na espera do navegador (5 min; a voz feminina é a lenta). */
 export const MAX_CHARS = 4000;
+/** Limite do roteiro na página: o que passa de MAX_CHARS vai em partes e vira um áudio só. */
+export const MAX_SCRIPT_CHARS = 10_000;
+
+/** Corta o roteiro em partes de até `max` letras: no fim de uma frase; sem frase por perto, num espaço; sem espaço, no limite. */
+export function splitScript(text: string, max: number = MAX_CHARS): string[] {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > max) {
+    const ends = [...rest.slice(0, max + 1).matchAll(/[.!?…]+["')\]]*(?=\s)|(?=\n)/g)].map((m) => m.index + m[0].length).filter((i) => i >= max / 2 && i <= max);
+    const space = rest.lastIndexOf(" ", max);
+    const cut = ends.at(-1) ?? (space > 0 ? space : max);
+    parts.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  return rest ? [...parts, rest] : parts;
+}
+
+/** Créditos do roteiro inteiro: cada parte é cobrada como um pedido. */
+export const scriptCredits = (text: string): number => splitScript(text).reduce((n, p) => n + creditsFor("tts", { chars: p.length }), 0);
+
+/** Junta WAVs do mesmo formato num só (as partes de um roteiro longo). Roda no navegador. */
+export function joinWavs(parts: Uint8Array[]): Uint8Array {
+  const read = (w: Uint8Array) => {
+    const v = new DataView(w.buffer, w.byteOffset, w.byteLength);
+    let fmt: Uint8Array | null = null;
+    for (let p = 12; p + 8 <= w.length; ) {
+      const id = String.fromCharCode(...w.subarray(p, p + 4));
+      const size = v.getUint32(p + 4, true);
+      if (id === "fmt ") fmt = w.subarray(p + 8, p + 24);
+      if (id === "data" && fmt) return { fmt, data: w.subarray(p + 8, p + 8 + Math.min(size, w.length - p - 8)) };
+      p += 8 + size + (size % 2);
+    }
+    throw new Error("Áudio inválido.");
+  };
+  const all = parts.map(read);
+  if (all.some((a) => String(a.fmt) !== String(all[0]!.fmt))) throw new Error("As partes têm formatos diferentes.");
+  const size = all.reduce((n, a) => n + a.data.length, 0);
+  const out = new Uint8Array(44 + size);
+  const v = new DataView(out.buffer);
+  const tag = (at: number, s: string) => out.set([...s].map((c) => c.charCodeAt(0)), at);
+  tag(0, "RIFF");
+  v.setUint32(4, 36 + size, true);
+  tag(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  out.set(all[0]!.fmt, 20);
+  tag(36, "data");
+  v.setUint32(40, size, true);
+  let at = 44;
+  for (const a of all) {
+    out.set(a.data, at);
+    at += a.data.length;
+  }
+  return out;
+}
 
 // Medido na VPS em 30/11/2026: ~18 letras por segundo de áudio; a feminina (Kokoro) demora muito mais para gerar.
 export const audioSeconds = (chars: number): number => (chars > 0 ? Math.max(1, Math.round(chars / 18)) : 0);

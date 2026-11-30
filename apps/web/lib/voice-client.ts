@@ -1,5 +1,6 @@
 /** Texto em voz no navegador: pedir o áudio ao servidor e levá-lo para um projeto novo. */
 import { assetFromUpload } from "./editor-import";
+import { joinWavs, splitScript } from "./voice-options";
 
 /** "6,4 s". */
 export const formatSeconds = (ms: number): string => `${String(Math.round(ms / 100) / 10).replace(".", ",")} s`;
@@ -19,6 +20,26 @@ export async function requestVoice(text: string, voice: string, fetchFn: typeof 
   const r = await fetchFn("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice }) });
   if (!r.ok) throw await failure(r, "Não foi possível gerar a voz.");
   return { blob: await r.blob(), durationMs: Number(r.headers.get("x-duration-ms") ?? 0) };
+}
+
+/** Roteiro longo: pede as partes uma de cada vez e junta num áudio só. `stopped` = parou no meio (o que saiu já foi cobrado). */
+export async function requestScript(text: string, voice: string, onPart: (n: number, total: number) => void, fetchFn: typeof fetch = fetch): Promise<{ blob: Blob; durationMs: number; stopped: string | null }> {
+  const parts = splitScript(text);
+  const done: { blob: Blob; durationMs: number }[] = [];
+  let stopped: string | null = null;
+  for (const [i, part] of parts.entries()) {
+    onPart(i + 1, parts.length);
+    try {
+      done.push(await requestVoice(part, voice, fetchFn));
+    } catch (e) {
+      if (!done.length) throw e;
+      stopped = `Parou na parte ${i + 1} de ${parts.length}: ${e instanceof Error ? e.message : "não foi possível gerar a voz."} O áudio vai até ali.`;
+      break;
+    }
+  }
+  if (done.length === 1) return { ...done[0]!, stopped };
+  const wav = joinWavs(await Promise.all(done.map(async (d) => new Uint8Array(await d.blob.arrayBuffer()))));
+  return { blob: new Blob([wav as BlobPart], { type: "audio/wav" }), durationMs: done.reduce((n, d) => n + d.durationMs, 0), stopped };
 }
 
 /**

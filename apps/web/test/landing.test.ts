@@ -6,7 +6,7 @@ import LoginPage from "../app/login/page";
 import { handleCallback, handleLogout } from "../lib/auth";
 import { requirePageSession } from "../lib/page-session";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
-import { MAX_CHARS } from "../lib/voice-options";
+import { MAX_SCRIPT_CHARS } from "../lib/voice-options";
 
 const cookie = vi.hoisted(() => ({ value: undefined as string | undefined }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (cookie.value ? { value: cookie.value } : undefined) }) }));
@@ -133,6 +133,6 @@ describe("página inicial (/)", () => {
 
 describe("limite da voz na página inicial", () => {
   it("diz o mesmo limite que o servidor aplica", async () => {
-    expect(await page()).toContain(`até ${MAX_CHARS} letras`);
+    expect(await page()).toContain(`até ${MAX_SCRIPT_CHARS} letras`);
   });
 });

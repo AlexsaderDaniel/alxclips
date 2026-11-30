@@ -3,13 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Download, Play, Square, Trash2 } from "lucide-react";
-import { creditsFor } from "@alx/credits";
 import { useMe } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { createProjectWithVoice, formatSeconds, requestVoice, voiceFileName } from "@/lib/voice-client";
-import { audioSeconds, clock, MAX_CHARS, sampleUrl, VOICES, waitSeconds } from "@/lib/voice-options";
+import { createProjectWithVoice, formatSeconds, requestScript, voiceFileName } from "@/lib/voice-client";
+import { audioSeconds, clock, MAX_SCRIPT_CHARS, sampleUrl, scriptCredits, VOICES, waitSeconds } from "@/lib/voice-options";
 
 type Made = { id: number; text: string; voiceLabel: string; durationMs: number; blob: Blob; url: string; name: string; saved?: boolean };
 
@@ -64,6 +63,7 @@ export function VozPanel() {
     return () => clearInterval(t);
   }, [busy]);
   const chars = text.trim().length;
+  const [part, setPart] = useState({ n: 1, total: 1 });
 
   // amostra de cada voz (arquivo pronto, de graça): uma por vez; clicar de novo para
   const [playing, setPlaying] = useState<string | null>(null);
@@ -82,9 +82,13 @@ export function VozPanel() {
 
   async function generate() {
     setError(null);
+    // confere antes: um roteiro em partes não deve parar no meio por falta de crédito
+    if (me && me.plan.kind !== "legacy" && scriptCredits(text) > me.credits) return setError(`Esse roteiro custa ${scriptCredits(text)} créditos e você tem ${me.credits}.`);
+    setPart({ n: 1, total: 1 });
     setBusy(true);
     try {
-      const { blob, durationMs } = await requestVoice(text, voice);
+      const { blob, durationMs, stopped } = await requestScript(text, voice, (n, total) => setPart({ n, total }));
+      setError(stopped);
       const url = URL.createObjectURL(blob);
       urls.current.push(url);
       const made: Made = { id: ++seq.current, text: text.trim(), voiceLabel: VOICES.find((v) => v.id === voice)?.label ?? voice, durationMs, blob, url, name: voiceFileName() };
@@ -122,13 +126,13 @@ export function VozPanel() {
       <div className="rounded-[22px] border border-line bg-surface p-6">
         <label htmlFor="roteiro" className="mb-2 block text-[13px] font-bold uppercase tracking-wide text-text-3">Roteiro</label>
         <textarea
-          id="roteiro" value={text} onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))} rows={7} disabled={busy}
-          placeholder="Ex.: Fala, pessoal! Esse foi o melhor momento da live de hoje. Você não vai acreditar no que aconteceu no final."
+          id="roteiro" value={text} onChange={(e) => setText(e.target.value.slice(0, MAX_SCRIPT_CHARS))} rows={7} disabled={busy}
+          placeholder="Escreva ou cole aqui o texto que você quer transformar em voz."
           className="w-full resize-y rounded-[14px] border-[1.5px] border-line-2 bg-bg px-4 py-3.5 text-[16px] leading-relaxed outline-none focus:border-accent disabled:opacity-60"
         />
         <div className="mb-5 mt-1.5 flex justify-between gap-4 text-[12px] text-text-3">
           <span>{chars > 0 && `Áudio de cerca de ${clock(audioSeconds(chars))}.`}</span>
-          <span>{text.length}/{MAX_CHARS} letras</span>
+          <span>{text.length}/{MAX_SCRIPT_CHARS} letras</span>
         </div>
 
         <div className="mb-2 flex items-baseline justify-between">
@@ -155,9 +159,9 @@ export function VozPanel() {
           <Button variant="primary" className="rounded-xl px-7 py-3 text-[15px] font-extrabold" disabled={busy || text.trim() === ""} onClick={() => void generate()}>
             {busy ? "Gerando a voz…" : "Gerar voz"}
           </Button>
-          {busy && <span className="text-[13px] text-text-3" role="status">Gerando há {clock(waited)} · costuma levar cerca de {clock(waitSeconds(chars, voice))}.</span>}
+          {busy && <span className="text-[13px] text-text-3" role="status">Gerando há {clock(waited)}{part.total > 1 && ` · parte ${part.n} de ${part.total}`} · costuma levar cerca de {clock(waitSeconds(chars, voice))}.</span>}
           {!busy && me && me.plan.kind !== "legacy" && chars > 0 && (
-            <span className="text-[13px] text-text-3">Custa {creditsFor("tts", { chars })} de {me.credits} créditos.</span>
+            <span className="text-[13px] text-text-3">Custa {scriptCredits(text)} de {me.credits} créditos.</span>
           )}
         </div>
       </div>
