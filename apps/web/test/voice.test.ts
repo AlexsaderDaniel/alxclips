@@ -126,6 +126,19 @@ describe("voz local de verdade (Piper e Kokoro), só se estiver instalada", () =
     expect(wavDurationMs(wav)).toBeGreaterThan(800);
   }, 60_000);
 
+  it.skipIf(!existsSync(localPython()))("o Jeff sai com o acabamento (pico em -1 dB); as outras vozes do Piper, como vêm", async () => {
+    const peak = async (id: string) => {
+      const wav = await localSynth()("Teste rápido da voz.", id);
+      let max = 0;
+      for (let i = wav.indexOf("data") + 8; i + 1 < wav.length; i += 2) max = Math.max(max, Math.abs(wav.readInt16LE(i)));
+      return max;
+    };
+    const jeff = await peak("pt_BR-jeff-medium");
+    expect(jeff).toBeGreaterThan(28_500);
+    expect(jeff).toBeLessThan(29_300);
+    expect(await peak("pt_BR-faber-medium")).toBeGreaterThan(32_000);
+  }, 90_000);
+
   it.skipIf(!existsSync(localPython()) || !existsSync(path.join(models, "kokoro-v1.0.int8.onnx")))("gera um WAV real com as duas vozes femininas do Kokoro", async () => {
     for (const id of ["kokoro:dora", "kokoro:bia"]) {
       const wav = await localSynth()("Teste rápido da voz.", id);
