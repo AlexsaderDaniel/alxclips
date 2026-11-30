@@ -72,8 +72,15 @@ Termos (preço, renovação, cartão recusado, cancelamento, reembolso, troca, p
 - Teste no PC com chaves de teste e cartões de teste.
 - Publicar só com o dono avisado (tem migração de banco e texto legal); chaves de produção postas por ele no `.env` da VPS; uma compra real com outra conta, depois cancelada e reembolsada.
 
-## A conferir ao programar (não verificado)
-Se as chaves de teste bastam para assinatura autorizada; se o formulário aceita débito em assinatura; quais cookies o script grava; o reembolso pela API de uma cobrança de assinatura; a divergência de e-mail entre o formulário e `payer_email`.
+## Conferido com a conta de teste (30/11/2026)
+- As chaves do `.env` são de uma conta de teste (`/users/me` com a marca `test_user`).
+- O código do cartão sai com a chave pública (cartões de teste de crédito e débito Elo); o formulário abre no site como "cartão de crédito ou débito", sem parcelas.
+- O script do Mercado Pago só carrega quando o formulário abre; o nosso domínio não ganha cookie nem dado no navegador. Os quadros deles (Mercado Pago e Mercado Livre) podem ter cookies próprios, que não dá para ler daqui.
+- Criar assinatura exige **comprador que seja usuário de teste de verdade**: e-mail comum responde "Both payer and collector must be real or test users" e um `@testuser.com` inventado, "User bad request".
+- Cancelar uma assinatura que não existe responde erro e o site mostra "Nada mudou".
+
+## A conferir (falta o comprador de teste)
+Criar a assinatura autorizada; débito; `cancelled` aceito no `PUT`; mudar o valor; campos das faturas e do pagamento; a busca pela referência; cartão recusado (titular `OTHE`); a primeira cobrança em cerca de 1 hora; reembolso; divergência de e-mail entre o formulário e `payer_email`.
 
 ## Fica com quem programa
 Tabelas, rotas, nomes, onde mora o código comum ao site e ao worker, e o desenho exato das telas (no padrão do site).

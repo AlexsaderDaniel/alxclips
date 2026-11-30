@@ -46,7 +46,19 @@ const SECTIONS: LegalSection[] = [
       "Cada plano tem limites de canais, horas de monitoramento, créditos e armazenamento, mostrados na tela Planos.",
       "O teste grátis dura 7 dias e começa quando você conecta a Twitch. Cada conta da Twitch dá direito a um teste.",
       "Exportar vídeo e gerar voz consomem créditos. Créditos não valem dinheiro nem podem ser transferidos.",
-      "Hoje não há cobrança pelo site. Antes de existir pagamento, as regras de preço, cancelamento e reembolso serão publicadas aqui.",
+    ],
+  },
+  {
+    title: "Assinatura e pagamento",
+    items: [
+      "Os preços são os mostrados na tela Planos, por mês. O pagamento é no cartão e quem processa é o Mercado Pago.",
+      "A assinatura renova todo mês, no cartão, até você cancelar. O plano é liberado quando a primeira cobrança é aprovada, o que costuma levar cerca de 1 hora. Horas e créditos que sobrarem não acumulam.",
+      "Se a renovação for recusada, o plano continua por 3 dias e depois para. O Mercado Pago tenta cobrar de novo e, depois de três mensalidades recusadas, cancela a assinatura.",
+      "Você pode cancelar a qualquer momento na tela Planos. Não há nova cobrança e o plano vale até o fim do período já pago.",
+      "Arrependimento: na primeira assinatura da conta, até 7 dias depois da primeira cobrança, você pode cancelar e receber o reembolso total pela própria tela Planos, e o plano acaba na hora. Nos outros casos, peça pelo e-mail abaixo. Isso não reduz nenhum direito que a lei garante a você.",
+      "Para trocar de plano, você assina o outro pelo valor cheio. Quando esse pagamento é aprovado, o anterior é cancelado, sem desconto dos dias que sobraram.",
+      "Quando houver promoção de lançamento na tela, o preço menor vale nas 3 primeiras cobranças, para as 5 primeiras assinaturas e só na primeira de cada conta. Depois vale o preço cheio mostrado junto.",
+      "Reembolso ou contestação de uma cobrança no cartão encerra o plano.",
     ],
   },
   {
@@ -68,5 +80,5 @@ const SECTIONS: LegalSection[] = [
 ];
 
 export default function TermsPage() {
-  return <LegalPage title="Termos de uso" updated="29 de novembro de 2026" sections={SECTIONS} more={{ href: "/privacidade", label: "Política de privacidade" }} />;
+  return <LegalPage title="Termos de uso" updated="30 de novembro de 2026" sections={SECTIONS} more={{ href: "/privacidade", label: "Política de privacidade" }} />;
 }

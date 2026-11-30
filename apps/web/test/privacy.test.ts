@@ -28,6 +28,12 @@ describe("política de privacidade (/privacidade)", () => {
     expect(html()).not.toMatch(/60 dias/);
   });
 
+  it("conta o que o pagamento guarda, com quem passa e que o cartão não fica conosco", () => {
+    for (const t of ["Mercado Pago", "Mercado Livre", "Não guardamos o número do cartão", "e-mail informado no formulário de pagamento", "datas e os valores das cobranças", "pode usar cookies próprios"]) {
+      expect(html()).toContain(t);
+    }
+  });
+
   it("a página inicial leva até ela", () => {
     expect(renderToStaticMarkup(createElement(Landing))).toContain('href="/privacidade"');
   });

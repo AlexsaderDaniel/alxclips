@@ -18,6 +18,7 @@ const SECTIONS: LegalSection[] = [
       "Do chat: contamos mensagens, pessoas diferentes falando, risadas e emotes. Os nomes são lidos só para essa contagem e não guardamos o texto das mensagens.",
       "Dos vídeos: trechos da live, os cortes, o áudio e o que for transcrito dele em texto no nosso próprio servidor, seus projetos, os arquivos que você envia e os vídeos exportados.",
       "Do uso: plano, créditos, exportações, tempo de monitoramento e registros técnicos de erros e de funcionamento.",
+      "Da assinatura: o plano, o e-mail informado no formulário de pagamento, a situação, as datas e os valores das cobranças e os códigos que o Mercado Pago dá a elas. Não guardamos o número do cartão: ele é digitado num formulário do Mercado Pago e vai direto para ele.",
       "Do acesso: o seu endereço IP é usado por alguns instantes, na memória do servidor, para limitar o número de pedidos.",
       "Das tentativas de entrar e dos pedidos de link: e-mail, endereço IP e horário, para barrar abuso. São apagados depois de 1 dia (a limpeza acontece quando chega um novo pedido).",
     ],
@@ -25,7 +26,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: "Para que usamos",
     items: [
-      "Para entregar o serviço que você pediu: entrar na conta, marcar momentos, cortar, editar e exportar (execução do contrato).",
+      "Para entregar o serviço que você pediu: entrar na conta, marcar momentos, cortar, editar, exportar e cobrar a assinatura (execução do contrato).",
       "Para proteger o site, evitar abuso e corrigir falhas (legítimo interesse).",
       "Para cumprir obrigações legais e responder a autoridades quando a lei exigir.",
     ],
@@ -40,6 +41,7 @@ const SECTIONS: LegalSection[] = [
       "Junto com o corte apagamos a cópia em qualidade menor, a miniatura e os arquivos que você enviou para o projeto dele. Os registros do corte (data, canal, nota e transcrição) continuam no banco de dados.",
       "Projetos criados em branco (com os arquivos enviados para eles) e dados da conta ficam guardados até você excluir ou pedir a exclusão. Algumas exclusões só podem ser feitas por pedido.",
       "O login dura até 14 dias; depois é preciso entrar de novo.",
+      "Os registros de assinatura e de pagamento continuam guardados depois do cancelamento, pelo tempo que a lei exigir.",
       "Fazemos todo dia uma cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor. Um dado excluído pode continuar nessas cópias até elas vencerem.",
     ],
   },
@@ -52,7 +54,8 @@ const SECTIONS: LegalSection[] = [
     items: [
       "Twitch: no login ou na conexão da conta, na leitura do chat e do vídeo das lives. As fotos dos canais são carregadas direto dos servidores dela.",
       "Resend: envia os e-mails com o link para criar a conta ou trocar a senha e, para isso, recebe o seu e-mail.",
-      "Cloudflare: o captcha Turnstile, nas telas de entrar, criar conta e recuperar a senha, recebe o seu endereço IP e dados do navegador para saber se é uma pessoa.",
+      "Cloudflare: o captcha Turnstile, nas telas de entrar, criar conta, recuperar a senha e assinar um plano, recebe o seu endereço IP e dados do navegador para saber se é uma pessoa.",
+      "Mercado Pago: quando você abre o formulário de assinatura, o seu navegador carrega o formulário dele (com arquivos do Mercado Pago e do Mercado Livre), e eles recebem o seu endereço IP, dados do navegador e o que você digitar ali, como cartão, nome, documento e e-mail. O nosso site recebe só um código temporário do cartão e o e-mail.",
       "StayCloud: empresa de hospedagem onde ficam o site, o banco de dados e os arquivos.",
       "Editor de vídeo: algumas ferramentas baixam arquivos de outros serviços (jsDelivr, unpkg, Hugging Face, OpenReel e Google Fonts). Nesses acessos, eles recebem o endereço IP e dados do seu navegador.",
     ],
@@ -60,7 +63,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: "Cookies e dados no navegador",
-    text: ["Usamos apenas cookies necessários para o login. O editor também guarda no seu navegador preferências e cópias de trabalho. Não há cookies de publicidade nem de medição de audiência."],
+    text: ["Usamos apenas cookies necessários para o login. O editor também guarda no seu navegador preferências e cópias de trabalho. O nosso site não tem cookies de publicidade nem de medição de audiência. O formulário de pagamento é do Mercado Pago, outra empresa, que pode usar cookies próprios, conforme a política dela."],
   },
   {
     title: "Seus direitos",
@@ -80,5 +83,5 @@ const SECTIONS: LegalSection[] = [
 ];
 
 export default function PrivacyPage() {
-  return <LegalPage title="Política de privacidade" updated="29 de novembro de 2026" sections={SECTIONS} more={{ href: "/termos", label: "Termos de uso" }} />;
+  return <LegalPage title="Política de privacidade" updated="30 de novembro de 2026" sections={SECTIONS} more={{ href: "/termos", label: "Termos de uso" }} />;
 }

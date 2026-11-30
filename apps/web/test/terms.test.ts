@@ -14,9 +14,16 @@ describe("termos de uso (/termos)", () => {
   });
 
   it("traz as regras combinadas", () => {
-    for (const t of ["18 anos", "permissão", "suspender", "1 hora", "48 horas", "7 dias", "em testes", "não é afiliado à Twitch", "não há cobrança", "começa quando você conecta a Twitch", "aceitar estes termos"]) {
+    for (const t of ["18 anos", "permissão", "suspender", "1 hora", "48 horas", "7 dias", "em testes", "não é afiliado à Twitch", "começa quando você conecta a Twitch", "aceitar estes termos"]) {
       expect(html()).toContain(t);
     }
+  });
+
+  it("explica a cobrança antes de alguém assinar", () => {
+    for (const t of ["Mercado Pago", "renova todo mês", "3 dias", "7 dias", "reembolso total", "cancelar a qualquer momento", "sem desconto", "3 primeiras cobranças", "5 primeiras assinaturas", "contestação"]) {
+      expect(html()).toContain(t);
+    }
+    expect(html()).not.toMatch(/não há cobrança/i);
   });
 
   it("a página inicial leva até eles", () => {
