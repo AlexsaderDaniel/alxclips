@@ -5,7 +5,7 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { getBalance, setPlan } from "@alx/credits";
-import { cleanText, MAX_CHARS, VOICES, wavDurationMs } from "../lib/voice-options";
+import { cleanText, MAX_CHARS, VOICES, wavDurationMs, audioSeconds, clock, waitSeconds } from "../lib/voice-options";
 import { handleVoice, localPython, localSynth } from "../lib/voice";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
@@ -65,6 +65,21 @@ describe("texto da voz", () => {
     }
     expect(VOICES.filter((v) => v.hint === "feminina").length).toBeGreaterThanOrEqual(2);
     expect(VOICES.filter((v) => v.hint === "masculina").length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("tempo previsto da voz (medido na VPS em 30/11/2026)", () => {
+  it("a duração do áudio é de cerca de 18 letras por segundo", () => {
+    expect([audioSeconds(0), audioSeconds(5), audioSeconds(875), audioSeconds(4000)]).toEqual([0, 1, 49, 222]);
+  });
+
+  it("a espera depende da voz: a feminina demora bem mais", () => {
+    expect([waitSeconds(875, "kokoro:dora"), waitSeconds(4000, "kokoro:bia")]).toEqual([26, 110]);
+    expect([waitSeconds(875, "pt_BR-faber-medium"), waitSeconds(4000, "pt_BR-jeff-medium")]).toEqual([4, 14]);
+  });
+
+  it("escreve o tempo como a pessoa lê", () => {
+    expect([clock(0), clock(9), clock(60), clock(222)]).toEqual(["0 s", "9 s", "1 min", "3 min 42 s"]);
   });
 });
 

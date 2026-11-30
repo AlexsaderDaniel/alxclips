@@ -9,9 +9,36 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { createProjectWithVoice, formatSeconds, requestVoice, voiceFileName } from "@/lib/voice-client";
-import { MAX_CHARS, sampleUrl, VOICES } from "@/lib/voice-options";
+import { audioSeconds, clock, MAX_CHARS, sampleUrl, VOICES, waitSeconds } from "@/lib/voice-options";
 
-type Made = { id: number; text: string; voiceLabel: string; durationMs: number; blob: Blob; url: string; name: string };
+type Made = { id: number; text: string; voiceLabel: string; durationMs: number; blob: Blob; url: string; name: string; saved?: boolean };
+
+const LEAVE = "Sair agora faz perder as vozes que você não baixou. Sair mesmo assim?";
+
+/** Avisa antes de fechar, recarregar ou trocar de página pelo menu enquanto há voz que se perderia. */
+// shortcut: o "Voltar" do navegador e o "Sair" da conta não avisam (o roteador do Next não deixa segurar a saída)
+function useLeaveWarning(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const unload = (e: BeforeUnloadEvent) => e.preventDefault();
+    // os links do site trocam de página sem recarregar, e o aviso do navegador não aparece
+    const click = (e: MouseEvent) => {
+      const a = (e.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.hasAttribute("download") || a.target === "_blank" || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (window.confirm(LEAVE)) window.removeEventListener("beforeunload", unload);
+      else {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", unload);
+    document.addEventListener("click", click, true);
+    return () => {
+      window.removeEventListener("beforeunload", unload);
+      document.removeEventListener("click", click, true);
+    };
+  }, [active]);
+}
 
 /** Página "Voz IA": o roteiro vira voz. O áudio fica na lista (só nesta visita): ouvir, baixar ou levar para um projeto novo. */
 export function VozPanel() {
@@ -28,6 +55,15 @@ export function VozPanel() {
   const seq = useRef(0);
 
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  useLeaveWarning(busy || list.some((m) => !m.saved));
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    if (!busy) return;
+    setWaited(0);
+    const t = setInterval(() => setWaited((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
+  const chars = text.trim().length;
 
   // amostra de cada voz (arquivo pronto, de graça): uma por vez; clicar de novo para
   const [playing, setPlaying] = useState<string | null>(null);
@@ -62,6 +98,8 @@ export function VozPanel() {
   }
 
   async function toProject(m: Made) {
+    // só a voz escolhida vai para o projeto
+    if (list.some((x) => x.id !== m.id && !x.saved) && !window.confirm(LEAVE)) return;
     setSending(m.id);
     try {
       router.push(`/app/editor/${await createProjectWithVoice(m.blob, m.durationMs, m.name)}`);
@@ -79,7 +117,7 @@ export function VozPanel() {
   return (
     <div className="mx-auto max-w-[900px] px-10 pb-16 pt-11">
       <h1 className="m-0 font-display text-[32px] font-extrabold tracking-[-0.025em]">Voz IA</h1>
-      <p className="mb-6 mt-1.5 max-w-[620px] text-text-2">Escreva o roteiro e escolha a voz. É uma voz de rascunho, gerada no seu computador; a voz premium chega no lançamento.</p>
+      <p className="mb-6 mt-1.5 max-w-[620px] text-text-2">Escreva o roteiro e escolha a voz. É uma voz de rascunho, gerada no nosso servidor; a voz premium chega no lançamento.</p>
 
       <div className="rounded-[22px] border border-line bg-surface p-6">
         <label htmlFor="roteiro" className="mb-2 block text-[13px] font-bold uppercase tracking-wide text-text-3">Roteiro</label>
@@ -88,21 +126,24 @@ export function VozPanel() {
           placeholder="Ex.: Fala, pessoal! Esse foi o melhor momento da live de hoje. Você não vai acreditar no que aconteceu no final."
           className="w-full resize-y rounded-[14px] border-[1.5px] border-line-2 bg-bg px-4 py-3.5 text-[16px] leading-relaxed outline-none focus:border-accent disabled:opacity-60"
         />
-        <div className="mb-5 mt-1.5 text-right text-[12px] text-text-3">{text.length}/{MAX_CHARS} letras</div>
+        <div className="mb-5 mt-1.5 flex justify-between gap-4 text-[12px] text-text-3">
+          <span>{chars > 0 && `Áudio de cerca de ${clock(audioSeconds(chars))}.`}</span>
+          <span>{text.length}/{MAX_CHARS} letras</span>
+        </div>
 
         <div className="mb-2 flex items-baseline justify-between">
           <span className="text-[13px] font-bold uppercase tracking-wide text-text-3">Voz</span>
           <span className="text-[12px] text-text-3">Ouvir a amostra é de graça.</span>
         </div>
-        <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Voz">
+        <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Voz">
           {VOICES.map((v) => (
             <div key={v.id} className={cn("flex items-stretch overflow-hidden rounded-xl border-[1.5px] transition", voice === v.id ? "border-accent bg-accent/10" : "border-line bg-bg")}>
-              <button type="button" role="radio" aria-checked={voice === v.id} onClick={() => setVoice(v.id)} disabled={busy} className="min-w-0 flex-1 px-3.5 py-3 text-left hover:bg-white/[.03]">
+              <button type="button" role="radio" aria-checked={voice === v.id} onClick={() => setVoice(v.id)} disabled={busy} className="min-w-0 flex-1 px-3 py-3 text-left hover:bg-white/[.03]">
                 <div className="font-bold">{v.label}</div>
                 <div className="text-[12px] text-text-3">{v.hint}</div>
               </button>
               <button type="button" onClick={() => toggleSample(v.id)} aria-label={playing === v.id ? `Parar a amostra da voz ${v.label}` : `Ouvir a amostra da voz ${v.label}`} title="Ouvir a amostra (de graça)"
-                className="flex w-12 flex-none items-center justify-center border-l border-line text-text-2 hover:bg-white/[.06] hover:text-text">
+                className="flex w-10 flex-none items-center justify-center border-l border-line text-text-2 hover:bg-white/[.06] hover:text-text">
                 {playing === v.id ? <Square size={15} aria-hidden /> : <Play size={16} aria-hidden />}
               </button>
             </div>
@@ -114,9 +155,9 @@ export function VozPanel() {
           <Button variant="primary" className="rounded-xl px-7 py-3 text-[15px] font-extrabold" disabled={busy || text.trim() === ""} onClick={() => void generate()}>
             {busy ? "Gerando a voz…" : "Gerar voz"}
           </Button>
-          {busy && <span className="text-[13px] text-text-3">Costuma levar alguns segundos.</span>}
-          {!busy && me && me.plan.kind !== "legacy" && text.trim() !== "" && (
-            <span className="text-[13px] text-text-3">Custa {creditsFor("tts", { chars: text.trim().length })} de {me.credits} créditos.</span>
+          {busy && <span className="text-[13px] text-text-3" role="status">Gerando há {clock(waited)} · costuma levar cerca de {clock(waitSeconds(chars, voice))}.</span>}
+          {!busy && me && me.plan.kind !== "legacy" && chars > 0 && (
+            <span className="text-[13px] text-text-3">Custa {creditsFor("tts", { chars })} de {me.credits} créditos.</span>
           )}
         </div>
       </div>
@@ -138,7 +179,7 @@ export function VozPanel() {
                 </div>
                 <audio controls src={m.url} className="mb-3 w-full" />
                 <div className="flex gap-2.5">
-                  <a href={m.url} download={m.name} className="inline-flex items-center gap-2 rounded-[10px] border border-line-2 px-3.5 py-2 text-[13.5px] font-semibold text-text hover:bg-surface-3 hover:text-text"><Download size={15} aria-hidden />Baixar</a>
+                  <a href={m.url} download={m.name} onClick={() => setList((l) => l.map((x) => (x.id === m.id ? { ...x, saved: true } : x)))} className="inline-flex items-center gap-2 rounded-[10px] border border-line-2 px-3.5 py-2 text-[13.5px] font-semibold text-text hover:bg-surface-3 hover:text-text"><Download size={15} aria-hidden />Baixar</a>
                   <Button variant="secondary" disabled={sending !== null} onClick={() => void toProject(m)}>{sending === m.id ? "Criando o projeto…" : "Criar projeto com esta voz"}</Button>
                 </div>
               </div>

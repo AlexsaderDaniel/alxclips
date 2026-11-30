@@ -23,6 +23,12 @@ export const sampleUrl = (voiceId: string): string => `/voice-samples/${voiceId.
 /** Limite de texto por pedido (rascunho local; a voz premium terá os limites e o preço dela). */
 export const MAX_CHARS = 4000;
 
+// Medido na VPS em 30/11/2026: ~18 letras por segundo de áudio; a feminina (Kokoro) demora muito mais para gerar.
+export const audioSeconds = (chars: number): number => (chars > 0 ? Math.max(1, Math.round(chars / 18)) : 0);
+export const waitSeconds = (chars: number, voiceId: string): number => Math.ceil(voiceId.startsWith("kokoro:") ? 2 + chars * 0.027 : 1 + chars * 0.0032);
+/** "9 s", "1 min", "3 min 42 s". */
+export const clock = (s: number): string => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`);
+
 /** Texto limpo (sem espaços nas pontas nem caracteres de controle) ou null se vazio, longo demais ou não for texto. */
 export function cleanText(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
