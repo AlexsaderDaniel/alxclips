@@ -28,7 +28,7 @@ Versões em uso em 30/11/2026:
 
 | Programa | Versão | Como |
 |---|---|---|
-| Docker CE e Compose | 28 / v5 | repositório oficial do Docker |
+| Docker CE e Compose | 29 / v5 | repositório oficial do Docker; depois `apt-mark hold docker-ce docker-ce-cli docker-compose-plugin containerd.io docker-buildx-plugin` |
 | Node.js | 26 | pacote oficial do nodejs.org em `/usr/local` |
 | pnpm | 11.7 | `npm install -g pnpm@11.7.0` |
 | ffmpeg, python3-venv, ufw | do Ubuntu | `apt-get install ffmpeg python3-venv ufw` |
