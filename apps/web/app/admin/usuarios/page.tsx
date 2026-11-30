@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // os planos à venda vêm da mesma tabela das telas de Planos; "em breve" não pode ser dado
 const PLAN_OPTIONS: [string, string][] = [
   ...PLAN_TABLE.filter((p) => !p.soon).map((p): [string, string] => [p.id, p.name]),
-  ["beta", "Beta (conta antiga)"], ["equipe", "Equipe"], ["cancelar", "Cancelar assinatura"],
+  ["equipe", "Equipe"], ["cancelar", "Cancelar assinatura"],
 ];
 
 export default async function Usuarios({ searchParams }: { searchParams: Promise<{ mes?: string; q?: string }> }) {
