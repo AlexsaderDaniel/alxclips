@@ -9,7 +9,7 @@ import { ClipPlayer, type PlayerHandle } from "@/components/cortes/clip-player";
 import { WhyCard } from "@/components/cortes/why-card";
 import { DB_OFFSET, TrimStrip } from "@/components/cortes/trim-strip";
 import { useMe } from "@/components/app-shell";
-import { ChevronDown, Crop, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
+import { Crop, Download, Pencil, Radio, Trash2, Undo2 } from "lucide-react";
 import type { Aspect, Project } from "@alx/project";
 import type { Framing, Layer } from "@alx/project/framing";
 import { FramingDialog } from "@/components/cortes/framing-dialog";
@@ -441,7 +441,6 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
                 <option value="">Todos os canais ({all.length})</option>
                 {channels.map(([c, n]) => <option key={c} value={c}>@{c} ({n})</option>)}
               </select>
-              <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-3" />
             </div>
           )}
           {newCount > 0 && (

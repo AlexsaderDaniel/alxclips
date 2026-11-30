@@ -51,7 +51,8 @@ describe("telas unidas do admin", () => {
     const html = render("usuarios", await Usuarios({ searchParams: Promise.resolve({}) }));
     expect(html).toMatch(/<details(?![^>]*\sopen)[^>]*>/);
     const [, summary = "", rest = ""] = html.match(/<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/) ?? [];
-    for (const t of ["Pessoa Teste", "Margem R$ 0,00", "créditos"]) expect(summary).toContain(t);
+    for (const t of ["Pessoa Teste", "Margem R$ 0,00", "créditos", "lucide-chevron-down"]) expect(summary).toContain(t);
+    expect(summary).not.toContain("▼");
     for (const t of ["Ajustar créditos", "Registrar pagamento", "Aplicar plano", "Suspender"]) {
       expect(rest).toContain(t);
       expect(summary).not.toContain(t);

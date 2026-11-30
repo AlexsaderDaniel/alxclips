@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/app-shell";
@@ -152,7 +152,6 @@ export function MonitoresPanel({ twitchResult }: { twitchResult?: string }) {
               <option value="audio">Pelo volume da live</option>
               <option value="both">Pelo chat e pelo volume</option>
             </select>
-            <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-text-3" />
           </div>
           <p className="min-w-[260px] flex-1 text-[12.5px] text-text-3">{HELP[detection]}</p>
         </div>
@@ -268,7 +267,6 @@ export function MonitoresPanel({ twitchResult }: { twitchResult?: string }) {
                           <option value="audio">Detecta pelo volume</option>
                           <option value="both">Chat e volume</option>
                         </select>
-                        <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-text-3" />
                       </div>
                     ) : (
                       <div className="truncate text-[13px] text-text-3">{DETECTION_LABEL[m.detectionMode]}</div>

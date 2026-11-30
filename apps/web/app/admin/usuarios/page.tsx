@@ -1,4 +1,5 @@
 import { formatBrl, microUsdToBrlMinor, usersWithBalance } from "@alx/admin";
+import { ChevronDown } from "lucide-react";
 import { AdminHead, AdminPage, Card, Chip, FX_NOTE } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { getPool } from "@/lib/db";
@@ -44,7 +45,9 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
                 </span>
               </span>
               <span className="block text-right"><span className="block font-display text-[30px] font-extrabold leading-none">{u.balance}</span><span className="block text-xs text-text-3">créditos</span></span>
-              <span aria-hidden="true" className="text-text-3 transition-transform group-open:rotate-180">▼</span>
+              <span className="grid size-8 flex-none place-items-center rounded-full bg-white/5 text-text-2">
+                <ChevronDown size={18} aria-hidden className="transition-transform group-open:rotate-180" />
+              </span>
             </summary>
             <div className="mx-[22px] flex flex-col gap-3 border-t border-line pb-5 pt-4">
               <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste", placeholder: "ex.: compensação" }]} />
