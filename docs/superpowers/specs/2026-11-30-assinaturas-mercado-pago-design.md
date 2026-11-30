@@ -80,8 +80,16 @@ Termos (preço, renovação, cartão recusado, cancelamento, reembolso, troca, p
 - Criar assinatura exige **comprador que seja usuário de teste de verdade**: e-mail comum responde "Both payer and collector must be real or test users" e um `@testuser.com` inventado, "User bad request".
 - Cancelar uma assinatura que não existe responde erro e o site mostra "Nada mudou".
 
-## A conferir (falta o comprador de teste)
-Criar a assinatura autorizada; débito; `cancelled` aceito no `PUT`; mudar o valor; campos das faturas e do pagamento; a busca pela referência; cartão recusado (titular `OTHE`); a primeira cobrança em cerca de 1 hora; reembolso; divergência de e-mail entre o formulário e `payer_email`.
+## Testado com o comprador de teste (30/11/2026)
+Pelo código do site, contra o Mercado Pago, com os cartões de teste publicados:
+- Criar assinatura autorizada: ok. A primeira cobrança saiu **aprovada em segundos** (a documentação fala em cerca de 1 hora; o texto da tela fica como está), e o plano foi liberado com os créditos.
+- Débito Elo: ok. Cartão recusado (`OTHE`, `FUND`): a criação volta 400 `CC_VAL_433` e o site mostra "cartão recusado".
+- Cancelar: ok (`cancelled`); cancelar de novo volta 400 e o site trata como cancelada. Mudar o valor: ok.
+- Busca pela referência: funciona, mas a assinatura nova **demora a aparecer** (vazia no primeiro minuto), o que a procura por 3 dias cobre.
+- Reembolso pela API: **recusado na conta de teste** (401 "Unauthorized use of live credentials"). O site avisou, cancelou a cobrança e manteve o plano pago. **Conferir na compra real, antes de anunciar o botão como certo.**
+
+## A conferir
+Reembolso pela API com a conta real; o formulário preenchido por uma pessoa (documento incluído); renovação do mês seguinte; divergência de e-mail entre o formulário e `payer_email` com conta real.
 
 ## Fica com quem programa
 Tabelas, rotas, nomes, onde mora o código comum ao site e ao worker, e o desenho exato das telas (no padrão do site).
