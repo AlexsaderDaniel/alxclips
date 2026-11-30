@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
-import { releasePause } from "@alx/admin";
+import { monthBr, releasePause } from "@alx/admin";
 import { cancelSubscription, MpError, type BillingDeps } from "@alx/billing";
 import { cancelPlan, debit, grant, InsufficientCreditsError, setPlan } from "@alx/credits";
 import { guard, isUuid, json, readJson } from "./http";
@@ -132,7 +132,7 @@ export function handlePayment(req: Request, d: AdminDeps): Promise<Response> {
 const shortText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= 80;
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-const thisMonth = () => new Date().toISOString().slice(0, 7);
+const thisMonth = () => monthBr();
 const prevMonth = (m: string) => {
   const [y, mo] = m.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(y, mo - 2, 1)).toISOString().slice(0, 7);

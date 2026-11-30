@@ -1,4 +1,4 @@
-export { formatUsd, formatBrl, fxUsdBrl, microUsdToBrlMinor, brlMinorToMicroUsd, monthRange } from "./format";
+export { formatUsd, formatBrl, fxUsdBrl, microUsdToBrlMinor, brlMinorToMicroUsd, monthBr, monthRange } from "./format";
 export { recurringCostsOfMonth, type RecurringCost } from "./recurring";
 export { monthOverview } from "./overview";
 export { payablesByProvider } from "./payables";

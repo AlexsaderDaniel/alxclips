@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { currentMonth, lastMonths, monthLabel, shiftMonth } from "../app/admin/month";
 
 describe("mês do painel financeiro", () => {
@@ -21,7 +21,14 @@ describe("mês do painel financeiro", () => {
 
   it("currentMonth continua aceitando só AAAA-MM válido", () => {
     expect(currentMonth("2026-05")).toBe("2026-05");
-    expect(currentMonth("2026-13")).toBe(new Date().toISOString().slice(0, 7));
-    expect(currentMonth(undefined)).toBe(new Date().toISOString().slice(0, 7));
+  });
+
+  it("o mês corrente é o de Brasília: vira à meia-noite de lá, não às 21h", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T02:59:00Z")); // 30/11, 23:59
+    expect([currentMonth(), currentMonth("2026-13")]).toEqual(["2026-11", "2026-11"]);
+    vi.setSystemTime(new Date("2026-12-01T03:00:00Z")); // 01/12, 00:00
+    expect(currentMonth()).toBe("2026-12");
+    vi.useRealTimers();
   });
 });

@@ -19,12 +19,17 @@ export const microUsdToBrlMinor = (micro: number): number => Math.round((micro /
 export const brlMinorToMicroUsd = (minor: number): number => Math.round((minor / 100 / fxUsdBrl()) * 1_000_000);
 
 /** 'AAAA-MM' em intervalo [início, fim) em UTC, mais o início do mês anterior e os dias do mês. */
+/** Brasília é UTC−3 e não tem horário de verão desde 2019. */
+const BRT_HOURS = 3;
+/** O mês corrente ("AAAA-MM") no horário de Brasília. */
+export const monthBr = (now: Date = new Date()): string => new Date(now.getTime() - BRT_HOURS * 3_600_000).toISOString().slice(0, 7);
+
 export function monthRange(month: string): { start: Date; end: Date; prevStart: Date; days: number } {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
   if (!m) throw new Error(`Mês inválido: "${month}" (use AAAA-MM)`);
   const y = Number(m[1]);
   const mo = Number(m[2]) - 1;
-  const start = new Date(Date.UTC(y, mo, 1));
-  const end = new Date(Date.UTC(y, mo + 1, 1));
-  return { start, end, prevStart: new Date(Date.UTC(y, mo - 1, 1)), days: Math.round((end.getTime() - start.getTime()) / 86_400_000) };
+  const start = new Date(Date.UTC(y, mo, 1, BRT_HOURS));
+  const end = new Date(Date.UTC(y, mo + 1, 1, BRT_HOURS));
+  return { start, end, prevStart: new Date(Date.UTC(y, mo - 1, 1, BRT_HOURS)), days: Math.round((end.getTime() - start.getTime()) / 86_400_000) };
 }

@@ -77,14 +77,17 @@ describe("monthOverview", () => {
 
   it("o mês anterior vem junto e dados de outros meses não entram", async () => {
     const u = await seedUser(pool);
-    await cost("vps", 1_000_000, "2026-10-31T23:59:59Z");
-    await cost("vps", 2_000_000, "2026-11-01T00:00:00Z");
-    await cost("vps", 9_000_000, "2026-12-01T00:00:00Z");
+    // o mês vira à meia-noite de Brasília (03:00 UTC)
+    await cost("vps", 1_000_000, "2026-11-01T02:59:59Z");
+    await cost("vps", 2_000_000, "2026-11-01T03:00:00Z");
+    await cost("vps", 9_000_000, "2026-12-01T03:00:00Z");
     await pay(u, 1000, "2026-10-15T00:00:00Z");
     await pay(u, 4000, "2026-11-15T00:00:00Z");
+    await pay(u, 500, "2026-12-01T01:00:00Z"); // venda de 30/11 às 22h
+    await pay(u, 90, "2026-12-01T03:00:00Z"); // já é dezembro
     const r = await monthOverview(pool, "2026-11");
     expect(r.costMicroUsd).toBe(2_000_000);
-    expect(r.revenueMinor).toBe(4000);
+    expect(r.revenueMinor).toBe(4500);
     expect(r.previous).toEqual({ revenueMinor: 1000, costMicroUsd: 1_000_000 });
   });
 
