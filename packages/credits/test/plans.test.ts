@@ -179,3 +179,27 @@ describe("preços e armazenamento", () => {
     expect(await checkMonitorStart(pool, old, days(1))).toEqual({ ok: true, billing: "included" });
   });
 });
+
+describe("plano pago pelo Mercado Pago", () => {
+  const T = new Date("2026-12-01T12:00:00Z");
+  it("o crédito do ciclo novo só entra quando o ciclo está pago", async () => {
+    const u = await seedUser(pool);
+    await setPlan(pool, u, "starter", T);
+    await pool.query("UPDATE users SET plan_paid_until = '2027-01-01T12:00Z', plan_ends_at = '2027-01-04T12:00Z' WHERE id = $1", [u]);
+    const later = new Date("2027-01-02T12:00:00Z");
+    await syncPlanCredits(pool, u, later);
+    expect(await getBalance(pool, u)).toBe(0);
+    expect((await planState(pool, u, later))!.ended).toBe(false);
+    await pool.query("UPDATE users SET plan_paid_until = '2027-02-01T12:00Z', plan_ends_at = '2027-02-04T12:00Z' WHERE id = $1", [u]);
+    await syncPlanCredits(pool, u, later);
+    await syncPlanCredits(pool, u, later);
+    expect(await getBalance(pool, u)).toBe(210);
+  });
+
+  it("plano dado pelo admin solta a assinatura", async () => {
+    const u = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_paid_until = now() WHERE id = $1", [u]);
+    await setPlan(pool, u, "pro", T);
+    expect((await planState(pool, u, T))!.paidUntil).toBeNull();
+  });
+});

@@ -13,6 +13,8 @@ export type PlanState = {
   /** Conta sem Twitch: o teste ainda não começou (também conta como `ended`, para bloquear). */
   notStarted: boolean;
   endsAt: Date | null;
+  /** Até quando as cobranças do Mercado Pago pagaram (nulo = plano dado pelo admin, teste ou conta antiga). */
+  paidUntil: Date | null;
   cycle: { start: Date; end: Date } | null;
   includedMinutes: number;
   usedMinutes: number;
@@ -61,7 +63,7 @@ export function cycleOf(anchor: Date, now: Date): { start: Date; end: Date } {
 export async function planState(db: Queryable, userId: string, now: Date = new Date()): Promise<PlanState | null> {
   const r = (
     await db.query(
-      `SELECT p.*, u.plan_started_at, u.plan_ends_at FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
+      `SELECT p.*, u.plan_started_at, u.plan_ends_at, u.plan_paid_until FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1`,
       [userId],
     )
   ).rows[0];
@@ -90,6 +92,7 @@ export async function planState(db: Queryable, userId: string, now: Date = new D
     ended: !legacy && endsAt !== null && endsAt <= now,
     notStarted: r.kind === "trial" && !r.plan_started_at,
     endsAt, cycle, usedMinutes,
+    paidUntil: (r.plan_paid_until as Date | null) ?? null,
     includedMinutes: r.included_monitor_minutes,
     maxChannels: r.max_concurrent_monitors,
     maxRecording: r.max_recording,
@@ -109,7 +112,9 @@ export async function syncPlanCredits(pool: Pool, userId: string, now: Date = ne
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [userId]); // a mesma trava do débito
     const s = await planState(client, userId, now);
-    const want = s?.cycle && !s.ended && s.cycleCredits ? `plan:${userId}:${s.planId}:${s.cycle.start.toISOString()}` : null;
+    // assinatura pelo Mercado Pago: o crédito do ciclo só entra depois da cobrança dele (a tolerância não dá crédito)
+    const paid = !s?.paidUntil || (s.cycle !== null && s.cycle.start < s.paidUntil);
+    const want = s?.cycle && !s.ended && paid && s.cycleCredits ? `plan:${userId}:${s.planId}:${s.cycle.start.toISOString()}` : null;
     const last = (
       await client.query(
         "SELECT id, delta, idempotency_key AS key FROM credit_ledger WHERE user_id = $1 AND reason = 'plan_grant' ORDER BY id DESC LIMIT 1",
@@ -159,11 +164,11 @@ export async function setPlan(pool: Pool, userId: string, planId: string, now: D
   const plan = (await pool.query("SELECT kind FROM plans WHERE id = $1 AND active AND kind <> 'trial'", [planId])).rows[0];
   if (!plan) return false;
   const kept = await pool.query(
-    "UPDATE users SET plan_ends_at = NULL WHERE id = $1 AND plan_id = $2 AND (plan_ends_at IS NULL OR plan_ends_at > $3)",
+    "UPDATE users SET plan_ends_at = NULL, subscription_id = NULL, plan_paid_until = NULL WHERE id = $1 AND plan_id = $2 AND (plan_ends_at IS NULL OR plan_ends_at > $3)",
     [userId, planId, now],
   );
   if (!kept.rowCount) {
-    await pool.query("UPDATE users SET plan_id = $2, plan_started_at = $3, plan_ends_at = NULL WHERE id = $1", [
+    await pool.query("UPDATE users SET plan_id = $2, plan_started_at = $3, plan_ends_at = NULL, subscription_id = NULL, plan_paid_until = NULL WHERE id = $1", [
       userId, planId, plan.kind === "paid" ? now : null,
     ]);
   }
