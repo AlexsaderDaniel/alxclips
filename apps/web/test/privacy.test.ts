@@ -25,6 +25,7 @@ describe("política de privacidade (/privacidade)", () => {
   it("avisa das cópias de segurança do banco e que o excluído pode continuar nelas", () => {
     expect(html()).toContain("cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor");
     expect(html()).toContain("pode continuar nessas cópias até elas vencerem");
+    for (const t of ["computador do responsável", "protegida por senha, para o Google Drive", "30 dias na lixeira", "Google: o Google Drive guarda a cópia de segurança"]) expect(html()).toContain(t);
   });
 
   it("conta o que o cadastro por e-mail guarda e com quem passa", () => {

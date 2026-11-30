@@ -43,7 +43,7 @@ const SECTIONS: LegalSection[] = [
       "Projetos criados em branco (com os arquivos enviados para eles) ficam guardados até você excluir, pedir a exclusão ou um plano pago terminar (item acima); os dados da conta, até você pedir a exclusão. Algumas exclusões só podem ser feitas por pedido.",
       "O login dura até 14 dias; depois é preciso entrar de novo.",
       "Os registros de assinatura e de pagamento continuam guardados depois do cancelamento, pelo tempo que a lei exigir.",
-      "Fazemos todo dia uma cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor. Um dado excluído pode continuar nessas cópias até elas vencerem.",
+      "Fazemos todo dia uma cópia de segurança do banco de dados, guardada por 14 dias no nosso servidor. Uma cópia vai também para o computador do responsável e, protegida por senha, para o Google Drive, pelo mesmo prazo (um arquivo apagado ainda pode ficar até 30 dias na lixeira do Google). Um dado excluído pode continuar nessas cópias até elas vencerem.",
     ],
   },
   {
@@ -58,6 +58,7 @@ const SECTIONS: LegalSection[] = [
       "Cloudflare: o captcha Turnstile, nas telas de entrar, criar conta, recuperar a senha e assinar um plano, recebe o seu endereço IP e dados do navegador para saber se é uma pessoa.",
       "Mercado Pago: quando você abre o formulário de assinatura, o seu navegador carrega o formulário dele (com arquivos do Mercado Pago e do Mercado Livre), e eles recebem o seu endereço IP, dados do navegador e o que você digitar ali, como cartão, nome, documento e e-mail. O nosso site recebe só um código temporário do cartão e o e-mail.",
       "StayCloud: empresa de hospedagem onde ficam o site, o banco de dados e os arquivos.",
+      "Google: o Google Drive guarda a cópia de segurança do banco de dados protegida por uma senha que o Google não recebe.",
       "Editor de vídeo: algumas ferramentas baixam arquivos de outros serviços (jsDelivr, unpkg, Hugging Face, OpenReel e Google Fonts). Nesses acessos, eles recebem o endereço IP e dados do seu navegador.",
     ],
     text: ["Alguns desses serviços podem tratar dados fora do Brasil."],
