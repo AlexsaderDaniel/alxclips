@@ -166,7 +166,7 @@ export function AppShell({ admin = false, children }: { admin?: boolean; childre
                 <Avatar name={me?.login} url={me?.avatar} className="h-11 w-11 text-[15px]" />
                 <div className="min-w-0">
                   <div className="truncate font-bold">{me?.login}</div>
-                  <div className="text-xs text-text-3">{me?.twitch ? `Twitch: ${me.twitch}` : "Twitch não conectada"} · plano {me?.plan.name}</div>
+                  <div className="text-xs text-text-3">{me?.twitch ? `Twitch: ${me.twitch}` : "Twitch não conectada"} · Plano {me?.plan.name}</div>
                 </div>
               </div>
               {[["/app/conta", "Perfil"], ["/app/conta?aba=configuracoes", "Configurações"]].map(([href, label]) => (
