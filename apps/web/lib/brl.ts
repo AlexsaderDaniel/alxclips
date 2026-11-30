@@ -11,3 +11,10 @@ export function toMinor(text: string): number | undefined {
   const v = parseBrl(text);
   return Number.isNaN(v) ? undefined : Math.round(v * 100);
 }
+
+/** O que o campo de dinheiro mostra enquanto a pessoa digita: os números entram pelos centavos ("2990" = R$ 29,90). */
+export function maskBrl(text: string): string {
+  // 9 algarismos: até R$ 9.999.999,99, dentro do que o servidor aceita
+  const digits = text.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9);
+  return digits ? (Number(digits) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "";
+}

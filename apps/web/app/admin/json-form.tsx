@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { toMinor } from "@/lib/brl";
+import { maskBrl, toMinor } from "@/lib/brl";
 import { cn } from "@/lib/cn";
 
 type Field = {
@@ -53,7 +53,7 @@ export function JsonForm({ endpoint, fields, submit, hidden, danger, method = "P
           {f.type === "select" ? (
             <select name={f.name} className={INPUT}>{f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           ) : (
-            <input name={f.name} type={f.type === "brl" ? "text" : (f.type ?? "text")} inputMode={f.type === "brl" ? "decimal" : undefined} placeholder={f.placeholder} className={cn(INPUT, "w-44")} />
+            <input name={f.name} type={f.type === "brl" ? "text" : (f.type ?? "text")} inputMode={f.type === "brl" ? "numeric" : undefined} onInput={f.type === "brl" ? (e) => (e.currentTarget.value = maskBrl(e.currentTarget.value)) : undefined} placeholder={f.placeholder} className={cn(INPUT, "w-44")} />
           )}
         </label>
       ))}

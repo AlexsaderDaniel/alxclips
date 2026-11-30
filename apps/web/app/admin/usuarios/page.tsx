@@ -52,11 +52,13 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
             </summary>
             <div className="mx-[22px] flex flex-col gap-3 border-t border-line pb-5 pt-4">
               <JsonForm endpoint="/api/admin/credits" submit="Ajustar créditos" hidden={{ userId: u.userId }} fields={[{ name: "amount", label: "Créditos (+/−)", type: "number" }, { name: "note", label: "Motivo do ajuste (a pessoa vê)", placeholder: "ex.: compensação" }]} />
-              <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor (R$)", type: "brl", placeholder: "29,90" }]} />
+              <JsonForm endpoint="/api/admin/payments" submit="Registrar pagamento" hidden={{ userId: u.userId, currency: "BRL" }} fields={[{ name: "amountMinor", label: "Valor", type: "brl", placeholder: "R$ 0,00" }]} />
               <JsonForm endpoint="/api/admin/plan" submit="Aplicar plano" hidden={{ userId: u.userId }} fields={[{ name: "planId", label: "Plano", type: "select", options: PLAN_OPTIONS }]} />
-              <JsonForm endpoint="/api/admin/plan" submit="Retirar plano agora" danger hidden={{ userId: u.userId, planId: "retirar" }} fields={[]}
-                confirm={`Retirar o plano de ${u.label} agora? A pessoa deixa de monitorar, exportar e gerar voz. Se paga pelo Mercado Pago, a cobrança é cancelada, sem reembolso automático. Se o plano for pago, os arquivos são apagados em 3 dias.`} />
-              <JsonForm endpoint="/api/admin/suspend" submit={u.status === "suspended" ? "Reativar" : "Suspender"} danger={u.status !== "suspended"} hidden={{ userId: u.userId, suspended: u.status !== "suspended" }} fields={[]} />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <JsonForm endpoint="/api/admin/suspend" submit={u.status === "suspended" ? "Reativar" : "Suspender"} danger={u.status !== "suspended"} hidden={{ userId: u.userId, suspended: u.status !== "suspended" }} fields={[]} />
+                <JsonForm endpoint="/api/admin/plan" submit="Retirar plano agora" danger hidden={{ userId: u.userId, planId: "retirar" }} fields={[]}
+                  confirm={`Retirar o plano de ${u.label} agora? A pessoa deixa de monitorar, exportar e gerar voz. Se paga pelo Mercado Pago, a cobrança é cancelada, sem reembolso automático. Se o plano for pago, os arquivos são apagados em 3 dias.`} />
+              </div>
               {u.adjustments.length > 0 && (
                 <div className="border-t border-line pt-3">
                   <div className="mb-1.5 text-xs font-semibold text-text-2">Últimos ajustes de créditos</div>
