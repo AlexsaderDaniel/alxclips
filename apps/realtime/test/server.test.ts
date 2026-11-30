@@ -5,7 +5,7 @@ import WebSocket from "ws";
 import { migrate, publishMoment, type MomentView } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { sealSession, SESSION_COOKIE } from "../../web/lib/session";
-import { startRealtime } from "../src/server";
+import { listenHost, startRealtime } from "../src/server";
 
 const SECRET = "s".repeat(40);
 const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6380";
@@ -63,6 +63,17 @@ async function seedMoments(userId: string, n: number, state = "pending", offsetS
   }
   return { monitorId: m as string, ids };
 }
+
+describe("onde escuta", () => {
+  it("em produção só o próprio servidor alcança a porta (o Caddy fica na frente); no PC, como antes", async () => {
+    expect(listenHost({ NODE_ENV: "production" })).toBe("127.0.0.1");
+    expect(listenHost({})).toBeUndefined();
+    expect(listenHost({ NODE_ENV: "production", REALTIME_HOST: "0.0.0.0" })).toBe("0.0.0.0");
+    const local = await startRealtime({ pool, redisUrl: REDIS_URL, sessionSecret: SECRET, port: 0, host: "127.0.0.1" });
+    expect(local.address).toBe("127.0.0.1");
+    await local.close();
+  });
+});
 
 describe("servidor em tempo real", () => {
   it("sem cookie => fecha com 4401", async () => {

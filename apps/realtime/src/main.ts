@@ -1,5 +1,5 @@
 import pg from "pg";
-import { startRealtime } from "./server";
+import { listenHost, startRealtime } from "./server";
 
 const secret = process.env.SESSION_SECRET;
 if (!secret) throw new Error("SESSION_SECRET não definida (veja .env.example)");
@@ -10,6 +10,7 @@ const rt = await startRealtime({
   redisUrl: process.env.REDIS_URL ?? "redis://localhost:6380",
   sessionSecret: secret,
   port: Number(process.env.REALTIME_PORT ?? 3001),
+  host: listenHost(process.env),
 });
 console.log(`[realtime] ouvindo em ws://localhost:${rt.port}/ws`);
 

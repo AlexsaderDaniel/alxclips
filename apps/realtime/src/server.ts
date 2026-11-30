@@ -9,7 +9,7 @@ const SESSION_COOKIE = "alx_session"; // mesmo nome de apps/web/lib/session.ts (
 const SESSION_TTL_SEC = 14 * 24 * 3600;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type RealtimeOptions = { pool: Pool; redisUrl: string; sessionSecret: string; port?: number };
+export type RealtimeOptions = { pool: Pool; redisUrl: string; sessionSecret: string; port?: number; host?: string };
 
 /** Mesma regra do site (liveSession): a conta precisa estar ativa e sem troca de senha depois do cookie. */
 async function userFromCookie(header: string | undefined, secret: string, pool: Pool): Promise<string | null> {
@@ -51,8 +51,12 @@ async function pendingSince(pool: Pool, userId: string, sinceId: string): Promis
   }));
 }
 
+/** Em produção só o próprio servidor alcança a porta (o Caddy repassa o /ws); fora dela, todas as interfaces. */
+export const listenHost = (env: Record<string, string | undefined>): string | undefined =>
+  env.REALTIME_HOST || (env.NODE_ENV === "production" ? "127.0.0.1" : undefined);
+
 /** Servidor WebSocket: cada usuário só recebe os eventos do próprio canal Redis `moments:<userId>`. */
-export async function startRealtime(o: RealtimeOptions): Promise<{ port: number; close(): Promise<void> }> {
+export async function startRealtime(o: RealtimeOptions): Promise<{ port: number; address: string; close(): Promise<void> }> {
   const clients = new Map<string, Set<WebSocket>>();
   const sub = new Redis(o.redisUrl);
   await sub.psubscribe("moments:*");
@@ -112,10 +116,11 @@ export async function startRealtime(o: RealtimeOptions): Promise<{ port: number;
     });
   });
 
-  await new Promise<void>((res) => http.listen(o.port ?? 0, res));
-  const port = (http.address() as { port: number }).port;
+  await new Promise<void>((res) => http.listen({ port: o.port ?? 0, host: o.host }, res));
+  const { port, address } = http.address() as { port: number; address: string };
   return {
     port,
+    address,
     async close() {
       for (const set of clients.values()) for (const ws of set) ws.terminate();
       wss.close();
