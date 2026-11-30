@@ -7,6 +7,7 @@ import { connect } from "node:net";
 import { freemem, totalmem } from "node:os";
 import { join } from "node:path";
 import type { Pool } from "pg";
+import { mpClient, mpFromEnv } from "@alx/billing";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { singletonHeld } from "@alx/worker/singleton";
 
@@ -19,6 +20,8 @@ export type HealthDeps = {
   storagePing: () => Promise<unknown>;
   disk: () => Promise<{ free: number; total: number }>;
   memory: () => { free: number; total: number };
+  /** Chamada de teste ao Mercado Pago; null = pagamento desligado. */
+  payments: (() => Promise<unknown>) | null;
   /** Pasta das cópias do banco; sem ela (ou se não existir) não há cópia automática para mostrar. */
   backupDir?: string;
   timeoutMs?: number;
@@ -97,6 +100,11 @@ export function checkHealth(d: HealthDeps): Promise<HealthCheck[]> {
       await d.storagePing();
       return ok("Guardando e entregando os vídeos.");
     }),
+    run("mercadopago", "Pagamentos (Mercado Pago)", async () => {
+      if (!d.payments) return ok("Desligado: faltam as chaves.");
+      await d.payments();
+      return ok("Respondendo.");
+    }),
     run("disk", "Disco do servidor", async () => {
       const { free, total } = await d.disk();
       return space(free, total, 0.15, 0.05);
@@ -111,11 +119,13 @@ export function checkHealth(d: HealthDeps): Promise<HealthCheck[]> {
 
 /** As sondas reais deste servidor. */
 export function healthDeps(pool: Pool): HealthDeps {
+  const mp = mpFromEnv();
   return {
     pool,
     redisUrl: process.env.REDIS_URL ?? "redis://localhost:6380",
     realtimeUrl: `http://127.0.0.1:${Number(process.env.REALTIME_PORT ?? 3001)}/`,
     storagePing: () => createS3(s3ConfigFromEnv()).ping(),
+    payments: mp ? () => mpClient(mp.accessToken).ping() : null,
     disk: async () => {
       const s = await statfs(process.cwd());
       return { free: s.bavail * s.bsize, total: s.blocks * s.bsize };

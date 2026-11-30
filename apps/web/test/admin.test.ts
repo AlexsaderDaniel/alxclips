@@ -4,6 +4,9 @@ import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { getBalance, grant } from "@alx/credits";
+import { subscribe, syncSubscription } from "@alx/billing";
+import { usersWithBalance } from "@alx/admin";
+import { input, row, setup, T, trialUser } from "../../../packages/billing/test/helpers";
 import { handleCreateLimit, handleCreateRecurringCost, handleCredits, handleDeleteLimit, handleDeleteRecurringCost, handleUpdateRecurringCost,handlePayment, handlePlan, handleReleasePause, handleSuspend } from "../lib/admin";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
@@ -235,5 +238,70 @@ describe("limites e pausas", () => {
     expect((await handleReleasePause(await as(admin, "admin", {}), pause, d())).status).toBe(200);
     expect((await pool.query("SELECT released_at IS NOT NULL AS r FROM pauses WHERE id = $1", [pause])).rows[0].r).toBe(true);
     expect((await handleReleasePause(await as(admin, "admin", {}), "nao-uuid", d())).status).toBe(404);
+  });
+});
+
+describe("assinatura no Mercado Pago", () => {
+  /** Conta com assinatura ativa e o admin ligado ao mesmo Mercado Pago de mentira. */
+  async function subscriber() {
+    const w = setup(pool);
+    const admin = await seedUser(pool, { role: "admin" });
+    const u = await trialUser(pool);
+    const r = (await subscribe(w.d, input(u, "pro"))) as { id: string };
+    const mpId = (await row(pool, r.id)).mp_id as string;
+    w.mp.charge(mpId, "approved", T);
+    await syncSubscription(w.d, r.id);
+    const deps = { pool, secret: SECRET, billing: w.d };
+    return { ...w, admin, u, id: r.id, mpId, deps };
+  }
+  const plan = async (s: Awaited<ReturnType<typeof subscriber>>, planId: string, deps = s.deps) =>
+    handlePlan(await as(s.admin, "admin", { userId: s.u, planId }), deps);
+  const text = async (r: Response) => ((await r.json()) as { error?: string; warning?: string });
+
+  it("não troca o plano à mão de quem assina", async () => {
+    const s = await subscriber();
+    const res = await plan(s, "studio");
+    expect(res.status).toBe(422);
+    expect((await text(res)).error).toBe("Essa conta tem assinatura no Mercado Pago. Cancele antes de trocar o plano.");
+    expect((await pool.query("SELECT plan_id FROM users WHERE id = $1", [s.u])).rows[0].plan_id).toBe("pro");
+  });
+
+  it("cancelar cancela no Mercado Pago; sem resposta dele, nada muda", async () => {
+    const s = await subscriber();
+    s.mp.fail("cancel", 0);
+    const res = await plan(s, "cancelar");
+    expect(res.status).toBe(502);
+    expect((await text(res)).error).toBe("O Mercado Pago não respondeu. Nada mudou; tente de novo.");
+    expect((await row(pool, s.id)).status).toBe("active");
+    expect((await plan(s, "cancelar", { ...s.deps, billing: null as never })).status).toBe(502);
+    expect((await plan(s, "cancelar")).status).toBe(200);
+    expect(s.mp.subs.get(s.mpId)!.status).toBe("cancelled");
+    expect(await row(pool, s.id)).toMatchObject({ status: "cancelled", end_reason: "admin" });
+  });
+
+  it("suspender cancela a assinatura", async () => {
+    const s = await subscriber();
+    const res = await handleSuspend(await as(s.admin, "admin", { userId: s.u, suspended: true }), s.deps);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(s.mp.subs.get(s.mpId)!.status).toBe("cancelled");
+  });
+
+  it("suspende mesmo se o cancelamento falhar, avisando", async () => {
+    const s = await subscriber();
+    s.mp.fail("cancel", 500);
+    const res = await handleSuspend(await as(s.admin, "admin", { userId: s.u, suspended: true }), s.deps);
+    expect(res.status).toBe(200);
+    expect((await text(res)).warning).toBe("A assinatura ainda não foi cancelada; o servidor vai tentar de novo.");
+    expect((await pool.query("SELECT status FROM users WHERE id = $1", [s.u])).rows[0].status).toBe("suspended");
+  });
+
+  it("a lista de usuários diz a situação da assinatura", async () => {
+    const s = await subscriber();
+    const of = async () => (await usersWithBalance(pool)).find((x) => x.userId === s.u)!.subscription;
+    expect(await of()).toBe("active");
+    await plan(s, "cancelar");
+    expect(await of()).toBeNull();
+    await subscribe(s.d, input(s.u, "editor"));
+    expect(await of()).toBe("pending");
   });
 });

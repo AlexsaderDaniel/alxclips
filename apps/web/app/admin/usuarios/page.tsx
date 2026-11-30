@@ -34,7 +34,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-[200px] flex-1">
               <div className="flex items-center gap-2"><b className="text-base">{u.label}</b>{u.email && <span className="text-xs text-text-3">{u.email}</span>}{u.role === "admin" && <Chip tone="warn">admin</Chip>}{u.status === "suspended" ? <Chip tone="bad">Suspenso</Chip> : <Chip tone="good">Ativo</Chip>}</div>
-              <div className="mt-0.5 text-xs text-text-3">Plano {u.plan}{u.planEndsAt && ` (até ${new Date(u.planEndsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})`} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"} · <span className="font-mono">{u.userId}</span></div>
+              <div className="mt-0.5 text-xs text-text-3">Plano {u.plan}{u.planEndsAt && ` (até ${new Date(u.planEndsAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})`} · {u.activeMonitors} {u.activeMonitors === 1 ? "monitor ativo" : "monitores ativos"}{u.subscription && ` · Mercado Pago: ${u.subscription === "active" ? "assinatura ativa" : "pagamento em processamento"}`} · <span className="font-mono">{u.userId}</span></div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[13px] text-text-2">
                 <span>Custo (est.) <b className="text-text">{formatBrl(microUsdToBrlMinor(u.costMicroUsd))}</b></span>
                 <span>Receita <b className="text-text">{formatBrl(u.revenueMinor)}</b></span>

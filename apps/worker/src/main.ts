@@ -5,6 +5,8 @@ import { startRenderWorker } from "@alx/exports";
 import { transcribePending } from "./transcribe/sweep";
 import { whisperCli } from "./transcribe/whisper";
 import { startLimitsJob } from "./limits/job";
+import { billingFromEnv } from "@alx/billing";
+import { startBillingJob } from "./billing/job";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds, getUserProfiles } from "@alx/twitch";
 import { fillAvatars } from "./monitor/avatars";
@@ -101,6 +103,10 @@ const renderWorker = startRenderWorker({ pool, s3, now: Date.now }, process.env.
 
 const stopLimits = startLimitsJob(pool, (l) => console.log(`[limites] ${l}`));
 
+const billing = billingFromEnv(pool, process.env, (l) => console.log(`[assinaturas] ${l}`));
+if (!billing) console.log("[assinaturas] pagamento desligado (sem as chaves do Mercado Pago)");
+const stopBilling = startBillingJob(billing);
+
 console.log("[worker] supervisor, fila de render e limites de custo iniciados");
 const timer = setInterval(() => {
   supervisor.tick().catch((err) => console.error("[supervisor] erro no tick:", err));
@@ -112,6 +118,7 @@ function stop() {
   clearInterval(avatarTimer);
   if (whisperTimer) clearInterval(whisperTimer);
   stopLimits();
+  stopBilling();
   void renderWorker.close();
   supervisor.shutdown();
   // a trava de "um worker só" segura uma conexão: sem soltar, pool.end() esperaria para sempre

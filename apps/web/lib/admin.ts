@@ -1,17 +1,23 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { releasePause } from "@alx/admin";
+import { cancelSubscription, MpError, type BillingDeps } from "@alx/billing";
 import { cancelPlan, debit, grant, InsufficientCreditsError, setPlan } from "@alx/credits";
 import { guard, isUuid, json, readJson } from "./http";
 import { requireAdmin } from "./session";
 
-export type AdminDeps = { pool: Pool; secret?: string };
+export type AdminDeps = { pool: Pool; secret?: string; billing?: BillingDeps | null };
 
 const bad = (text: string) => json(422, { error: text });
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
 async function audit(pool: Pool, actor: string, action: string, targetType: string, targetId: string, data: unknown) {
   await pool.query("INSERT INTO audit_log (actor_user_id, action, target_type, target_id, data) VALUES ($1,$2,$3,$4,$5)", [actor, action, targetType, targetId, JSON.stringify(data)]);
+}
+
+/** As assinaturas da conta que ainda podem cobrar. */
+async function liveSubscriptions(pool: Pool, userId: string): Promise<string[]> {
+  return (await pool.query("SELECT id FROM subscriptions WHERE user_id = $1 AND status <> 'cancelled'", [userId])).rows.map((r) => r.id as string);
 }
 
 async function userExists(pool: Pool, id: unknown): Promise<boolean> {
@@ -26,8 +32,19 @@ export function handlePlan(req: Request, d: AdminDeps): Promise<Response> {
     if (!b || typeof b.planId !== "string") return bad("Escolha um plano.");
     if (!(await userExists(d.pool, b.userId))) return json(404, { error: "Usuário não encontrado." });
     const userId = b.userId as string;
-    if (b.planId === "cancelar") {
+    const live = await liveSubscriptions(d.pool, userId);
+    if (b.planId === "cancelar" && live.length) {
+      if (!d.billing) return json(502, { error: "Faltam as chaves do Mercado Pago no servidor. Nada mudou." });
+      try {
+        for (const id of live) await cancelSubscription(d.billing, id, "admin");
+      } catch (err) {
+        if (!(err instanceof MpError)) throw err;
+        return json(502, { error: "O Mercado Pago não respondeu. Nada mudou; tente de novo." });
+      }
+    } else if (b.planId === "cancelar") {
       if (!(await cancelPlan(d.pool, userId))) return bad("Essa conta não tem assinatura ativa para cancelar.");
+    } else if (live.length) {
+      return bad("Essa conta tem assinatura no Mercado Pago. Cancele antes de trocar o plano.");
     } else if (!(await setPlan(d.pool, userId, b.planId))) return bad("Esse plano não está disponível.");
     await audit(d.pool, admin.userId, "user_plan", "user", userId, { planId: b.planId });
     return json(200, { ok: true });
@@ -84,6 +101,15 @@ export function handleSuspend(req: Request, d: AdminDeps): Promise<Response> {
       client.release();
     }
     await audit(d.pool, admin.userId, b.suspended ? "user_suspend" : "user_unsuspend", "user", userId, {});
+    if (b.suspended) {
+      let pending = false;
+      for (const id of await liveSubscriptions(d.pool, userId)) {
+        // se falhar, a consulta do worker cancela depois
+        if (!d.billing) pending = true;
+        else await cancelSubscription(d.billing, id, "admin").catch((err) => ((pending = true), console.error((err as Error).message)));
+      }
+      if (pending) return json(200, { ok: true, warning: "A assinatura ainda não foi cancelada; o servidor vai tentar de novo." });
+    }
     return json(200, { ok: true });
   });
 }

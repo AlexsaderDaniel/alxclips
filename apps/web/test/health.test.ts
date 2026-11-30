@@ -30,7 +30,7 @@ const GB = 1024 ** 3;
 const deps = (o: Partial<HealthDeps> = {}): HealthDeps => ({
   pool, redisUrl: process.env.REDIS_URL ?? "redis://localhost:6380", realtimeUrl: `http://127.0.0.1:${port}/`,
   storagePing: async () => undefined, disk: async () => ({ free: 50 * GB, total: 100 * GB }), memory: () => ({ free: 4 * GB, total: 8 * GB }),
-  timeoutMs: 1500, ...o,
+  payments: null, timeoutMs: 1500, ...o,
 });
 const of = async (id: string, o: Partial<HealthDeps> = {}) => (await checkHealth(deps(o))).find((c) => c.id === id)!;
 
@@ -39,7 +39,7 @@ describe("saúde do site", () => {
     const release = await acquireSingleton(pool, "worker");
     const all = await checkHealth(deps());
     await release!();
-    expect(all.map((c) => c.id)).toEqual(["site", "worker", "realtime", "database", "queue", "storage", "disk", "memory", "backup"]);
+    expect(all.map((c) => c.id)).toEqual(["site", "worker", "realtime", "database", "queue", "storage", "mercadopago", "disk", "memory", "backup"]);
     expect(all.filter((c) => c.id !== "backup").map((c) => [c.id, c.state])).toEqual(all.filter((c) => c.id !== "backup").map((c) => [c.id, "ok"]));
   });
 
@@ -63,6 +63,12 @@ describe("saúde do site", () => {
     await broken.end();
     expect(all.find((c) => c.id === "database")!.state).toBe("down");
     expect(all.find((c) => c.id === "storage")!.state).toBe("ok");
+  });
+
+  it("pagamentos: desligado sem chaves, respondendo ou fora", async () => {
+    expect(await of("mercadopago")).toMatchObject({ label: "Pagamentos (Mercado Pago)", state: "ok", detail: "Desligado: faltam as chaves." });
+    expect(await of("mercadopago", { payments: async () => undefined })).toMatchObject({ state: "ok", detail: "Respondendo." });
+    expect((await of("mercadopago", { payments: async () => { throw new Error("401"); } })).state).toBe("down");
   });
 
   it("um serviço que não responde não trava a tela", async () => {
