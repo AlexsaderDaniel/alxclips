@@ -37,6 +37,8 @@ Versões em uso em 30/11/2026:
 
 Firewall: `ufw allow 22/tcp`, depois `ufw enable` (o `publicar.sh` abre 80 e 443).
 
+Depois de copiar o código (passo 3), ligue o bloqueio de robôs no SSH: `sh /opt/alxclips/scripts/vps/bloquear-robos.sh`.
+
 ## 3. Código, configuração e editor (do PC, no Git Bash, na pasta do projeto)
 
 ```sh
