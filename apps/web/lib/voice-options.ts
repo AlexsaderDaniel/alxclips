@@ -43,6 +43,12 @@ export function splitScript(text: string, max: number = MAX_CHARS): string[] {
 /** Créditos do roteiro inteiro: cada parte é cobrada como um pedido. */
 export const scriptCredits = (text: string): number => splitScript(text).reduce((n, p) => n + creditsFor("tts", { chars: p.length }), 0);
 
+/** Antes de gerar: quanto custa, com quanto a pessoa fica e quanto falta. */
+export function voiceCost(text: string, balance: number): { cost: number; after: number; missing: number } {
+  const cost = scriptCredits(text);
+  return { cost, after: Math.max(0, balance - cost), missing: Math.max(0, cost - balance) };
+}
+
 /** Junta WAVs do mesmo formato num só (as partes de um roteiro longo). Roda no navegador. */
 export function joinWavs(parts: Uint8Array[]): Uint8Array {
   const read = (w: Uint8Array) => {

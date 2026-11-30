@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { requestScript } from "../lib/voice-client";
-import { joinWavs, MAX_CHARS, MAX_SCRIPT_CHARS, scriptCredits, splitScript, wavDurationMs } from "../lib/voice-options";
+import { joinWavs, MAX_CHARS, MAX_SCRIPT_CHARS, scriptCredits, splitScript, voiceCost, wavDurationMs } from "../lib/voice-options";
 
 /** WAV mono 16 bits a 8000 Hz com as amostras dadas. */
 function wav(samples: number[], rate = 8000): Uint8Array {
@@ -47,6 +47,12 @@ describe("roteiro longo (até 10.000 letras) em partes", () => {
   it("o custo é a soma das partes", () => {
     expect(scriptCredits("a".repeat(150))).toBe(2);
     expect(scriptCredits(long)).toBe(splitScript(long).reduce((n, p) => n + Math.ceil(p.length / 100), 0));
+  });
+
+  it("diz antes quanto custa, com quanto a pessoa fica e quanto falta", () => {
+    expect(voiceCost("", 118)).toEqual({ cost: 0, after: 118, missing: 0 });
+    expect(voiceCost("  " + "a".repeat(250) + "  ", 118)).toEqual({ cost: 3, after: 115, missing: 0 });
+    expect(voiceCost("a".repeat(900), 5)).toEqual({ cost: 9, after: 0, missing: 4 });
   });
 
   it("junta os áudios num WAV só, na ordem", () => {

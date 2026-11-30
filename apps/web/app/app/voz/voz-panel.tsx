@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Download, Play, Square, Trash2 } from "lucide-react";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { createProjectWithVoice, formatSeconds, requestScript, voiceFileName } from "@/lib/voice-client";
-import { audioSeconds, clock, MAX_SCRIPT_CHARS, sampleUrl, scriptCredits, VOICES, waitSeconds } from "@/lib/voice-options";
+import { audioSeconds, clock, MAX_SCRIPT_CHARS, sampleUrl, voiceCost, VOICES, waitSeconds } from "@/lib/voice-options";
 
 type Made = { id: number; text: string; voiceLabel: string; durationMs: number; blob: Blob; url: string; name: string; saved?: boolean };
 
@@ -63,6 +64,8 @@ export function VozPanel() {
     return () => clearInterval(t);
   }, [busy]);
   const chars = text.trim().length;
+  const price = voiceCost(text, me?.credits ?? 0);
+  const credits = (n: number) => `${n} ${n === 1 ? "crédito" : "créditos"}`;
   const [part, setPart] = useState({ n: 1, total: 1 });
 
   // amostra de cada voz (arquivo pronto, de graça): uma por vez; clicar de novo para
@@ -82,8 +85,6 @@ export function VozPanel() {
 
   async function generate() {
     setError(null);
-    // confere antes: um roteiro em partes não deve parar no meio por falta de crédito
-    if (me && scriptCredits(text) > me.credits) return setError(`Esse roteiro custa ${scriptCredits(text)} créditos e você tem ${me.credits}.`);
     setPart({ n: 1, total: 1 });
     setBusy(true);
     try {
@@ -155,13 +156,18 @@ export function VozPanel() {
         </div>
 
         {error && <p role="alert" className="mt-4 font-medium text-danger-text">{error}</p>}
-        <div className="mt-5 flex items-center gap-4">
-          <Button variant="primary" className="rounded-xl px-7 py-3 text-[15px] font-extrabold" disabled={busy || text.trim() === ""} onClick={() => void generate()}>
-            {busy ? "Gerando a voz…" : "Gerar voz"}
+        <div className="mt-5 flex flex-wrap items-center gap-4">
+          {/* o botão também trava sem saldo: um roteiro em partes não deve parar no meio */}
+          <Button variant="primary" className="rounded-xl px-7 py-3 text-[15px] font-extrabold" disabled={busy || chars === 0 || (!!me && price.missing > 0)} onClick={() => void generate()}>
+            {busy ? "Gerando a voz…" : price.cost ? `Gerar voz por ${credits(price.cost)}` : "Gerar voz"}
           </Button>
           {busy && <span className="text-[13px] text-text-3" role="status">Gerando há {clock(waited)}{part.total > 1 && ` · parte ${part.n} de ${part.total}`} · costuma levar cerca de {clock(waitSeconds(chars, voice))}.</span>}
-          {!busy && me && chars > 0 && (
-            <span className="text-[13px] text-text-3">Custa {scriptCredits(text)} de {me.credits} créditos.</span>
+          {!busy && me && (
+            <div role="status" className={cn("rounded-xl border px-3.5 py-2.5 text-[14px]", price.missing ? "border-warning/40 bg-warning/10 text-warning-text" : "border-accent/35 bg-accent/10 text-text")}>
+              {chars === 0 ? <>Cada 100 letras custam <b>1 crédito</b>. Você tem <b>{credits(me.credits)}</b>.</>
+                : price.missing ? <>Custa <b>{credits(price.cost)}</b> e você tem <b>{me.credits}</b>: faltam <b>{price.missing}</b>. <Link href="/app/planos" className="font-bold underline">Ver planos</Link></>
+                : <>Você tem <b>{credits(me.credits)}</b> e vai ficar com <b>{price.after}</b>.</>}
+            </div>
           )}
         </div>
       </div>
