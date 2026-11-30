@@ -87,9 +87,11 @@ Pelo código do site, contra o Mercado Pago, com os cartões de teste publicados
 - Cancelar: ok (`cancelled`); cancelar de novo volta 400 e o site trata como cancelada. Mudar o valor: ok.
 - Busca pela referência: funciona, mas a assinatura nova **demora a aparecer** (vazia no primeiro minuto), o que a procura por 3 dias cobre.
 - Reembolso pela API: **recusado na conta de teste** (401 "Unauthorized use of live credentials"). O site avisou, cancelou a cobrança e manteve o plano pago. **Conferir na compra real, antes de anunciar o botão como certo.**
+- Formulário preenchido pelo dono: ok, com a troca de plano (Pro substituído, Editor cobrado).
+- Reembolso feito pelo dono no painel do vendedor: a consulta percebeu, o plano encerrou na hora, os créditos zeraram e o pagamento deixou de contar.
 
 ## A conferir
-Reembolso pela API com a conta real; o formulário preenchido por uma pessoa (documento incluído); renovação do mês seguinte; divergência de e-mail entre o formulário e `payer_email` com conta real.
+Reembolso pela API com a conta real; renovação do mês seguinte; divergência de e-mail entre o formulário e `payer_email` com conta real.
 
 ## Fica com quem programa
 Tabelas, rotas, nomes, onde mora o código comum ao site e ao worker, e o desenho exato das telas (no padrão do site).
