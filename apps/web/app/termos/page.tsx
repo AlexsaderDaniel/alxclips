@@ -58,6 +58,7 @@ const SECTIONS: LegalSection[] = [
       "Arrependimento: na primeira assinatura da conta, até 7 dias depois da primeira cobrança, você pode cancelar e receber o reembolso total pela própria tela Planos, e o plano acaba na hora. Nos outros casos, peça pelo e-mail abaixo. Isso não reduz nenhum direito que a lei garante a você.",
       "Para trocar de plano, você assina o outro pelo valor cheio. Quando esse pagamento é aprovado, o anterior é cancelado, sem desconto dos dias que sobraram.",
       "Quando houver promoção de lançamento na tela, o preço menor vale nas 3 primeiras cobranças, para as 5 primeiras assinaturas e só na primeira de cada conta. Depois vale o preço cheio mostrado junto.",
+      "Se uma cobrança acontecer sem liberar um plano, por exemplo numa troca de que você desistiu enquanto processava, o valor é devolvido.",
       "Reembolso ou contestação de uma cobrança no cartão encerra o plano.",
     ],
   },

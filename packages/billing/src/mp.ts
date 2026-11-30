@@ -41,7 +41,7 @@ function subscription(r: Json): MpSubscription {
 }
 
 export function mpClient(accessToken: string, fetchFn: typeof fetch = fetch, base = "https://api.mercadopago.com"): MpClient {
-  async function call(method: string, path: string, body?: Json, extra: Record<string, string> = {}): Promise<Json> {
+  async function call(method: string, path: string, body?: Json, extra: Record<string, string> = {}, timeoutMs = 10_000): Promise<Json> {
     const where = `${method} ${path.split("?")[0]}`; // sem a busca: ela leva o e-mail
     let res: Response;
     try {
@@ -49,7 +49,7 @@ export function mpClient(accessToken: string, fetchFn: typeof fetch = fetch, bas
         method,
         headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json", ...extra },
         body: body && JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new MpError(0, `Mercado Pago sem resposta (${where})`);
@@ -72,17 +72,21 @@ export function mpClient(accessToken: string, fetchFn: typeof fetch = fetch, bas
           reason: i.reason, external_reference: i.reference, payer_email: i.payerEmail, card_token_id: i.cardToken,
           status: "authorized", back_url: i.backUrl,
           auto_recurring: { frequency: 1, frequency_type: "months", ...money(i.amountMinor) },
-        }),
+        }, {}, 30_000), // criar valida o cartão e pode demorar: desistir cedo deixa a assinatura sem dono
       );
     },
     async get(id) {
       return subscription(await call("GET", one(id)));
     },
     async find(reference, payerEmail) {
-      // shortcut: olha as 50 primeiras assinaturas desse e-mail; ninguém passa disso aqui
-      const r = await call("GET", `/preapproval/search?payer_email=${encodeURIComponent(payerEmail)}&limit=50`);
-      const found = (r.results as Json[] | undefined)?.find((s) => s.external_reference === reference);
-      return found ? subscription(found) : null;
+      // pelo e-mail e, se o Mercado Pago guardou outro, entre as mais recentes
+      // shortcut: olha 50 de cada; com mais assinaturas novas por dia que isso, paginar
+      for (const by of [`payer_email=${encodeURIComponent(payerEmail)}`, "sort=date_created%3Adesc"]) {
+        const r = await call("GET", `/preapproval/search?${by}&limit=50`);
+        const found = (r.results as Json[] | undefined)?.find((s) => s.external_reference === reference);
+        if (found) return subscription(found);
+      }
+      return null;
     },
     async cancel(id) {
       await call("PUT", one(id), { status: "cancelled" });

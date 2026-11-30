@@ -2,7 +2,7 @@ import type { Queryable } from "@alx/db";
 import { syncPlanCredits } from "@alx/credits";
 import { MpError } from "./mp";
 import { REFUND_DAYS, type BillingDeps } from "./rules";
-import { markCancelled } from "./sync";
+import { markCancelled, withUserLock } from "./sync";
 
 /** Para de cobrar; o plano vale até o fim do período pago. Se o Mercado Pago não confirmar, lança e nada muda. */
 export async function cancelSubscription(d: BillingDeps, id: string, why: "user" | "admin"): Promise<void> {
@@ -16,8 +16,10 @@ export async function cancelSubscription(d: BillingDeps, id: string, why: "user"
   } catch (err) {
     if ((await d.mp.get(mpId).catch(() => null))?.status !== "cancelled") throw err;
   }
-  await d.pool.query("UPDATE subscriptions SET mp_id = $2 WHERE id = $1", [id, mpId]);
-  await markCancelled(d.pool, id, why, d.now());
+  await withUserLock(d.pool, sub.user_id, async (db) => {
+    await db.query("UPDATE subscriptions SET mp_id = $2 WHERE id = $1", [id, mpId]);
+    await markCancelled(db, id, why, d.now());
+  });
   await syncPlanCredits(d.pool, sub.user_id, d.now());
 }
 
@@ -49,9 +51,11 @@ export async function refundSubscription(d: BillingDeps, id: string): Promise<"o
     d.log?.(`assinatura ${id}: reembolso falhou (${(err as Error).message})`);
     return "refund_failed";
   }
-  await d.pool.query("UPDATE payments SET status = 'refunded' WHERE provider = 'mercadopago' AND external_ref = ANY($1::text[])", [refunded]);
-  await d.pool.query("UPDATE subscriptions SET end_reason = 'refund', paid_until = $2 WHERE id = $1", [id, d.now()]);
-  await d.pool.query("UPDATE users SET plan_ends_at = $2, plan_paid_until = $2 WHERE subscription_id = $1", [id, d.now()]);
+  await withUserLock(d.pool, sub.user_id, async (db) => {
+    await db.query("UPDATE payments SET status = 'refunded' WHERE provider = 'mercadopago' AND external_ref = ANY($1::text[])", [refunded]);
+    await db.query("UPDATE subscriptions SET end_reason = 'refund', paid_until = $2 WHERE id = $1", [id, d.now()]);
+    await db.query("UPDATE users SET plan_ends_at = $2, plan_paid_until = $2 WHERE subscription_id = $1", [id, d.now()]);
+  });
   await syncPlanCredits(d.pool, sub.user_id, d.now());
   return "ok";
 }

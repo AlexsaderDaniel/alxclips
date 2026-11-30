@@ -37,7 +37,8 @@ async function req(userId: string | null, method = "GET", body?: unknown) {
   if (userId) headers.cookie = `${SESSION_COOKIE}=${await sealSession({ userId, role: "user" }, SECRET)}`;
   return new Request("http://x/api/subscriptions", { method, headers, body: body ? JSON.stringify(body) : undefined });
 }
-const form = (o: Record<string, unknown> = {}) => ({ planId: "pro", cardToken: "tok-cartao", email: "pagador@exemplo.com", captcha: "c", ...o });
+const PRICE: Record<string, number> = { starter: 2990, pro: 6990, editor: 11990, studio: 19990, business: 84990 };
+const form = (o: Record<string, unknown> = {}) => ({ planId: "pro", cardToken: "tok-cartao", email: "pagador@exemplo.com", captcha: "c", amountMinor: PRICE[(o.planId as string) ?? "pro"], ...o });
 const send = async (w: ReturnType<typeof world>, u: string, o: Record<string, unknown> = {}) => handleSubscribe(await req(u, "POST", form(o)), w.web);
 const view = async (w: ReturnType<typeof world>, u: string) => (await (await handleBilling(await req(u), w.web)).json()) as BillingView;
 const error = async (r: Response) => [r.status, ((await r.json()) as { error: string }).error];
@@ -139,6 +140,14 @@ describe("assinar", () => {
     expect(await error(await send(w, u))).toEqual([422, "O cartão foi recusado. Confira os dados ou use outro."]);
     w.mp.fail("create", 401);
     expect(await error(await send(w, u))).toEqual([502, "O Mercado Pago não respondeu. Nada foi cobrado; tente de novo mais tarde."]);
+  });
+
+  it("preço diferente do que a pessoa viu: avisa e não cobra", async () => {
+    const w = world();
+    const u = await trialUser(pool);
+    expect(await error(await send(w, u, { amountMinor: 1 }))).toEqual([409, "O preço mudou. Confira o novo valor e tente de novo."]);
+    for (const amountMinor of [undefined, "6990", 69.9]) expect((await send(w, u, { amountMinor })).status).toBe(422);
+    expect(w.mp.subs.size).toBe(0);
   });
 
   it("já processando e mesmo plano", async () => {

@@ -27,7 +27,7 @@ Para saber se pagou: **o servidor pergunta à API do Mercado Pago** (decisão de
 4. A tela mostra "Processando pagamento". A primeira cobrança sai em cerca de 1 hora (o MP antes valida o cartão com um valor mínimo, devolvido).
 5. **O plano só é liberado com a primeira cobrança aprovada.** O ciclo conta dessa data.
 6. Primeira cobrança recusada: a assinatura é cancelada e a tela pede para tentar outro cartão.
-7. Dá para cancelar enquanto processa: nada é liberado. Se a cobrança passar mesmo assim, vale o período pago, com o direito ao reembolso de 7 dias.
+7. Dá para cancelar enquanto processa: nada é liberado. Se a cobrança passar mesmo assim, vale o período pago, com o direito ao reembolso de 7 dias. **Exceção (revisão de 30/11):** se a pessoa manteve outra assinatura ativa ou um plano sem fim dado pelo admin, ou já tem uma assinatura mais nova, o plano não é trocado e o valor é devolvido sozinho.
 
 ### Renovar
 - Cada cobrança aprovada paga um ciclo: o acesso e os créditos daquele ciclo vêm dela. Créditos do mês novo não entram antes da cobrança.
@@ -60,7 +60,8 @@ Starter R$ 23,90, Pro R$ 55,90, Editor R$ 95,90, Studio R$ 159,90 nas 3 primeira
 - Limite de 5 tentativas de assinar por conta por dia, além do limite por IP (barra quem testa cartão roubado).
 - Cliques repetidos ou pedidos simultâneos não criam duas assinaturas.
 - Chave de acesso e código do cartão nunca vão para log. Chave só no `.env`.
-- Mercado Pago fora do ar ao assinar: mensagem clara, nada é liberado. Se não der para saber se a assinatura foi criada, o servidor procura antes de deixar tentar de novo.
+- Mercado Pago fora do ar ao assinar: mensagem clara, nada é liberado. Se não der para saber se a assinatura foi criada, o servidor procura antes de deixar tentar de novo; sem achar em 10 minutos libera a tentativa e continua procurando por 3 dias, para cancelar o que aparecer.
+- Se o preço mudar entre abrir o formulário e enviar, nada é cobrado e a tela pede para conferir.
 - Worker parado: nada é liberado nem renovado até voltar; passados os 3 dias, o plano para (falha para o lado fechado).
 - Sem `MP_ACCESS_TOKEN` e `MP_PUBLIC_KEY`, a tela continua "Pagamento em breve".
 

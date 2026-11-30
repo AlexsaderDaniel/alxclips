@@ -91,6 +91,7 @@ describe("primeira cobrança", () => {
     const next = await active("editor", { user: old.u, world: old.world });
     old.mp.charge(old.mpId, "approved", T);
     await sync(old.d, old.id);
+    expect((await payments(old.u)).map((p) => p.status).sort()).toEqual(["paid", "refunded"]);
     expect((await planState(pool, old.u, T))!.planId).toBe("editor");
     expect((await pool.query("SELECT subscription_id FROM users WHERE id = $1", [old.u])).rows[0].subscription_id).toBe(next.id);
   });

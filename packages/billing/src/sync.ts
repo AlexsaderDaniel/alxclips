@@ -14,15 +14,20 @@ type Cancellation = { id: string; mpId: string; reason: EndReason };
 const DAY = 86_400_000;
 /** Quanto uma cobrança pode vir antes da virada do ciclo e ainda pagar o ciclo seguinte. */
 const EARLY_DAYS = 5;
-/** Sem notícia do pedido de criação depois disso, ele não valeu. */
+/** Sem achar o pedido de criação depois disso, libera nova tentativa (mas continua procurando por 3 dias). */
 const CREATING_TIMEOUT_MS = 10 * 60_000;
 
 /** Início e fim do período pago pelas cobranças aprovadas (null sem nenhuma). */
 export function paidThrough(approved: Date[]): { startedAt: Date; paidUntil: Date } | null {
   const [startedAt, ...later] = [...approved].sort((a, b) => a.getTime() - b.getTime());
   if (!startedAt) return null;
-  const ends = [startedAt, ...later.map((d) => new Date(d.getTime() + EARLY_DAYS * DAY))].map((d) => cycleOf(startedAt, d).end.getTime());
-  return { startedAt, paidUntil: new Date(Math.max(...ends)) };
+  let paidUntil = cycleOf(startedAt, startedAt).end;
+  for (const date of later) {
+    const byDate = cycleOf(startedAt, new Date(date.getTime() + EARLY_DAYS * DAY)).end;
+    const next = cycleOf(startedAt, paidUntil).end; // cada cobrança paga pelo menos mais um ciclo
+    paidUntil = byDate > next ? byDate : next;
+  }
+  return { startedAt, paidUntil };
 }
 
 /** A assinatura parou de cobrar: o plano que ela manda vale só até o fim do período pago. */
@@ -52,6 +57,14 @@ export async function inTransaction<T>(pool: Pool, fn: (db: PoolClient) => Promi
   }
 }
 
+/** Uma mudança por conta de cada vez: consulta, cancelamento e reembolso não se atropelam. */
+export function withUserLock<T>(pool: Pool, userId: string, fn: (db: PoolClient) => Promise<T>): Promise<T> {
+  return inTransaction(pool, async (db) => {
+    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`sub:${userId}`]);
+    return fn(db);
+  });
+}
+
 /** Grava os pagamentos (um por id do Mercado Pago). Devolve true se apareceu um reembolso ou contestação novo. */
 async function recordCharges(db: Queryable, userId: string, charges: MpCharge[]): Promise<boolean> {
   let refunded = false;
@@ -72,19 +85,33 @@ async function recordCharges(db: Queryable, userId: string, charges: MpCharge[])
 
 /** Aplica no banco o que o Mercado Pago contou e devolve o que ainda precisa ser pedido a ele. */
 function apply(d: BillingDeps, id: string, userId: string, remote: MpSubscription, charges: MpCharge[]) {
-  return inTransaction(d.pool, async (db) => {
-    // site e worker podem consultar juntos
-    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`sub:${userId}`]);
-    const row = (await db.query("SELECT * FROM subscriptions WHERE id = $1", [id])).rows[0];
-    const user = (await db.query("SELECT status, subscription_id FROM users WHERE id = $1 FOR UPDATE", [userId])).rows[0];
+  return withUserLock(d.pool, userId, async (db) => {
+    const row = (await db.query("SELECT * FROM subscriptions WHERE id = $1 FOR UPDATE", [id])).rows[0];
+    const user = (
+      await db.query(
+        "SELECT u.status, u.subscription_id, u.plan_ends_at, p.kind FROM users u JOIN plans p ON p.id = u.plan_id WHERE u.id = $1 FOR UPDATE OF u",
+        [userId],
+      )
+    ).rows[0];
     const now = d.now();
     const governsNow = user.subscription_id === id;
     const cancellations: Cancellation[] = [];
+    let refunds: string[] = []; // cobranças que não dão acesso a nada: voltam para a pessoa
     let raisePriceTo: number | null = null;
     let end: EndReason | null = null;
 
     const newRefund = await recordCharges(db, userId, charges);
-    const approved = charges.filter((c) => c.status === "approved").map((c) => c.at);
+    const paidCharges = charges.filter((c) => c.status === "approved");
+    const approved = paidCharges.map((c) => c.at);
+    const governing =
+      !governsNow && user.subscription_id
+        ? (await db.query("SELECT status, created_at FROM subscriptions WHERE id = $1", [user.subscription_id])).rows[0]
+        : undefined;
+    const newer = !!governing && governing.created_at > row.created_at;
+    // desistida antes de pagar não passa por cima do que a pessoa manteve (assinatura viva ou plano sem fim dado pelo admin)
+    const adminPlan = !user.subscription_id && user.kind === "paid" && !user.plan_ends_at;
+    const kept = row.status === "cancelled" && !governsNow && (governing?.status === "active" || adminPlan);
+    const useless = !row.started_at && !governsNow && (newer || kept);
 
     if (newRefund) {
       end = "refund";
@@ -92,6 +119,12 @@ function apply(d: BillingDeps, id: string, userId: string, remote: MpSubscriptio
       if (governsNow) await db.query("UPDATE users SET plan_ends_at = $2, plan_paid_until = $2 WHERE id = $1", [userId, now]);
     } else if (row.end_reason === "refund") {
       end = "refund"; // reembolsada nunca volta a valer
+      if (governsNow) {
+        await db.query("UPDATE users SET plan_ends_at = LEAST(plan_ends_at, $2), plan_paid_until = $2 WHERE id = $1", [userId, row.paid_until]);
+      }
+    } else if (approved.length && useless) {
+      refunds = paidCharges.map((c) => c.paymentId);
+      if (row.status !== "cancelled") end = "replaced";
     } else if (!approved.length) {
       if (!row.started_at && charges.some((c) => c.status === "rejected")) end = "rejected";
     } else {
@@ -100,10 +133,8 @@ function apply(d: BillingDeps, id: string, userId: string, remote: MpSubscriptio
       const paidUntil: Date = row.paid_until > paid.paidUntil ? row.paid_until : paid.paidUntil;
       const status = row.status === "pending" ? "active" : row.status;
       await db.query("UPDATE subscriptions SET status = $2, started_at = $3, paid_until = $4 WHERE id = $1", [id, status, startedAt, paidUntil]);
-      // assume o plano quem paga pela primeira vez, a não ser que uma assinatura mais nova já mande
-      const newer =
-        !governsNow && (await db.query("SELECT 1 FROM subscriptions WHERE id = $1 AND created_at > $2", [user.subscription_id, row.created_at])).rowCount;
-      const governs = governsNow || (!row.started_at && !newer);
+      // assume o plano quem paga pela primeira vez (os casos em que não deve já saíram acima)
+      const governs = governsNow || !row.started_at;
       if (governs) {
         const endsAt = new Date(paidUntil.getTime() + (status === "active" ? GRACE_DAYS * DAY : 0));
         await db.query(
@@ -127,33 +158,49 @@ function apply(d: BillingDeps, id: string, userId: string, remote: MpSubscriptio
     if (remote.status === "cancelled") await markCancelled(db, id, end ?? "gateway", now);
     else if (end) cancellations.push({ id, mpId: remote.id, reason: end });
 
-    return { cancellations, raisePriceTo };
+    return { cancellations, refunds, raisePriceTo };
   });
 }
 
 export async function syncSubscription(d: BillingDeps, id: string): Promise<void> {
-  const sub = (await d.pool.query("SELECT user_id, mp_id, status, payer_email, created_at FROM subscriptions WHERE id = $1", [id])).rows[0];
+  const sub = (await d.pool.query("SELECT user_id, mp_id, status, end_reason, payer_email, created_at FROM subscriptions WHERE id = $1", [id])).rows[0];
   if (!sub) return;
   let mpId = sub.mp_id as string | null;
   if (!mpId) {
-    if (sub.status !== "creating") return;
+    const creating = sub.status === "creating";
+    if (!creating && !(sub.status === "cancelled" && sub.end_reason === "gateway")) return;
     const found = await d.mp.find(id, sub.payer_email);
     if (!found) {
-      if (d.now().getTime() - sub.created_at.getTime() > CREATING_TIMEOUT_MS) await markCancelled(d.pool, id, "gateway", d.now());
+      if (creating && d.now().getTime() - sub.created_at.getTime() > CREATING_TIMEOUT_MS) {
+        await withUserLock(d.pool, sub.user_id, (db) => markCancelled(db, id, "gateway", d.now()));
+      }
       return;
     }
-    await d.pool.query("UPDATE subscriptions SET status = 'pending', mp_id = $2 WHERE id = $1 AND status = 'creating'", [id, found.id]);
+    // achada depois de desistir continua cancelada aqui, e o passo seguinte cancela lá
+    await d.pool.query(
+      "UPDATE subscriptions SET mp_id = $2, status = CASE WHEN status = 'creating' THEN 'pending' ELSE status END WHERE id = $1 AND mp_id IS NULL",
+      [id, found.id],
+    );
     mpId = found.id;
   }
   const remote = await d.mp.get(mpId);
   const charges = await d.mp.charges(mpId);
-  const { cancellations, raisePriceTo } = await apply(d, id, sub.user_id, remote, charges);
+  const { cancellations, refunds, raisePriceTo } = await apply(d, id, sub.user_id, remote, charges);
   for (const c of cancellations) {
     try {
       await d.mp.cancel(c.mpId);
-      await markCancelled(d.pool, c.id, c.reason, d.now());
+      await withUserLock(d.pool, sub.user_id, (db) => markCancelled(db, c.id, c.reason, d.now()));
     } catch (err) {
       d.log?.(`assinatura ${c.id}: ainda não cancelou no Mercado Pago, tento de novo (${(err as Error).message})`);
+    }
+  }
+  for (const paymentId of refunds) {
+    try {
+      await d.mp.refund(paymentId);
+      await d.pool.query("UPDATE payments SET status = 'refunded' WHERE provider = 'mercadopago' AND external_ref = $1", [paymentId]);
+      d.log?.(`assinatura ${id}: cobrança sem acesso devolvida`);
+    } catch (err) {
+      d.log?.(`assinatura ${id}: cobrança sem acesso ainda não devolvida, tento de novo (${(err as Error).message})`);
     }
   }
   await syncPlanCredits(d.pool, sub.user_id, d.now()); // fora da transação: usa outra trava
@@ -171,7 +218,8 @@ export async function syncDue(d: BillingDeps): Promise<number> {
        OR ((checked_at IS NULL OR checked_at <= $1::timestamptz - interval '1 hour') AND
            (status = 'active'
             OR (status = 'cancelled' AND mp_id IS NOT NULL
-                AND (paid_until > $1 OR (paid_until IS NULL AND cancelled_at > $1::timestamptz - interval '2 days')))))
+                AND (paid_until > $1 OR (paid_until IS NULL AND cancelled_at > $1::timestamptz - interval '3 days')))
+            OR (status = 'cancelled' AND mp_id IS NULL AND end_reason = 'gateway' AND cancelled_at > $1::timestamptz - interval '3 days')))
      ORDER BY checked_at NULLS FIRST`,
     [d.now()],
   );

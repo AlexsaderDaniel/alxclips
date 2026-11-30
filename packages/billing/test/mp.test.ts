@@ -58,6 +58,18 @@ describe("cliente do Mercado Pago", () => {
     expect(await mp.find("nada", "a@b.com")).toBeNull();
   });
 
+  it("sem achar pelo e-mail, procura entre as mais recentes", async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      const results = url.includes("payer_email") ? [] : [{ id: "mp1", status: "authorized", external_reference: "ref-1" }];
+      return new Response(JSON.stringify({ results }));
+    }) as unknown as typeof fetch;
+    expect((await mpClient("k", fetchFn).find("ref-1", "a@b.com"))!.id).toBe("mp1");
+    expect(urls[1]).toContain("sort=date_created%3Adesc");
+    expect(urls[1]).not.toContain("payer_email");
+  });
+
   it("cancela e muda o valor", async () => {
     const f = fake({});
     const mp = mpClient("k", f.fetchFn);

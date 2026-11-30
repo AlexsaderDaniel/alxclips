@@ -37,7 +37,7 @@ export function fakeMp() {
       }),
     get: (id) => run("get", id, () => view(sub(id))),
     find: (reference) => run("find", reference, () => {
-      const s = [...subs.values()].find((x) => x.externalReference === reference);
+      const s = fake.unlisted ? undefined : [...subs.values()].find((x) => x.externalReference === reference);
       return s ? view(s) : null;
     }),
     cancel: (id) => run("cancel", id, () => void (sub(id).status = "cancelled")),
@@ -54,7 +54,9 @@ export function fakeMp() {
     c.status = status;
   }
 
-  return Object.assign(client, {
+  const fake = Object.assign(client, {
+    /** A busca ainda não enxerga o que foi criado. */
+    unlisted: false,
     subs,
     calls,
     mark,
@@ -68,4 +70,5 @@ export function fakeMp() {
       failures.set(method, { status, afterEffect: o.afterEffect ?? false });
     },
   });
+  return fake;
 }

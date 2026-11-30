@@ -42,6 +42,7 @@ const REFUSALS = {
   not_allowed: [403, "Sua conta não pode assinar. Fale com a gente."],
   processing: [409, "Já há um pagamento em processamento."],
   same_plan: [409, "Você já tem esse plano."],
+  price_changed: [409, "O preço mudou. Confira o novo valor e tente de novo."],
   card_refused: [422, "O cartão foi recusado. Confira os dados ou use outro."],
   unavailable: [502, "O Mercado Pago não respondeu. Nada foi cobrado; tente de novo mais tarde."],
 } as const;
@@ -92,13 +93,14 @@ export function handleSubscribe(req: Request, d: WebBillingDeps): Promise<Respon
     if (!d.billing || !d.captcha) return fail(503, OFF);
     const b = await readJson(req);
     const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
-    if (!b || !text(b.planId, 40) || !text(b.cardToken, 200) || !text(b.email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) {
+    const price = b?.amountMinor; // o preço que a tela mostrou; quem cobra é o do banco
+    if (!b || !text(b.planId, 40) || !text(b.cardToken, 200) || !text(b.email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email) || !Number.isInteger(price)) {
       return fail(422, "Confira os dados do cartão e tente de novo.");
     }
     if (!(await verifyCaptcha(b.captcha, clientIp(req), d.captcha.secretKey, d.fetchFn))) return fail(422, "Confirme que você não é um robô.");
     const limit = [{ key: `assinar:${s.userId}`, max: 5, windowMs: 24 * 3600_000 }];
     if (!(await reserve(d.pool, limit, d.now?.() ?? new Date()))) return fail(429, "Muitas tentativas hoje. Tente de novo amanhã.");
-    const r = await subscribe(d.billing, { userId: s.userId, planId: b.planId, cardToken: b.cardToken, payerEmail: b.email });
+    const r = await subscribe(d.billing, { userId: s.userId, planId: b.planId, cardToken: b.cardToken, payerEmail: b.email, expectedAmountMinor: price as number });
     if (!r.ok) {
       const [status, error] = REFUSALS[r.reason];
       return fail(status, error);

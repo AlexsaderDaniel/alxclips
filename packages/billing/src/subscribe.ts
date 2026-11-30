@@ -1,8 +1,9 @@
 import { MpError } from "./mp";
 import { promoAvailable, promoOpen, type BillingDeps } from "./rules";
 
-export type SubscribeInput = { userId: string; planId: string; cardToken: string; payerEmail: string };
-type Refusal = "unavailable_plan" | "not_allowed" | "processing" | "same_plan" | "card_refused" | "unavailable";
+/** `expectedAmountMinor`: o preço que a pessoa viu; se o de agora for outro, nada é cobrado. */
+export type SubscribeInput = { userId: string; planId: string; cardToken: string; payerEmail: string; expectedAmountMinor?: number };
+type Refusal = "unavailable_plan" | "not_allowed" | "processing" | "same_plan" | "price_changed" | "card_refused" | "unavailable";
 export type SubscribeResult = { ok: true; id: string; state: "pending" | "checking" } | { ok: false; reason: Refusal };
 
 /** Resposta do Mercado Pago que não é culpa do cartão: chave errada, sem permissão ou pedidos demais. */
@@ -28,6 +29,7 @@ async function reserveRow(d: BillingDeps, i: SubscribeInput): Promise<{ id: stri
       if (current?.plan_id === i.planId && (current.status === "active" || current.paid_until > d.now())) return "same_plan" as const;
       const promo = plan.promo_price_minor !== null && promoOpen(d.promoUntil, d.now()) && (await promoAvailable(client, i.userId));
       const amountMinor: number = promo ? plan.promo_price_minor : plan.price_minor;
+      if (i.expectedAmountMinor !== undefined && i.expectedAmountMinor !== amountMinor) return "price_changed" as const;
       const r = await client.query(
         `INSERT INTO subscriptions (user_id, plan_id, payer_email, amount_minor, full_amount_minor, promo, created_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
@@ -46,7 +48,9 @@ async function reserveRow(d: BillingDeps, i: SubscribeInput): Promise<{ id: stri
   }
 }
 
-export async function subscribe(d: BillingDeps, i: SubscribeInput): Promise<SubscribeResult> {
+export async function subscribe(d: BillingDeps, input: SubscribeInput): Promise<SubscribeResult> {
+  // em minúsculas dos dois lados, para a busca de uma criação perdida achar
+  const i = { ...input, payerEmail: input.payerEmail.trim().toLowerCase() };
   const row = await reserveRow(d, i);
   if (typeof row === "string") return { ok: false, reason: row };
   const { id } = row;

@@ -78,7 +78,7 @@ export function SubscribeDialog({ plan, offer, publicKey, siteKey, switching, on
         const r = await fetch("/api/subscriptions", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ planId: plan.id, cardToken: card.token, email: card.payer?.email, captcha: live.current.captcha }),
+          body: JSON.stringify({ planId: plan.id, amountMinor: amount, cardToken: card.token, email: card.payer?.email, captcha: live.current.captcha }),
         }).catch(() => null);
         if (r?.ok) return live.current.onDone();
         const data = (await r?.json().catch(() => null)) as { error?: string } | null | undefined;
