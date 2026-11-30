@@ -14,6 +14,7 @@ describe("limite de pedidos", () => {
     ["entrar", "GET", "/api/auth/login", 20],
     ["voltar da Twitch", "GET", "/api/auth/callback?code=1", 20],
     ["Voz IA", "POST", "/api/voice", 10],
+    ["assinar", "POST", "/api/subscriptions", 10],
     ["exportar", "POST", "/api/projects/abc/exports", 10],
     ["enviar arquivo", "POST", "/api/projects/abc/assets", 30],
     ["outras alterações", "DELETE", "/api/monitors/abc", 120],

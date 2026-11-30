@@ -27,6 +27,10 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
       )
     ).rows[0].n;
     const plan = (await planState(d.pool, s.userId))!;
+    // assinatura em dia: o fim guardado inclui a tolerância; para a tela, ela renova no fim do período pago
+    const renewing = !plan.ended && plan.paidUntil !== null && plan.endsAt !== null && plan.endsAt > plan.paidUntil;
+    const endsAt = renewing ? null : plan.endsAt;
+    const renewsAt = renewing ? plan.paidUntil : plan.kind === "paid" && !plan.endsAt ? (plan.cycle?.end ?? null) : null;
     return json(200, {
       login: u.display_name ?? u.twitch_login,
       twitch: u.twitch_login,
@@ -38,8 +42,8 @@ export function handleMe(req: Request, d: { pool: Pool; secret?: string }): Prom
         kind: plan.kind,
         ended: plan.ended,
         notStarted: plan.notStarted,
-        endsAt: plan.endsAt?.getTime() ?? null,
-        renewsAt: plan.kind === "paid" && !plan.endsAt ? (plan.cycle?.end.getTime() ?? null) : null,
+        endsAt: endsAt?.getTime() ?? null,
+        renewsAt: renewsAt?.getTime() ?? null,
         includedHours: Math.round(plan.includedMinutes / 60),
         maxConcurrentMonitors: plan.maxChannels,
         maxRecording: plan.maxRecording,

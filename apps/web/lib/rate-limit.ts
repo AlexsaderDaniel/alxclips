@@ -12,6 +12,7 @@ function bucket(method: string, path: string): [name: string, max: number] {
   if (path.startsWith("/api/auth/") && method === "GET") return ["login", 20];
   if (method === "GET" || method === "HEAD") return ["read", 600];
   if (path === "/api/voice") return ["voice", 10];
+  if (path.startsWith("/api/subscriptions")) return ["subscribe", 10]; // barra quem testa cartão roubado
   if (/^\/api\/projects\/[^/]+\/exports\/?$/.test(path)) return ["export", 10];
   if (/^\/api\/projects\/[^/]+\/assets\/?$/.test(path)) return ["upload", 30];
   return ["write", 120];
