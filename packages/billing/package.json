@@ -1,0 +1,9 @@
+{
+  "name": "@alx/billing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@alx/credits": "workspace:*", "@alx/db": "workspace:*", "pg": "^8.23.1" },
+  "devDependencies": { "@types/pg": "^8.23.1" }
+}

@@ -63,6 +63,9 @@ importers:
       '@alx/admin':
         specifier: workspace:*
         version: link:../../packages/admin
+      '@alx/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@alx/credits':
         specifier: workspace:*
         version: link:../../packages/credits
@@ -130,6 +133,9 @@ importers:
       '@alx/admin':
         specifier: workspace:*
         version: link:../../packages/admin
+      '@alx/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@alx/costs':
         specifier: workspace:*
         version: link:../../packages/costs
@@ -172,6 +178,22 @@ importers:
         version: 9.1.1
 
   packages/admin:
+    dependencies:
+      '@alx/credits':
+        specifier: workspace:*
+        version: link:../credits
+      '@alx/db':
+        specifier: workspace:*
+        version: link:../db
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+
+  packages/billing:
     dependencies:
       '@alx/credits':
         specifier: workspace:*

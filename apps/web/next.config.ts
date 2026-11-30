@@ -9,7 +9,7 @@ try {
 }
 
 const config: NextConfig = {
-  transpilePackages: ["@alx/db", "@alx/twitch", "@alx/project", "@alx/credits", "@alx/costs", "@alx/worker", "@alx/storage", "@alx/openreel-adapter", "@alx/exports", "@alx/render", "@alx/admin"],
+  transpilePackages: ["@alx/db", "@alx/twitch", "@alx/project", "@alx/credits", "@alx/costs", "@alx/worker", "@alx/storage", "@alx/openreel-adapter", "@alx/exports", "@alx/render", "@alx/admin", "@alx/billing"],
   serverExternalPackages: ["pg"],
   devIndicators: false, // some a bolinha "N" do modo de desenvolvimento que ficava por cima do cartão do plano
 };

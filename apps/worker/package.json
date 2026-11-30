@@ -15,6 +15,7 @@
   "dependencies": {
     "@alx/exports": "workspace:*",
     "@alx/admin": "workspace:*",
+    "@alx/billing": "workspace:*",
     "@alx/costs": "workspace:*",
     "@alx/credits": "workspace:*",
     "@alx/project": "workspace:*",

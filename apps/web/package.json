@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@alx/admin": "workspace:*",
+    "@alx/billing": "workspace:*",
     "@alx/credits": "workspace:*",
     "@alx/db": "workspace:*",
     "@alx/exports": "workspace:*",
