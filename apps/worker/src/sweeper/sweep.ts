@@ -90,7 +90,8 @@ export async function purgeDiscarded(pool: Pool, now: number, ttlHours: number):
 
 /**
  * Corte pendente ou aprovado cujo vídeo venceu: sai de Cortes. O projeto (e os arquivos enviados para ele) sai junto,
- * a não ser que tenha um vídeo exportado ainda no prazo, que continua para baixar. Devolve quantos cortes saíram.
+ * a não ser que tenha um vídeo exportado ainda no prazo, que continua para baixar. A montagem de vários cortes (projeto
+ * sem corte, com cópias dos vídeos) sai do mesmo jeito quando as cópias vencem. Devolve quantos cortes saíram.
  */
 export async function purgeExpiredCuts(pool: Pool, now: number): Promise<number> {
   const cutExpired = (project: string) =>
@@ -106,7 +107,7 @@ export async function purgeExpiredCuts(pool: Pool, now: number): Promise<number>
       await client.query(
         `UPDATE projects p SET deleted_at = to_timestamp($1::double precision / 1000)
          WHERE p.deleted_at IS NULL AND ${cutExpired("p.id")}
-           AND EXISTS (SELECT 1 FROM moments m WHERE m.id = p.moment_id AND m.deleted_at IS NOT NULL)
+           AND (p.moment_id IS NULL OR EXISTS (SELECT 1 FROM moments m WHERE m.id = p.moment_id AND m.deleted_at IS NOT NULL))
            AND NOT EXISTS (SELECT 1 FROM exports e WHERE e.project_id = p.id AND e.deleted_at IS NULL
                  AND (e.state IN ('queued','rendering') OR (e.state = 'done' AND (e.expires_at IS NULL OR e.expires_at > to_timestamp($1::double precision / 1000)))))
          RETURNING p.id`,

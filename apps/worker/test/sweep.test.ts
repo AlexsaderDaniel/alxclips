@@ -165,6 +165,18 @@ describe("prazos dos arquivos", () => {
     expect(await purgeExpiredCuts(pool, NOW)).toBe(0);
   });
 
+  it("a montagem (projeto sem corte, com cópias de cortes) sai quando as cópias vencem; no prazo ou em branco fica", async () => {
+    const s = await seed();
+    const project = async (origin: string, exp: string) => {
+      const p = (await pool.query("INSERT INTO projects (user_id, title, schema_version, doc) VALUES ($1,'t','1.0.0','{}') RETURNING id", [s.u])).rows[0].id as string;
+      await pool.query("INSERT INTO assets (project_id, user_id, kind, origin, storage_key, expires_at) VALUES ($1,$2,'video',$3,$4,$5)", [p, s.u, origin, `m/${p}`, exp]);
+      return p;
+    };
+    const list = [await project("live_buffer", at(-1)), await project("live_buffer", at(3600_000)), await project("upload", at(-1))];
+    await purgeExpiredCuts(pool, NOW);
+    expect(await Promise.all(list.map((p) => gone("projects", p)))).toEqual([true, false, false]);
+  });
+
   it("o projeto com vídeo exportado no prazo continua (para baixar) e sai quando o exportado vence", async () => {
     const s = await seed();
     const c = await cut(s, "approved", at(-1));

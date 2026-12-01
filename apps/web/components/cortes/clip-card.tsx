@@ -31,7 +31,8 @@ export function ago(ts: number, now = Date.now()): string {
   return `há ${Math.round(s / 86400)} d`;
 }
 
-export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: boolean; fresh: boolean; onPick: () => void }) {
+/** `order`: só no modo de seleção; o número é a posição do corte na montagem, null = não marcado. */
+export function ClipCard({ m, selected, fresh, order, onPick }: { m: Moment; selected: boolean; fresh: boolean; order?: number | null; onPick: () => void }) {
   const score = scoreOf(m);
   const color = scoreColor(score);
   const expired = m.state === "expired";
@@ -39,13 +40,20 @@ export function ClipCard({ m, selected, fresh, onPick }: { m: Moment; selected: 
     <button
       onClick={onPick}
       aria-current={selected ? "true" : undefined}
+      aria-pressed={order === undefined ? undefined : order !== null}
       className={cn(
-        "flex gap-3 rounded-[14px] border-[1.5px] p-2.5 text-left hover:bg-[#232328]",
+        "relative flex gap-3 rounded-[14px] border-[1.5px] p-2.5 text-left hover:bg-[#232328]",
         selected ? "border-accent bg-[#141a30]" : "border-transparent bg-[#17171a]",
         fresh && "animate-alx-in",
         expired && "opacity-65",
       )}
     >
+      {order !== undefined && (
+        <span className={cn("absolute left-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 font-mono text-[13px] font-bold shadow-lg", order ? "border-white bg-accent text-white" : "border-text-3 bg-bg/80")}>
+          {order}
+          <span className="sr-only">{order ? "º da montagem" : "não marcado"}</span>
+        </span>
+      )}
       {/* coluna da miniatura: a imagem no formato do corte e o canal logo abaixo */}
       <div className="flex w-[96px] flex-none flex-col items-center justify-center gap-1.5">
         <Thumb assetId={m.assetId} gradient={sceneOf(m)} className={cn("flex-none rounded-[9px]", m.aspect === "16:9" ? "h-[54px] w-[96px]" : "h-[103px] w-[58px]")}>

@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { getBalance, planState } from "@alx/credits";
+import { clipEndMs, type Track } from "@alx/project";
 import { guard, json } from "./http";
 import { requireUser } from "./session";
 
@@ -19,11 +20,12 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
                 mo.channel_login, m.reason, (p.moment_id IS NOT NULL) AS has_clip,
                 x.id AS export_id, floor(extract(epoch FROM x.expires_at)*1000)::bigint AS export_expires,
                 (SELECT a.id FROM assets a WHERE a.project_id = p.id AND a.kind = 'video' AND a.deleted_at IS NULL ORDER BY a.created_at LIMIT 1) AS asset_id,
-                c.cut_expires, (m.deleted_at IS NOT NULL) AS expired
+                c.cut_expires,
+                (m.deleted_at IS NOT NULL OR (p.moment_id IS NULL AND EXISTS (SELECT 1 FROM assets a WHERE a.project_id = p.id AND a.origin <> 'upload' AND a.expires_at <= now()))) AS expired
          FROM projects p
          LEFT JOIN LATERAL (SELECT e.id, e.expires_at FROM exports e WHERE e.project_id = p.id AND e.state = 'done' AND e.deleted_at IS NULL AND (e.expires_at IS NULL OR e.expires_at > now()) ORDER BY e.created_at DESC LIMIT 1) x ON true
          LEFT JOIN LATERAL (SELECT floor(extract(epoch FROM a.expires_at)*1000)::bigint AS cut_expires FROM assets a
-                            WHERE a.project_id = p.id AND a.origin <> 'upload' AND a.deleted_at IS NULL LIMIT 1) c ON p.moment_id IS NOT NULL
+                            WHERE a.project_id = p.id AND a.origin <> 'upload' AND a.deleted_at IS NULL LIMIT 1) c ON true
          LEFT JOIN moments m ON m.id = p.moment_id
          LEFT JOIN monitors mo ON mo.id = m.monitor_id
          WHERE p.user_id = $1 AND p.deleted_at IS NULL AND p.shelved_at IS NULL AND m.state IS DISTINCT FROM 'discarded'
@@ -35,7 +37,10 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
     return json(
       200,
       rows.map((r) => {
-        const clip = (r.doc as { tracks?: { clips: { type: string; inMs: number; outMs: number }[] }[] }).tracks?.[0]?.clips.find((c) => c.type === "media");
+        const tracks = (r.doc as { tracks?: Track[] }).tracks ?? [];
+        const clip = tracks[0]?.clips.find((c) => c.type === "media");
+        // do corte vale o trecho; nos outros projetos (em branco e montagens), a linha do tempo inteira
+        const durationMs = r.has_clip ? (clip ? clip.outMs - clip.inMs : 0) : Math.max(0, ...tracks.flatMap((t) => t.clips).map(clipEndMs));
         return {
           id: r.id,
           title: r.title,
@@ -44,7 +49,7 @@ export function handleListProjects(req: Request, d: Deps): Promise<Response> {
           reason: r.reason ?? null,
           hasClip: r.has_clip,
           assetId: r.asset_id ?? null,
-          durationMs: clip ? clip.outMs - clip.inMs : 0,
+          durationMs,
           state: r.export_id ? "exported" : "draft",
           exportId: r.export_id ?? null,
           exportExpiresAt: r.export_expires ? Number(r.export_expires) : null,

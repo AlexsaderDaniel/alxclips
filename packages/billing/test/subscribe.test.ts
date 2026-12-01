@@ -22,8 +22,9 @@ beforeEach(async () => {
 async function governing(u: string, planId: string, status: "active" | "cancelled", paidUntil: string) {
   const id = (
     await pool.query(
-      `INSERT INTO subscriptions (user_id, plan_id, mp_id, payer_email, status, amount_minor, full_amount_minor, started_at, paid_until)
-       VALUES ($1,$2,gen_random_uuid()::text,'a@b.com',$3,100,100,'2026-11-01',$4) RETURNING id`,
+      // created_at fixo: com o now() do banco, a antiga passava a ser a "última" quando o relógio real passava do T dos testes
+      `INSERT INTO subscriptions (user_id, plan_id, mp_id, payer_email, status, amount_minor, full_amount_minor, started_at, paid_until, created_at)
+       VALUES ($1,$2,gen_random_uuid()::text,'a@b.com',$3,100,100,'2026-11-01',$4,'2026-11-01') RETURNING id`,
       [u, planId, status, paidUntil],
     )
   ).rows[0].id;

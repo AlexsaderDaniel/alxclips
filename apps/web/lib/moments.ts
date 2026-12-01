@@ -69,6 +69,20 @@ async function loadOwned(pool: Pool, userId: string, momentId: string): Promise<
   return r ?? null;
 }
 
+/** Aprova o corte (já aprovado: nada muda). Roda dentro da transação de quem chama. */
+export async function approve(client: Pick<Pool, "query">, userId: string, m: Pick<Owned, "id" | "state" | "signals" | "asset_id">): Promise<void> {
+  if (m.state === "approved") return;
+  const adj = (m.signals.adjust ?? {}) as { startAdjustMs?: number; endAdjustMs?: number };
+  // 7 dias contados da primeira aprovação: descartar, restaurar e aprovar de novo não renova
+  const approvedAt = typeof m.signals.approvedAt === "number" ? m.signals.approvedAt : Date.now();
+  await client.query("UPDATE moments SET state = 'approved', decided_at = now(), signals = signals || $2::jsonb WHERE id = $1", [m.id, JSON.stringify({ approvedAt })]);
+  await client.query("UPDATE assets SET expires_at = GREATEST(to_timestamp($2::double precision / 1000) + interval '7 days', expires_at) WHERE id = $1", [m.asset_id, approvedAt]);
+  await client.query(
+    `INSERT INTO moment_feedback (moment_id, user_id, decision, start_adjust_ms, end_adjust_ms) VALUES ($1,$2,'approved',$3,$4)`,
+    [m.id, userId, adj.startAdjustMs ?? 0, adj.endAdjustMs ?? 0],
+  );
+}
+
 export function handleApprove(req: Request, momentId: string, d: MomentDeps): Promise<Response> {
   return guard(async () => {
     const s = await requireUser(req, d);
@@ -79,17 +93,7 @@ export function handleApprove(req: Request, momentId: string, d: MomentDeps): Pr
     const client = await d.pool.connect();
     try {
       await client.query("BEGIN");
-      if (m.state !== "approved") {
-        const adj = (m.signals.adjust ?? {}) as { startAdjustMs?: number; endAdjustMs?: number };
-        // 7 dias contados da primeira aprovação: descartar, restaurar e aprovar de novo não renova
-        const approvedAt = typeof m.signals.approvedAt === "number" ? m.signals.approvedAt : Date.now();
-        await client.query("UPDATE moments SET state = 'approved', decided_at = now(), signals = signals || $2::jsonb WHERE id = $1", [momentId, JSON.stringify({ approvedAt })]);
-        await client.query("UPDATE assets SET expires_at = GREATEST(to_timestamp($2::double precision / 1000) + interval '7 days', expires_at) WHERE id = $1", [m.asset_id, approvedAt]);
-        await client.query(
-          `INSERT INTO moment_feedback (moment_id, user_id, decision, start_adjust_ms, end_adjust_ms) VALUES ($1,$2,'approved',$3,$4)`,
-          [momentId, s.userId, adj.startAdjustMs ?? 0, adj.endAdjustMs ?? 0],
-        );
-      }
+      await approve(client, s.userId, m);
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK").catch(() => undefined);
@@ -207,7 +211,7 @@ export function handleAdjust(req: Request, momentId: string, d: MomentDeps): Pro
 }
 
 /** Enquadramento salvo pela pessoa para o canal do corte. */
-async function channelFraming(db: Pick<Pool, "query">, userId: string, momentId: string): Promise<{ channel: string; framing: Framing | null }> {
+export async function channelFraming(db: Pick<Pool, "query">, userId: string, momentId: string): Promise<{ channel: string; framing: Framing | null }> {
   const r = (
     await db.query(
       `SELECT mo.channel_login, c.framing FROM moments m JOIN monitors mo ON mo.id = m.monitor_id

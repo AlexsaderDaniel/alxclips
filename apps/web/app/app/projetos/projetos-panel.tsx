@@ -134,8 +134,8 @@ export function ProjetosPanel() {
               <div className="px-3.5 pb-3.5 pt-3">
                 <div className="mb-[3px] truncate font-bold">{p.title}</div>
                 <div className="truncate text-[12.5px] text-text-3">{p.channelLogin ? `@${p.channelLogin} · ` : ""}{when(p.updatedAt)}</div>
-                {p.cutExpiresAt && <div className="truncate text-[12px] text-warning-text">Corte {timeLeft(p.cutExpiresAt)}</div>}
-                {p.expired && <div className="truncate text-[12px] font-semibold text-text-2">O corte venceu: clique para baixar o exportado</div>}
+                {p.cutExpiresAt && <div className="truncate text-[12px] text-warning-text">{p.hasClip ? "Corte" : "Montagem"} {timeLeft(p.cutExpiresAt)}</div>}
+                {p.expired && <div className="truncate text-[12px] font-semibold text-text-2">{p.hasClip ? "O corte" : "A montagem"} venceu: clique para baixar o exportado</div>}
               </div>
             </Link>
             {p.exportId && p.exportExpiresAt && (

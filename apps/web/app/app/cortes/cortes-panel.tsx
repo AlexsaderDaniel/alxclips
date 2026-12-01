@@ -20,6 +20,7 @@ import { Modal } from "@/components/ui/modal";
 import { ReasonChip } from "@/components/ui/chips";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { MAX_JOIN, MIN_JOIN } from "@/lib/join-options";
 import { mmss } from "@/lib/gradient";
 import { Mascot } from "@/components/ui/mascot";
 
@@ -85,6 +86,10 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   const queue = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; fire: () => void }>());
   const listRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // montagem: cortes marcados, na ordem em que entram no vídeo (null = fora do modo de seleção)
+  const [picks, setPicks] = useState<string[] | null>(null);
+  const [joinAspect, setJoinAspect] = useState<"9:16" | "16:9">("9:16");
+  const [joining, setJoining] = useState(false);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/moments");
@@ -272,6 +277,28 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
     [list, selectedId],
   );
 
+  const joinable = (m: Moment) => !!m.assetId && (m.state === "pending" || m.state === "approved");
+  // o que saiu (descartado, excluído, vencido) deixa de contar sem precisar desmarcar
+  const picked = (picks ?? []).filter((id) => all.some((m) => m.id === id && joinable(m)));
+
+  const togglePick = (m: Moment) => {
+    if (picked.includes(m.id)) return setPicks(picked.filter((x) => x !== m.id));
+    if (!joinable(m)) return toast("Esse corte ainda não está pronto.");
+    if (picked.length >= MAX_JOIN) return toast(`Dá para juntar até ${MAX_JOIN} cortes por vez.`);
+    setPicks([...picked, m.id]);
+  };
+
+  const join = async () => {
+    setJoining(true);
+    await new Promise((r) => setTimeout(r, 900)); // um ajuste de início e fim recém-feito termina de salvar
+    const r = await fetch("/api/moments/join", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: picked, aspect: joinAspect }) }).catch(() => null);
+    const b = ((await r?.json().catch(() => ({}))) ?? {}) as { projectId?: string; error?: string };
+    if (r?.ok && b.projectId) return router.push(`/app/editor/${b.projectId}`);
+    setJoining(false);
+    toast(b.error ?? "Não consegui juntar os cortes. Tente de novo.");
+    void load();
+  };
+
   /** Marca na hora, avisa com "Desfazer" e só manda ao servidor depois de 4 s (o servidor não tem "desfazer"). */
   const decide = useCallback(
     (kind: "approve" | "discard") => {
@@ -443,13 +470,19 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
               </select>
             </div>
           )}
+          {tab !== "discarded" && (picks !== null || all.filter(joinable).length >= MIN_JOIN) && (
+            <button type="button" disabled={joining} onClick={() => setPicks(picks === null ? [] : null)}
+              className={cn("rounded-[10px] border px-3 py-2 text-[13px] font-bold disabled:opacity-60", picks === null ? "border-line-2 text-text-2 hover:bg-surface-2 hover:text-text" : "border-accent bg-accent/15 text-accent-soft")}>
+              {picks === null ? "Selecionar para juntar" : "Cancelar seleção"}
+            </button>
+          )}
           {newCount > 0 && (
             <button onClick={seeNew} className="animate-alx-up self-center rounded-full border border-accent/40 bg-accent/15 px-3.5 py-[5px] text-[12.5px] font-bold text-accent-soft hover:bg-accent/25">
               ↑ {newCount} {newCount === 1 ? "novo" : "novos"}
             </button>
           )}
         </div>
-        <div ref={listRef} className="flex flex-1 flex-col gap-2.5 overflow-auto px-4 pb-[90px] pt-3">
+        <div ref={listRef} className={cn("flex flex-1 flex-col gap-2.5 overflow-auto px-4 pt-3", picks === null ? "pb-[90px]" : "pb-3")}>
           {loading &&
             [0, 1, 2, 3].map((i) => (
               <div key={i} className="h-[123px] animate-alx-shim rounded-[14px] bg-[linear-gradient(90deg,#17171a_0,#232328_150px,#17171a_300px)] bg-[length:600px_100%]" aria-hidden />
@@ -457,7 +490,11 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           {!loading && tab === "discarded" && list.length > 0 && (
             <p className="px-1 text-[12.5px] leading-snug text-text-3">Descartou sem querer? Abra o corte e clique em <b className="text-text-2">Restaurar</b>. Os descartados somem sozinhos depois de 1 hora.</p>
           )}
-          {!loading && list.map((m) => <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)} onPick={() => select(m.id)} />)}
+          {!loading && list.map((m) => (
+            <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)}
+              order={picks === null || !joinable(m) ? undefined : picked.indexOf(m.id) + 1 || null}
+              onPick={() => { select(m.id); if (picks !== null && tab !== "discarded") togglePick(m); }} />
+          ))}
           {!loading && list.length === 0 && (
             <div className="mx-2.5 mt-[60px] text-center text-text-2">
               <Mascot pose="dormindo" className="mx-auto mb-[18px] h-[110px] w-auto" />
@@ -466,6 +503,25 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
             </div>
           )}
         </div>
+        {picks !== null && tab !== "discarded" && (
+          <div className="flex flex-col gap-2.5 border-t border-line bg-surface-2 px-4 py-3">
+            <p role="status" className="text-[13px] text-text-2">
+              {picked.length === 0 ? "Clique nos cortes na ordem em que devem aparecer no vídeo." : <><b className="text-text">{picked.length} de {MAX_JOIN}</b> marcados. O número é a ordem no vídeo.</>}
+            </p>
+            <div className="flex items-center gap-2.5">
+              <div role="radiogroup" aria-label="Formato da montagem" className="flex gap-1 rounded-xl bg-surface p-1">
+                {([["9:16", "Vertical"], ["16:9", "Horizontal"]] as const).map(([value, label]) => (
+                  <button key={value} type="button" role="radio" aria-checked={joinAspect === value} onClick={() => setJoinAspect(value)}
+                    className={cn("rounded-[9px] px-2.5 py-1.5 text-[12.5px] font-bold", joinAspect === value ? "bg-surface-4 text-text" : "text-text-3 hover:text-text")}>{label}</button>
+                ))}
+              </div>
+              <Button variant="primary" className="flex-1 whitespace-nowrap rounded-xl px-3 py-2.5 text-[13px] font-extrabold" disabled={joining || picked.length < MIN_JOIN} onClick={() => void join()}>
+                {joining ? "Juntando…" : "Juntar no editor"}
+              </Button>
+            </div>
+            <p className="text-[11.5px] leading-snug text-text-3">Os marcados passam para Aprovados. O vídeo juntado fica 7 dias em Projetos.</p>
+          </div>
+        )}
       </section>
 
       <section className="min-w-0 overflow-auto px-7 pb-4 pt-5" aria-label="Corte selecionado">
