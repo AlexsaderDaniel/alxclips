@@ -113,7 +113,7 @@ for (const m of [45, 57, 60, 64, 69]) synth(29, 0.05, m, 0.12, { voices: 3, cut:
 // mestre: saturação suave, normaliza a -1 dB, entrada e saída suaves
 let peak = 0;
 for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i] * 1.2); R[i] = Math.tanh(R[i] * 1.2); peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); }
-const g = 0.89 / peak, fade = SR * 0.6;
+const g = 0.7 / peak, fade = SR * 0.6; // pico a -3 dB: o AAC passa um pouco do pico do WAV
 const buf = Buffer.alloc(44 + N * 4);
 buf.write("RIFF", 0); buf.writeUInt32LE(36 + N * 4, 4); buf.write("WAVEfmt ", 8);
 buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(SR, 24);

@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Como funcionam os Monitores: 30 s, 1080×1920, 30 quadros/s, telas reais (capturar.ts) e música de music.mjs (120 BPM: queda em 8 s, pausa 24-26 s, final 26 s).
+     Gravar: node scripts/motion/music.mjs scripts/motion/out/musica-monitores.wav
+             node scripts/motion/render.mjs scripts/motion/monitores.html 30 scripts/motion/out/alxclips-monitores.mp4 scripts/motion/out/musica-monitores.wav -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@600;800&display=block" rel="stylesheet">
+<link rel="stylesheet" href="explica.css">
+<script src="telas/pontos.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const INPUT = "m-vazio:css:input[type=text], input:not([type])", LIVE = [838, 510, 468, 385], CHART = "m-vazio:css:svg[role=img]", THUMBS = "m-vazio:css:[aria-label='Últimos cortes']";
+const S = {
+  audio: "out/musica-monitores.wav", beatFrom: 4, end: 26, total: 4, flashes: [8, 26],
+  tag: "Cole a live.<br>A gente acha os melhores momentos.",
+  caps: [
+    [0.3, "ALXclips · Monitores", "Sua live vira", "cortes sozinha."],
+    [4, "Passo 1", "Cole o link", "da live."],
+    [8, "Passo 2", "A IA assiste", "o chat ao vivo."],
+    [12.5, "Passo 3", "Pico no chat?", "Vira corte."],
+    [17, "Passo 4", "Viu algo?", "Cortar agora."],
+    [20.8, "Sem live no ar", "Ele espera", "a live começar."],
+    [23.6, "Tudo no painel", "Você só revisa", "e aprova."],
+  ],
+  steps: [[4, 1], [8, 2], [12.5, 3], [17, 4]],
+  card: [3.6, 26.25],
+  shots: [[3.6, "m-vazio"], [6.4, "m-link", "corte"]],
+  type: { t0: 5.25, t1: 6.4, to: "m-link", r: [379, 183, 757, 61] },
+  cam: [
+    [3.6, 3.6, { full: true }],
+    [4.3, 5.0, { r: [379, 150, 560, 130], pad: 30 }],
+    [6.45, 6.85, { r: [1000, 150, 300, 130], pad: 30 }],
+    [7.4, 8.0, { r: LIVE, pad: 30 }],
+    [8.8, 9.6, { r: CHART, pad: 50 }],
+    [12.3, 13.0, { r: THUMBS, pad: 60 }],
+    [16.6, 17.3, { r: [838, 690, 468, 130], pad: 60 }],
+    [20.6, 21.3, { r: [404, 510, 420, 385], pad: 30 }],
+    [23.4, 24.4, { full: true }],
+  ],
+  focus: [[9.8, 12.2, CHART], [13.3, 16.4, THUMBS], [21.6, 23.3, [625, 534, 182, 36]]],
+  cursor: [[4.6, [1250, 330]], [5.0, INPUT], [6.5, INPUT], [6.9, "m-link:Monitorar"], [7.25, "m-link:Monitorar"], [7.8, [1300, 420]],
+           [17.5, [1220, 880]], [18.45, "m-vazio:Cortar agora"], [19.4, "m-vazio:Cortar agora"], [20.0, [1260, 880]]],
+  clicks: [5.05, 7.0, 19.0],
+  badges: [[19.1, 20.7, `<span class="pill">Guarda os <b>últimos 45 s</b> da live</span>`, 540, 1575]],
+  pets: [[0.4, 3.7, "joinha", 540, 1560, 760], [12.9, 16.4, "comemorando", 900, 1880, 360], [26.4, 30.2, "joinha", 540, 1730, 640]],
+};
+</script>
+<script src="explica.js"></script>
+</body>
+</html>
