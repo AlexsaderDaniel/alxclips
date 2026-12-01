@@ -56,8 +56,8 @@ describe("dependências do servidor", () => {
     const keys = { MP_ACCESS_TOKEN: "a", MP_PUBLIC_KEY: "p" };
     expect(billingFromEnv(pool, keys)!.backUrl).toBe("https://www.mercadopago.com.br");
     expect(billingFromEnv(pool, { ...keys, WEB_REDIRECT_URI: "http://localhost:3000/api/auth/callback" })!.backUrl).toBe("https://www.mercadopago.com.br");
-    const live = billingFromEnv(pool, { ...keys, WEB_REDIRECT_URI: "https://site.com/api/auth/callback", LAUNCH_PROMO_UNTIL: "2026-12-10" })!;
-    expect(live).toMatchObject({ backUrl: "https://site.com/app/planos", promoUntil: "2026-12-10" });
+    const live = billingFromEnv(pool, { ...keys, WEB_REDIRECT_URI: "https://site.com/api/auth/callback", LAUNCH_PROMO_FROM: "2026-12-03", LAUNCH_PROMO_UNTIL: "2026-12-10" })!;
+    expect(live).toMatchObject({ backUrl: "https://site.com/app/planos", promoFrom: "2026-12-03", promoUntil: "2026-12-10" });
   });
 });
 

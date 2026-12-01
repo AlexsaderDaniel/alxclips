@@ -27,7 +27,7 @@ async function reserveRow(d: BillingDeps, i: SubscribeInput): Promise<{ id: stri
       if (open.rowCount) return "processing" as const;
       const current = (await client.query("SELECT plan_id, status, paid_until FROM subscriptions WHERE id = $1", [user.subscription_id])).rows[0];
       if (current?.plan_id === i.planId && (current.status === "active" || current.paid_until > d.now())) return "same_plan" as const;
-      const promo = plan.promo_price_minor !== null && promoOpen(d.promoUntil, d.now()) && (await promoAvailable(client, i.userId));
+      const promo = plan.promo_price_minor !== null && promoOpen(d, d.now()) && (await promoAvailable(client, i.userId));
       const amountMinor: number = promo ? plan.promo_price_minor : plan.price_minor;
       if (i.expectedAmountMinor !== undefined && i.expectedAmountMinor !== amountMinor) return "price_changed" as const;
       const r = await client.query(

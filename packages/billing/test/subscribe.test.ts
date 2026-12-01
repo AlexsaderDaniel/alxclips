@@ -157,6 +157,22 @@ describe("promoção de lançamento", () => {
     expect(await amountOf(old)).toMatchObject({ amount_minor: 6990, promo: false });
   });
 
+  it("com data de início, só vale do começo desse dia até o fim do último, no horário de Brasília", async () => {
+    const { d, clock } = setup(pool, { promoFrom: "2026-12-07", promoUntil: "2026-12-14" });
+    const u = await trialUser(pool);
+    const at = async (iso: string) => {
+      clock.now = new Date(iso);
+      return (await offers(d, u))[0]!.promoPriceMinor;
+    };
+    expect([await at("2026-12-07T02:59:59Z"), await at("2026-12-07T03:00:00Z"), await at("2026-12-15T02:59:59Z"), await at("2026-12-15T03:00:00Z")])
+      .toEqual([null, 2390, 2390, null]);
+    clock.now = T; // antes do início, quem assina paga o preço cheio e não gasta vaga
+    await subscribe(d, input(u, "pro"));
+    expect((await pool.query("SELECT amount_minor, promo FROM subscriptions WHERE user_id = $1", [u])).rows).toEqual([{ amount_minor: 6990, promo: false }]);
+    // data de início escrita errado desliga a promoção, em vez de abrir antes da hora
+    expect((await offers({ ...d, promoFrom: "07/12/2026", now: () => new Date("2026-12-08T12:00:00Z") }, await trialUser(pool)))[0]!.promoPriceMinor).toBeNull();
+  });
+
   it("sem a data no .env não há promoção", async () => {
     const { d } = setup(pool);
     expect((await offers(d, await trialUser(pool))).every((o) => o.promoPriceMinor === null)).toBe(true);

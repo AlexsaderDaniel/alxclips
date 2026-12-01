@@ -6,10 +6,10 @@ import { fakeMp } from "./fake-mp";
 export const T = new Date("2026-12-01T12:00:00Z");
 
 /** Dependências com um Mercado Pago de mentira e um relógio que o teste adianta. */
-export function setup(pool: Pool, o: { promoUntil?: string } = {}) {
+export function setup(pool: Pool, o: { promoFrom?: string; promoUntil?: string } = {}) {
   const mp = fakeMp();
   const clock = { now: T };
-  const d: BillingDeps = { pool, mp, now: () => clock.now, backUrl: "https://x/app/planos", promoUntil: o.promoUntil };
+  const d: BillingDeps = { pool, mp, now: () => clock.now, backUrl: "https://x/app/planos", promoFrom: o.promoFrom, promoUntil: o.promoUntil };
   return { d, mp, clock };
 }
 

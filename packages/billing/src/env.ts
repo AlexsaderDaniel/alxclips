@@ -11,6 +11,6 @@ export function billingFromEnv(pool: Pool, env: Record<string, string | undefine
   return {
     pool, mp: mpClient(keys.accessToken), now: () => new Date(),
     backUrl: site ? `${site}/app/planos` : "https://www.mercadopago.com.br",
-    promoUntil: env.LAUNCH_PROMO_UNTIL?.trim() || undefined, log,
+    promoFrom: env.LAUNCH_PROMO_FROM?.trim() || undefined, promoUntil: env.LAUNCH_PROMO_UNTIL?.trim() || undefined, log,
   };
 }
