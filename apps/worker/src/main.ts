@@ -10,6 +10,8 @@ import { startBillingJob } from "./billing/job";
 import { createS3, s3ConfigFromEnv } from "@alx/storage";
 import { appAccessToken, getLiveUserIds, getUserProfiles } from "@alx/twitch";
 import { fillAvatars } from "./monitor/avatars";
+import { cutMoment } from "./cutter/cut";
+import { retryLostCuts } from "./cutter/retry";
 import { purgeEndedPlans } from "./sweeper/ended-plans";
 import { purgeDiscarded, purgeExpiredCuts, sweepExpired } from "./sweeper/sweep";
 import { spawnChild } from "./monitor/child";
@@ -71,6 +73,17 @@ const sweeper = setInterval(() => {
     .catch((err) => console.error("[sweeper] erro ao excluir descartados:", err));
 }, 60_000);
 
+// corte que ficou sem vídeo (monitor reiniciado, worker publicado no meio) é refeito enquanto o buffer ainda guarda o trecho
+let retrying = false;
+const retryTimer = setInterval(() => {
+  if (retrying) return;
+  retrying = true;
+  const cutDeps = { pool, s3, now: Date.now, adjustMarginMs: Number(process.env.ADJUST_MARGIN_MS ?? 5000), pendingTtlH: Number(process.env.CUT_PENDING_TTL_H ?? 48) };
+  retryLostCuts(pool, (id) => cutMoment(cutDeps, id), Date.now(), (l) => console.log(`[cortes] ${l}`))
+    .catch((err) => console.error("[cortes] erro:", err))
+    .finally(() => (retrying = false));
+}, 60_000);
+
 // foto de perfil dos canais monitorados: busca as que faltam ao iniciar e a cada 10 min (um único pedido por rodada)
 const fetchAvatars = () =>
   fillAvatars(pool, (ids) => getUserProfiles({ clientId, getToken: getAppToken, baseUrl: process.env.TWITCH_API_BASE || undefined }, ids), (l) => console.log(`[avatares] ${l}`))
@@ -120,6 +133,7 @@ const timer = setInterval(() => {
 function stop() {
   clearInterval(timer);
   clearInterval(sweeper);
+  clearInterval(retryTimer);
   clearInterval(avatarTimer);
   if (whisperTimer) clearInterval(whisperTimer);
   stopLimits();

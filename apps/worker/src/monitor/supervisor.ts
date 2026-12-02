@@ -173,7 +173,7 @@ export class Supervisor {
     for (const [id, slot] of this.slots) {
       const row = byId.get(id);
       if (slot.handle && row?.status === "running" && row.hb !== null && now - row.hb > HEARTBEAT_STALE_MS) {
-        this.log(`monitor ${id}: heartbeat parado; reiniciando`);
+        this.log(`monitor ${id}: heartbeat parado há ${Math.round((now - row.hb) / 1000)} s; reiniciando`);
         slot.handle.kill();
         slot.handle = null;
         slot.crashes++;
