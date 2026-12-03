@@ -5,7 +5,7 @@ import { PlanosView } from "../app/app/planos/planos-view";
 import type { Me } from "../components/app-shell";
 import { PaymentResult, paymentStatus } from "../components/billing/payment-result";
 import { SubscribeDialog } from "../components/billing/subscribe-dialog";
-import { cancelQuestion, SubscriptionCard } from "../components/billing/subscription-card";
+import { cancelChoices, cancelQuestion, SubscriptionCard } from "../components/billing/subscription-card";
 import { Landing } from "../components/landing";
 import { PlanCards } from "../components/plan-cards";
 import type { BillingView, SubscriptionView } from "../lib/billing";
@@ -41,7 +41,10 @@ describe("cartão da assinatura", () => {
   });
   it("ativa, com a próxima cobrança, a promoção e o reembolso quando vale", () => {
     const html = card({ amountMinor: 5590, refundable: true });
-    for (const t of ["R$ 55,90 nas 3 primeiras cobranças, depois R$ 69,90", "1 de janeiro", "Cancelar assinatura", "Cancelar e receber o dinheiro de volta"]) expect(html).toContain(t);
+    for (const t of ["R$ 55,90 nas 3 primeiras cobranças, depois R$ 69,90", "1 de janeiro", "Cancelar assinatura"]) expect(html).toContain(t);
+    // um botão só: a escolha entre parar de renovar e pedir o dinheiro de volta fica dentro da janela de confirmação
+    expect(html).not.toContain("receber o dinheiro");
+    expect(html.match(/<button/g)).toHaveLength(1);
     expect(card()).not.toContain("receber o dinheiro");
     expect(card()).toContain("R$ 69,90 por mês");
   });
@@ -50,6 +53,19 @@ describe("cartão da assinatura", () => {
     const gone = card({ status: "cancelled", endsAt: at("2027-01-01T12:00:00Z") });
     expect(gone).toContain("Cancelada: vale até 1 de janeiro.");
     expect(gone).not.toContain("Cancelar assinatura");
+  });
+});
+
+describe("o que a pessoa pode escolher ao cancelar", () => {
+  it("parar de renovar e, só quando vale, o dinheiro de volta", () => {
+    expect(cancelChoices(sub())).toEqual(["cancel"]);
+    expect(cancelChoices(sub({ refundable: true }))).toEqual(["cancel", "refund"]);
+    expect(cancelChoices(sub({ status: "processing", paidUntil: null, endsAt: null }))).toEqual(["cancel"]);
+  });
+  it("já cancelada: só o dinheiro de volta, e se nem isso vale, nenhum botão", () => {
+    expect(cancelChoices(sub({ status: "cancelled", refundable: true }))).toEqual(["refund"]);
+    expect(cancelChoices(sub({ status: "cancelled" }))).toEqual([]);
+    expect(card({ status: "cancelled", refundable: true })).toContain("Cancelar assinatura");
   });
 });
 
