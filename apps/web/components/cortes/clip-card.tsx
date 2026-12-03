@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { timeLeft } from "@/lib/time-left";
 import { cn } from "@/lib/cn";
 import { gradient, hueOf, mmss } from "@/lib/gradient";
@@ -32,13 +33,14 @@ export function ago(ts: number, now = Date.now()): string {
 }
 
 /** `order`: só no modo de seleção; o número é a posição do corte na montagem, null = não marcado. */
-export function ClipCard({ m, selected, fresh, order, onPick }: { m: Moment; selected: boolean; fresh: boolean; order?: number | null; onPick: () => void }) {
+/** `memo`: a lista não se redesenha a cada atualização do tempo da prévia; por isso `onPick` precisa ser estável. */
+export const ClipCard = memo(function ClipCard({ m, selected, fresh, order, onPick }: { m: Moment; selected: boolean; fresh: boolean; order?: number | null; onPick: (m: Moment) => void }) {
   const score = scoreOf(m);
   const color = scoreColor(score);
   const expired = m.state === "expired";
   return (
     <button
-      onClick={onPick}
+      onClick={() => onPick(m)}
       aria-current={selected ? "true" : undefined}
       aria-pressed={order === undefined ? undefined : order !== null}
       className={cn(
@@ -78,4 +80,4 @@ export function ClipCard({ m, selected, fresh, order, onPick }: { m: Moment; sel
       </div>
     </button>
   );
-}
+});

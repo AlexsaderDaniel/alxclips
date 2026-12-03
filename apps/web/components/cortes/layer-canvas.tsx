@@ -7,7 +7,8 @@ type Size = { width: number; height: number };
 
 /**
  * Desenha as camadas (câmera, ação) a partir de um único vídeo, como a exportação faz: assim as duas nunca dessincronizam.
- * shortcut: redesenha a cada quadro mesmo parado; se pesar, passar a redesenhar só em play/seek.
+ * Redesenha só quando o vídeo mostra um quadro novo (`requestVideoFrameCallback`): parado, não gasta nada.
+ * shortcut: sem esse recurso (navegador antigo) volta a redesenhar a cada quadro da tela, mesmo parado.
  */
 export function LayerCanvas({ video, layers, output, className }: { video: React.RefObject<HTMLVideoElement | null>; layers: Layer[]; output: Size; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -15,9 +16,15 @@ export function LayerCanvas({ video, layers, output, className }: { video: React
   const W = Math.round(output.width / 2);
   const H = Math.round(output.height / 2);
   useEffect(() => {
-    let raf = 0;
+    const el = video.current;
+    let handle = 0;
+    let stopped = false;
+    const next = () => {
+      if (stopped) return;
+      handle = el?.requestVideoFrameCallback ? el.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
+    };
     const draw = () => {
-      raf = requestAnimationFrame(draw);
+      next();
       const v = video.current;
       const g = canvas.current?.getContext("2d");
       if (!g || !v || v.readyState < 2 || !v.videoWidth) return;
@@ -31,7 +38,11 @@ export function LayerCanvas({ video, layers, output, className }: { video: React
       }
     };
     draw();
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      stopped = true;
+      if (el?.cancelVideoFrameCallback) el.cancelVideoFrameCallback(handle);
+      else cancelAnimationFrame(handle);
+    };
   }, [video, layers, W, H]);
   return <canvas ref={canvas} width={W} height={H} className={className} aria-hidden />;
 }

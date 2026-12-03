@@ -281,11 +281,20 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
   // o que saiu (descartado, excluído, vencido) deixa de contar sem precisar desmarcar
   const picked = (picks ?? []).filter((id) => all.some((m) => m.id === id && joinable(m)));
 
+  // o cartão é memo: ele recebe sempre a mesma função, que chama a versão mais nova da regra
+  const pickRule = useRef<(m: Moment) => void>(() => undefined);
+  const onPickCard = useCallback((m: Moment) => pickRule.current(m), []);
+
   const togglePick = (m: Moment) => {
     if (picked.includes(m.id)) return setPicks(picked.filter((x) => x !== m.id));
     if (!joinable(m)) return toast("Esse corte ainda não está pronto.");
     if (picked.length >= MAX_JOIN) return toast(`Dá para juntar até ${MAX_JOIN} cortes por vez.`);
     setPicks([...picked, m.id]);
+  };
+
+  pickRule.current = (m) => {
+    select(m.id);
+    if (picks !== null && tab !== "discarded") togglePick(m);
   };
 
   const join = async () => {
@@ -493,7 +502,7 @@ export function CortesPanel({ monitorId }: { monitorId?: string }) {
           {!loading && list.map((m) => (
             <ClipCard key={m.id} m={m} selected={m.id === selectedId} fresh={fresh.has(m.id)}
               order={picks === null || !joinable(m) ? undefined : picked.indexOf(m.id) + 1 || null}
-              onPick={() => { select(m.id); if (picks !== null && tab !== "discarded") togglePick(m); }} />
+              onPick={onPickCard} />
           ))}
           {!loading && list.length === 0 && (
             <div className="mx-2.5 mt-[60px] text-center text-text-2">

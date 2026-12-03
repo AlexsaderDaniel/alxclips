@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Aspect } from "@alx/project";
 import type { Layer } from "@alx/project/framing";
 import { mmss } from "@/lib/gradient";
+import { timeDue } from "@/lib/playback";
 import { LayerCanvas } from "./layer-canvas";
 
 export type PlayerHandle = { toggle: () => void; pause: () => void; seekBy: (seconds: number) => void; seekTo: (fileSeconds: number) => void };
@@ -57,24 +58,35 @@ export function ClipPlayer({
     setCur(start);
   }, [start, url]);
 
-  // acompanha o tempo quadro a quadro enquanto toca e para no fim da janela
+  // acompanha o tempo enquanto toca e para no fim da janela; a tela só é avisada a cada TIME_STEP_MS (não a cada quadro)
   useEffect(() => {
     if (!playing) return;
     let raf = 0;
-    const tick = () => {
+    let last = 0;
+    const tick = (now: number) => {
       const el = v.current;
       if (el) {
         if (el.currentTime >= win.current.end) {
           el.pause();
           el.currentTime = win.current.start;
         }
-        setCur(el.currentTime);
-        onTime(el.currentTime);
+        if (timeDue(last, now)) {
+          last = now;
+          setCur(el.currentTime);
+          onTime(el.currentTime);
+        }
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      const el = v.current; // ao parar, a tela fica no ponto exato
+      if (el) {
+        setCur(el.currentTime);
+        onTime(el.currentTime);
+      }
+    };
   }, [playing, onTime]);
 
   const len = Math.max(0.1, end - start);
