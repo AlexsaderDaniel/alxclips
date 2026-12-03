@@ -8,6 +8,8 @@ Este documento é para quem for continuar a revisão de segurança do ALXclips e
 - Uma segunda varredura, em 01/12/2026, foi parada pelo dono em 281 de 291 agentes iniciados. Os resultados parciais **não foram verificados** e **não são achados**. Não os trate como falhas confirmadas.
 - O histórico daquelas execuções fica só na conta original (pasta de projetos do Claude Code) e não está neste repositório. Ele não pode ser retomado em outra conta.
 - Por isso, a revisão precisa começar do zero, com uma varredura nova.
+- Em 03/12/2026 as pastas `CLAUDE-SECURITY-*` dessas duas varreduras foram apagadas do PC (eram só trechos do código; não guardavam achados) e os seis ajustes de segurança que vieram de uma revisão externa entraram no `main` (commit `b449cd9`: guarda das páginas de admin, limite do corpo ao salvar projeto, exportação numa conexão só com tempo limite, recheck de sessão no tempo real, limite de pedidos com o caminho decodificado e cota atômica ao juntar cortes). Não são achados da varredura do plugin.
+- Daqui para a frente, todo commit passa por revisão de código e de segurança antes de subir (regra no `CLAUDE.md`); esta varredura ampla continua pendente para `apps/worker`, `packages/*` e `scripts/`.
 
 ## Como começar
 
