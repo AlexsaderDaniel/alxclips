@@ -57,7 +57,7 @@ const SECTIONS: LegalSection[] = [
       "Você pode cancelar a qualquer momento na tela Planos. Não há nova cobrança e o plano vale até o fim do período já pago.",
       "Arrependimento: na primeira assinatura da conta, até 7 dias depois da primeira cobrança, você pode cancelar e receber o reembolso total pela própria tela Planos, e o plano acaba na hora. Nos outros casos, peça pelo e-mail abaixo. Isso não reduz nenhum direito que a lei garante a você.",
       "Para trocar de plano, você assina o outro pelo valor cheio. Quando esse pagamento é aprovado, o anterior é cancelado, sem desconto dos dias que sobraram.",
-      "Quando houver promoção de lançamento na tela, o preço menor vale nas 3 primeiras cobranças, para as 5 primeiras assinaturas e só na primeira de cada conta. Depois vale o preço cheio mostrado junto.",
+      "Quando houver promoção de lançamento na tela, o preço menor vale nas 3 primeiras cobranças, para as 8 primeiras assinaturas e só na primeira de cada conta. Depois vale o preço cheio mostrado junto.",
       "Se uma cobrança acontecer sem liberar um plano, por exemplo numa troca de que você desistiu enquanto processava, o valor é devolvido.",
       "Reembolso ou contestação de uma cobrança no cartão encerra o plano.",
     ],
@@ -82,5 +82,5 @@ const SECTIONS: LegalSection[] = [
 ];
 
 export default function TermsPage() {
-  return <LegalPage title="Termos de uso" updated="30 de novembro de 2026" sections={SECTIONS} more={{ href: "/privacidade", label: "Política de privacidade" }} />;
+  return <LegalPage title="Termos de uso" updated="3 de dezembro de 2026" sections={SECTIONS} more={{ href: "/privacidade", label: "Política de privacidade" }} />;
 }

@@ -123,19 +123,19 @@ describe("assinar", () => {
 describe("promoção de lançamento", () => {
   const amountOf = async (u: string) => (await pool.query("SELECT amount_minor, full_amount_minor, promo FROM subscriptions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1", [u])).rows[0];
 
-  it("5 vagas dentro do prazo; recusa devolve a vaga", async () => {
+  it("8 vagas dentro do prazo; recusa devolve a vaga", async () => {
     const { d, mp } = setup(pool, { promoUntil: "2026-12-10" });
     const refused = await trialUser(pool);
     mp.fail("create", 400);
     await subscribe(d, input(refused, "pro"));
     const users = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       users.push(await trialUser(pool));
       await subscribe(d, input(users[i]!, "pro"));
     }
-    for (const u of users.slice(0, 5)) expect(await amountOf(u)).toEqual({ amount_minor: 5590, full_amount_minor: 6990, promo: true });
-    expect(await amountOf(users[5]!)).toEqual({ amount_minor: 6990, full_amount_minor: 6990, promo: false });
-    expect([...mp.subs.values()].filter((s) => s.amountMinor === 5590)).toHaveLength(5);
+    for (const u of users.slice(0, 8)) expect(await amountOf(u)).toEqual({ amount_minor: 5590, full_amount_minor: 6990, promo: true });
+    expect(await amountOf(users[8]!)).toEqual({ amount_minor: 6990, full_amount_minor: 6990, promo: false });
+    expect([...mp.subs.values()].filter((s) => s.amountMinor === 5590)).toHaveLength(8);
   });
 
   it("vale até o fim do dia no horário de Brasília e só na primeira assinatura", async () => {
@@ -171,6 +171,21 @@ describe("promoção de lançamento", () => {
     expect((await pool.query("SELECT amount_minor, promo FROM subscriptions WHERE user_id = $1", [u])).rows).toEqual([{ amount_minor: 6990, promo: false }]);
     // data de início escrita errado desliga a promoção, em vez de abrir antes da hora
     expect((await offers({ ...d, promoFrom: "07/12/2026", now: () => new Date("2026-12-08T12:00:00Z") }, await trialUser(pool)))[0]!.promoPriceMinor).toBeNull();
+  });
+
+  it("início e fim com hora (horário de Brasília): vale do minuto inicial até o minuto final", async () => {
+    const { d, clock } = setup(pool, { promoFrom: "2026-12-03T14:00", promoUntil: "2026-12-18T14:00" });
+    const u = await trialUser(pool);
+    const at = async (iso: string) => {
+      clock.now = new Date(iso);
+      return (await offers(d, u))[0]!.promoPriceMinor;
+    };
+    expect([
+      await at("2026-12-03T16:59:59Z"), await at("2026-12-03T17:00:00Z"), // 13:59:59 e 14:00:00 em Brasília
+      await at("2026-12-18T17:00:00Z"), await at("2026-12-18T17:00:01Z"),
+    ]).toEqual([null, 2390, 2390, null]);
+    // hora escrita errado não abre a promoção antes da hora
+    expect((await offers({ ...d, promoFrom: "2026-12-03T25:00", now: () => new Date("2026-12-10T12:00:00Z") }, u))[0]!.promoPriceMinor).toBeNull();
   });
 
   it("sem a data no .env não há promoção", async () => {

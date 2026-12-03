@@ -122,7 +122,7 @@ O item 10 sobe para o começo da fila se o advogado disser que o modo B não pod
 - **Assinatura:** renova no dia em que foi feita, nada acumula, cancelando vale até essa data.
 - **Arquivos:** descartados somem em 1 h; pendentes em 48 h; **aprovados têm 7 dias para serem editados ou exportados e depois são excluídos** (junto com a cópia leve `proxies/`). **Vídeos exportados também são excluídos após 7 dias** (decidido em 29/11); ao implementar, avisar o prazo na tela e atualizar a política de privacidade (`/privacidade`) e a página inicial.
 - **Contas atuais:** continuam como estão.
-- **Promoção:** 20% nos 3 primeiros meses, para os 5 primeiros assinantes no total, na semana de lançamento.
+- **Promoção:** 20% nos 3 primeiros meses, para os 8 primeiros assinantes no total, por 15 dias (de 03/12/2026, 14h, a 18/12/2026, 14h; mudado pelo dono em 03/12).
 - **Vídeo com IA:** fica de fora até existir e ter API; depois os valores são revistos.
 - **Decidido em 29/11:** o Starter não limita o Cortar com IA; os prazos valem para todas as contas (cortes antigos contam da publicação); armazenamento cheio para o monitor e bloqueia envio e exportação; crédito extra dado pelo admin não zera na renovação; plano encerrado ainda baixa o que não venceu; os 7 dias contam da aprovação e editar não renova.
 - **Falta:** pagamento, promoção de lançamento e as camadas anti-abuso 2 a 5.

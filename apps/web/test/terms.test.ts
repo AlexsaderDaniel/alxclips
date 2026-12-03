@@ -20,7 +20,7 @@ describe("termos de uso (/termos)", () => {
   });
 
   it("explica a cobrança antes de alguém assinar", () => {
-    for (const t of ["Mercado Pago", "renova todo mês", "3 dias", "7 dias", "reembolso total", "cancelar a qualquer momento", "sem desconto", "3 primeiras cobranças", "5 primeiras assinaturas", "contestação", "o valor é devolvido"]) {
+    for (const t of ["Mercado Pago", "renova todo mês", "3 dias", "7 dias", "reembolso total", "cancelar a qualquer momento", "sem desconto", "3 primeiras cobranças", "8 primeiras assinaturas", "contestação", "o valor é devolvido"]) {
       expect(html()).toContain(t);
     }
     expect(html()).not.toMatch(/não há cobrança/i);
