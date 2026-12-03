@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { AdminHead, AdminPage, Card, Chip, FX_NOTE } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { getPool } from "@/lib/db";
+import { requirePageSession } from "@/lib/page-session";
 import { PLAN_TABLE } from "@/lib/plan-table";
 import { planWhen } from "@/lib/plan-when";
 import { Flag } from "@/components/ui/flag";
@@ -19,6 +20,7 @@ const PLAN_OPTIONS: [string, string][] = [
 ];
 
 export default async function Usuarios({ searchParams }: { searchParams: Promise<{ mes?: string; q?: string }> }) {
+  await requirePageSession("admin");
   const params = await searchParams;
   const month = currentMonth(params.mes);
   const q = params.q?.slice(0, 80) ?? "";

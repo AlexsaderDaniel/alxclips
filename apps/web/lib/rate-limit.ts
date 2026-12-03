@@ -28,8 +28,14 @@ export function createLimiter(now: () => number = Date.now) {
       for (const [k, v] of hits) if (v.resetAt <= t) hits.delete(k);
       sweepAt = t + WINDOW_MS;
     }
-    const { pathname } = new URL(req.url);
-    const [name, max] = bucket(req.method, pathname);
+    const { pathname: raw } = new URL(req.url);
+    // O Next roteia pelo caminho decodificado (uma vez): /api/%76oice chega em /api/voice. Vale o limite mais estrito dos dois.
+    let pathname = raw;
+    try {
+      pathname = decodeURIComponent(raw);
+    } catch {} // sequência inválida: o Next também não decodifica, então fica o caminho cru
+    const [a, b] = [bucket(req.method, raw), bucket(req.method, pathname)];
+    const [name, max] = b[1] < a[1] ? b : a;
     const key = `${name} ${clientIp(req)}`;
     let hit = hits.get(key);
     if (!hit || hit.resetAt <= t) hits.set(key, (hit = { count: 0, resetAt: t + WINDOW_MS }));

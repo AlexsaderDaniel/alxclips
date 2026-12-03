@@ -6,6 +6,9 @@ import { requireUser } from "./session";
 
 export type ProjectDeps = { pool: Pool; secret?: string };
 
+/** Teto do documento no salvamento (PUT): muito acima de um projeto real; corpo maior que isso só serve para travar o servidor. */
+export const MAX_PROJECT_BYTES = 5 * 1024 * 1024;
+
 const NOT_FOUND = () => json(404, { error: "Projeto não encontrado." });
 
 /** Traduz os erros de domínio em respostas HTTP. */
@@ -42,7 +45,7 @@ export function handleSaveProject(req: Request, projectId: string, d: ProjectDep
     const ifMatch = req.headers.get("if-match");
     const expected = ifMatch !== null && /^\d+$/.test(ifMatch) ? Number(ifMatch) : null;
     if (expected === null) return json(428, { error: "Informe a revisão atual no cabeçalho If-Match." });
-    const doc = await readJson(req);
+    const doc = await readJson(req, MAX_PROJECT_BYTES);
     try {
       return json(200, await saveProject(d.pool, s.userId, projectId, doc, expected));
     } catch (err) {

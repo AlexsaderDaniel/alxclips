@@ -4,12 +4,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
+import Financeiro from "../app/admin/financeiro/page";
 import Operacao from "../app/admin/operacao/page";
 import Saude from "../app/admin/saude/page";
 import Usuarios from "../app/admin/usuarios/page";
 
 const db = vi.hoisted(() => ({ pool: null as unknown }));
 vi.mock("../lib/db", () => ({ getPool: () => db.pool }));
+// cada tela confere o admin sozinha; aqui a sessão é de admin, salvo no teste que a nega
+const guard = vi.hoisted(() => ({ require: vi.fn(async (_role?: "admin") => ({})) }));
+vi.mock("../lib/page-session", () => ({ requirePageSession: guard.require }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 let pool: Pool;
@@ -38,6 +42,15 @@ const render = (name: string, el: React.ReactElement) => {
 };
 
 describe("telas unidas do admin", () => {
+  it("cada tela confere o admin ela mesma (o layout sozinho não basta) e não lê nada sem ele", async () => {
+    guard.require.mockClear();
+    for (let i = 0; i < 4; i++) guard.require.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    const none = Promise.resolve({});
+    const out = await Promise.allSettled([Financeiro({ searchParams: none }), Operacao(), Saude(), Usuarios({ searchParams: none })]);
+    expect(out.map((r) => r.status)).toEqual(["rejected", "rejected", "rejected", "rejected"]);
+    expect(guard.require.mock.calls).toEqual([["admin"], ["admin"], ["admin"], ["admin"]]);
+  });
+
   it("Operação mostra o monitor com erro, o corte sem vídeo, o aviso de custo e o limite com botão de excluir", async () => {
     const html = render("operacao", await Operacao());
     for (const t of ["canal_quebrado", "falhou 10 vezes seguidas", "O trecho saiu do buffer", "Avisos de custo", "US$ 2,50", "Excluir", "Pessoa Teste"]) expect(html).toContain(t);

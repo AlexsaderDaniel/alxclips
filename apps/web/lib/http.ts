@@ -16,9 +16,30 @@ export async function guard(fn: () => Promise<Response>): Promise<Response> {
   }
 }
 
-export async function readJson(req: Request): Promise<Record<string, unknown> | null> {
+/** Lê o corpo contando os bytes que chegam (o content-length pode faltar ou mentir); passou de `maxBytes`: lança 413 sem ler o resto. */
+async function readCapped(req: Request, maxBytes: number): Promise<string> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw json(413, { error: "Os dados enviados passam do tamanho máximo." });
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+/** Com `maxBytes`, o corpo é limitado antes de virar objeto (rota que recebe um documento grande); sem ele, como sempre. */
+export async function readJson(req: Request, maxBytes?: number): Promise<Record<string, unknown> | null> {
+  const text = maxBytes === undefined ? null : await readCapped(req, maxBytes);
   try {
-    const v = await req.json();
+    const v = text === null ? await req.json() : JSON.parse(text);
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch {
     return null;

@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type { Queryable } from "@alx/db";
 
 export class InsufficientCreditsError extends Error {
@@ -28,9 +28,12 @@ export async function grant(
   );
 }
 
-/** Cobra créditos. Transação com trava por usuário: saldo nunca fica negativo, mesma chave nunca cobra duas vezes. */
+/**
+ * Cobra créditos. Transação com trava por usuário: saldo nunca fica negativo, mesma chave nunca cobra duas vezes.
+ * Com um cliente já em mãos (fora de transação), cobra nele, sem pedir outra conexão ao pool nem devolver essa.
+ */
 export async function debit(
-  pool: Pool,
+  pool: Pool | PoolClient,
   userId: string,
   amount: number,
   reason: "render" | "tts" | "monitor_overage" | "adjustment",
@@ -38,7 +41,8 @@ export async function debit(
   idemKey: string,
 ): Promise<{ duplicate: boolean }> {
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("amount deve ser inteiro positivo");
-  const client = await pool.connect();
+  const own = "release" in pool ? null : await pool.connect();
+  const client = own ?? (pool as PoolClient);
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [userId]);
@@ -59,7 +63,7 @@ export async function debit(
     await client.query("ROLLBACK").catch(() => undefined);
     throw err;
   } finally {
-    client.release();
+    own?.release();
   }
 }
 

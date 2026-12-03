@@ -5,7 +5,7 @@ import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
 import { InvalidProjectError } from "@alx/project";
 import example from "../../../packages/project/test/fixtures/exemplo-corte.v1.json";
-import { handleDeleteProject, handleGetProject, handleListVersions, handleRenameProject, handleRestoreVersion, handleSaveProject } from "../lib/project-routes";
+import { handleDeleteProject, handleGetProject, handleListVersions, handleRenameProject, handleRestoreVersion, handleSaveProject, MAX_PROJECT_BYTES } from "../lib/project-routes";
 import { listVersions, ProjectNotFoundError, RevisionConflictError, restoreVersion, saveProject } from "../lib/projects";
 import { sealSession, SESSION_COOKIE } from "../lib/session";
 
@@ -139,6 +139,18 @@ describe("rotas", () => {
     expect((await handleSaveProject(await as(a, "http://x/", body(trimmed(p.id, 3200)), { "if-match": "2" }), p.id, d())).status).toBe(422);
     expect((await handleSaveProject(await as(b, "http://x/", body(trimmed(p.id, 30000)), { "if-match": "2" }), p.id, d())).status).toBe(404);
     expect((await handleSaveProject(new Request("http://x/", body({})), p.id, d())).status).toBe(401);
+  });
+
+  it("PUT com corpo acima do teto => 413 sem validar nem gravar; clipes inválidos de menos => 422 com poucos erros", async () => {
+    const a = await seedUser(pool);
+    const p = await seedProject(a);
+    const put = async (body: string) => handleSaveProject(await as(a, "http://x/", { method: "PUT", body }, { "if-match": "1" }), p.id, d());
+    expect((await put(JSON.stringify(docFor(p.id, (x) => (x.ext = { pad: "x".repeat(MAX_PROJECT_BYTES) }))))).status).toBe(413);
+    expect((await pool.query("SELECT revision FROM projects WHERE id = $1", [p.id])).rows[0].revision).toBe(1);
+    // abaixo do teto, mas cheio de clipes inválidos: 422 com poucos erros
+    const res = await put(JSON.stringify(docFor(p.id, (x) => (x.tracks[0].clips = Array.from({ length: 5000 }, () => ({}))))));
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { details: unknown[] }).details.length).toBeLessThanOrEqual(50);
   });
 
   it("GET devolve documento e revisão só ao dono; versões e restauração também", async () => {

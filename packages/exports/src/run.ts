@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { priceOf, recordCost } from "@alx/costs";
 import { refund } from "@alx/credits";
 import type { ExportQuality, Project } from "@alx/project";
@@ -22,7 +22,7 @@ export type WorkerDeps = {
 };
 
 /** Marca o export como falho, encerra o job e devolve os créditos (uma vez só). */
-export async function finalizeExportFailure(pool: Pool, exportId: string, message: string): Promise<void> {
+export async function finalizeExportFailure(pool: Pool | PoolClient, exportId: string, message: string): Promise<void> {
   await pool.query("UPDATE exports SET state = 'failed' WHERE id = $1 AND state <> 'done'", [exportId]);
   await pool.query(
     `UPDATE jobs SET state = 'failed', error = $2, finished_at = COALESCE(finished_at, now())

@@ -58,6 +58,30 @@ describe("validateProject", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors[0]?.code).toBe("schema");
   });
+
+  it("documento enorme de itens inválidos devolve poucos erros, não um por propriedade de cada item", () => {
+    const d = clone();
+    d.tracks[0].clips = Array.from({ length: 5000 }, () => ({}));
+    const r = validateProject(d);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.length).toBeLessThanOrEqual(10);
+  });
+
+  it("erros do documento (fora do schema) também vêm limitados", () => {
+    const d = clone();
+    d.tracks[0].clips = Array.from({ length: 500 }, (_, i) => ({ ...d.tracks[0].clips[0], id: `c${i}`, assetId: "a_nao_existe", startMs: i * 10000 }));
+    const r = validateProject(d);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.length).toBe(50);
+  });
+
+  it("recusa listas acima do teto (maxItems) antes de olhar item por item", () => {
+    const d = clone();
+    d.tracks[0].clips = Array.from({ length: 10001 }, () => ({}));
+    const r = validateProject(d);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.map((e) => e.path)).toEqual(["/tracks/0/clips"]);
+  });
 });
 
 describe("readProject", () => {

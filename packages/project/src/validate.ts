@@ -7,9 +7,12 @@ export type ProjectErrorCode = "schema" | "clip_range" | "clip_overlap" | "asset
 export type ProjectError = { code: ProjectErrorCode; path: string; message: string };
 export type ValidateResult = { ok: true; project: Project } | { ok: false; errors: ProjectError[] };
 
-const ajv = new Ajv2020({ strict: true, allErrors: true });
+// Sem allErrors: o documento vem do navegador, e com allErrors cada item inválido gerava um objeto de erro por propriedade (milhões num corpo grande). Para no primeiro erro.
+const ajv = new Ajv2020({ strict: true });
 addFormats.default(ajv);
 const validateSchema = ajv.compile(schema);
+/** Os erros voltam na resposta 422: nunca mais que isso, por maior que seja o documento. */
+const MAX_ERRORS = 50;
 
 /** Fim do clipe na linha do tempo, em ms. */
 export function clipEndMs(c: Clip): number {
@@ -54,5 +57,5 @@ export function validateProject(doc: unknown): ValidateResult {
       }
     }
   });
-  return errors.length ? { ok: false, errors } : { ok: true, project: p };
+  return errors.length ? { ok: false, errors: errors.slice(0, MAX_ERRORS) } : { ok: true, project: p };
 }

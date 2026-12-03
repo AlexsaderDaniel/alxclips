@@ -1,6 +1,7 @@
 import { AdminHead, AdminPage, Card, Chip, type Tone } from "@/components/admin/ui";
 import { getPool } from "@/lib/db";
 import { checkHealth, healthDeps, type HealthState } from "@/lib/health";
+import { requirePageSession } from "@/lib/page-session";
 import { cn } from "@/lib/cn";
 import { AutoRefresh } from "./auto-refresh";
 
@@ -13,6 +14,7 @@ const STATE: Record<HealthState, { text: string; tone: Tone; dot: string; border
 };
 
 export default async function Saude() {
+  await requirePageSession("admin");
   const checks = await checkHealth(healthDeps(getPool()));
   const bad = checks.filter((c) => c.state !== "ok").length;
   const now = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" });

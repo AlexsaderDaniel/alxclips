@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import pg from "pg";
 import type { Pool } from "pg";
 import { migrate } from "@alx/db";
 import { resetTestDb, seedUser } from "@alx/db/testing";
-import { creditsFor, getBalance, grant, setPlan } from "@alx/credits";
+import { checkPaused, creditsFor, getBalance, grant, setPlan } from "@alx/credits";
 import type { Project } from "@alx/project";
 import { MemoryS3 } from "@alx/storage";
 import example from "../../project/test/fixtures/exemplo-corte.v1.json";
@@ -57,6 +58,42 @@ describe("createExport", () => {
     expect((await pool.query("SELECT count(*)::int n FROM exports")).rows[0].n).toBe(1);
     expect(await getBalance(pool, e.userId)).toBe(100 - creditsFor("render", { seconds: DURATION_S }));
     expect(e.enqueued).toEqual([a.exportId]);
+  });
+
+  // pool pequeno de propósito: se o pedido pedir uma 2ª conexão enquanto segura a da trava, o teste trava (vence o prazo)
+  const smallPool = (max: number) => new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL ?? "postgres://postgres:dev@localhost:5433/alx_test", max });
+  const onSmall = (e: Env, small: Pool, over: Partial<ReturnType<typeof mk>> = {}) => ({ ...e.deps, ...over, pool: small, checkPaused: (o: { userId: string }, db: Parameters<typeof checkPaused>[0]) => checkPaused(db, o) });
+
+  it("o pedido usa uma conexão só do começo ao fim: com pool de 1 conexão cobra, recusa por crédito e trata fila fora do ar", async () => {
+    const small = smallPool(1);
+    try {
+      const ok = await seed();
+      expect(await createExport(onSmall(ok, small), ok.userId, ok.projectId, "9:16")).toMatchObject({ ok: true, duplicate: false });
+      const poor = await seed(0);
+      expect(await createExport(onSmall(poor, small), poor.userId, poor.projectId, "9:16")).toMatchObject({ ok: false, error: "insufficient_credits" });
+      expect((await pool.query("SELECT count(*)::int n FROM exports WHERE user_id = $1", [poor.userId])).rows[0].n).toBe(0);
+      const down = await seed();
+      const broken = onSmall(down, small, { enqueue: async () => { throw new Error("redis fora do ar"); } });
+      expect(await createExport(broken, down.userId, down.projectId, "9:16")).toMatchObject({ ok: false, error: "queue_unavailable" });
+      expect(await getBalance(pool, down.userId)).toBe(100);
+    } finally {
+      await small.end();
+    }
+  });
+
+  it("mais pedidos iguais do que conexões no pool não travam: um export e uma cobrança só", async () => {
+    const e = await seed();
+    const small = smallPool(3);
+    try {
+      const rs = await Promise.all(Array.from({ length: 9 }, () => createExport(onSmall(e, small), e.userId, e.projectId, "9:16")));
+      expect(rs.every((r) => r.ok)).toBe(true);
+      expect(new Set(rs.map((r) => (r.ok ? r.exportId : ""))).size).toBe(1);
+      expect((await pool.query("SELECT count(*)::int n FROM exports")).rows[0].n).toBe(1);
+      expect(await getBalance(pool, e.userId)).toBe(100 - creditsFor("render", { seconds: DURATION_S }));
+      expect(e.enqueued).toHaveLength(1);
+    } finally {
+      await small.end();
+    }
   });
 
   it("estimativa = créditos pela duração e o job guarda a revisão pedida", async () => {

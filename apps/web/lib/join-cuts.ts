@@ -49,12 +49,20 @@ type Part = {
   assetId: string; storageKey: string;
 };
 
-/** Grava a montagem e aprova os cortes numa transação só. */
-async function save(pool: Pool, userId: string, projectId: string, built: Project, parts: Part[]): Promise<void> {
+const NO_SPACE = "Não há espaço no seu plano para as cópias desses cortes. Exclua cortes ou projetos e tente de novo.";
+
+/** Grava a montagem e aprova os cortes numa transação só. Devolve false, sem gravar nada, se já não couber no plano. */
+async function save(pool: Pool, userId: string, projectId: string, built: Project, parts: Part[]): Promise<boolean> {
   const doc = JSON.stringify(built);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // a conferência do espaço e o insert dos assets não podem se intercalar com outra montagem da mesma pessoa
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`storage:${userId}`]);
+    if (parts.reduce((n, p) => n + p.cut.bytes, 0) > storageLeft((await planState(client, userId))!)) {
+      await client.query("ROLLBACK");
+      return false;
+    }
     await client.query("INSERT INTO projects (id, user_id, title, schema_version, revision, doc) VALUES ($1,$2,$3,'1.0.0',1,$4)", [projectId, userId, `Montagem de ${parts.length} cortes`, doc]);
     for (const p of parts) {
       await client.query(
@@ -66,6 +74,7 @@ async function save(pool: Pool, userId: string, projectId: string, built: Projec
     }
     await client.query("INSERT INTO project_versions (project_id, revision, schema_version, doc, created_by_kind) VALUES ($1,1,'1.0.0',$2,'user')", [projectId, doc]);
     await client.query("COMMIT");
+    return true;
   } catch (err) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw err;
@@ -106,7 +115,7 @@ export function handleJoinCuts(req: Request, d: MomentDeps): Promise<Response> {
     const usable = (c: (typeof rows)[number]) => c.alive && (c.state === "pending" || c.state === "approved") && liveTracks(c.doc).action.length > 0;
     if (!cuts.every((c) => usable(c!))) return json(410, { error: "Um dos cortes marcados não está mais disponível. Desmarque e tente de novo." });
     if (cuts.reduce((n, c) => n + c!.bytes, 0) > storageLeft(plan)) {
-      return json(409, { error: "Não há espaço no seu plano para as cópias desses cortes. Exclua cortes ou projetos e tente de novo." });
+      return json(409, { error: NO_SPACE });
     }
 
     // o corte que já está no formato escolhido vai como está; no outro formato, é reenquadrado
@@ -132,6 +141,7 @@ export function handleJoinCuts(req: Request, d: MomentDeps): Promise<Response> {
       written.push(to);
       await d.s3.put(to, body);
     };
+    const undo = () => Promise.all(written.map((key) => d.s3.remove(key).catch(() => undefined)));
     try {
       for (const p of parts) {
         await copy(p.cut.storage_key, p.storageKey);
@@ -140,9 +150,12 @@ export function handleJoinCuts(req: Request, d: MomentDeps): Promise<Response> {
         await copy(thumbKey(p.cut.asset_id), thumbKey(p.assetId)).catch(() => undefined);
       }
       // a conexão do banco só depois das cópias, que podem demorar
-      await save(d.pool, s.userId, projectId, built, parts);
+      if (!(await save(d.pool, s.userId, projectId, built, parts))) {
+        await undo();
+        return json(409, { error: NO_SPACE });
+      }
     } catch (err) {
-      await Promise.all(written.map((key) => d.s3.remove(key).catch(() => undefined)));
+      await undo();
       throw err;
     }
     return json(201, { projectId });

@@ -169,4 +169,27 @@ describe("juntar cortes", () => {
     expect((await join(a, { ids, aspect: "9:16" })).status).toBe(403);
     expect(await count("projects WHERE moment_id IS NULL")).toBe(0);
   });
+
+  it("pedidos simultâneos para os mesmos cortes não passam do espaço do plano", async () => {
+    const a = await seedUser(pool);
+    await pool.query("UPDATE users SET plan_id = 'teste', plan_started_at = now(), plan_ends_at = now() + interval '7 days' WHERE id = $1", [a]);
+    const gb = (await pool.query("SELECT storage_gb FROM plans WHERE id = 'teste'")).rows[0].storage_gb;
+    // os dois cortes ocupam 40% do espaço e cada montagem copia mais 40%: uma cabe, duas não
+    const bytes = Math.floor((gb * GB) / 5);
+    const ids = [(await seedCut(a, { bytes })).momentId, (await seedCut(a, { bytes })).momentId];
+    const antes = s3.keys().length;
+    // cópias lentas: todos os pedidos passam pela conferência antecipada antes de algum gravar
+    const put = s3.put.bind(s3);
+    s3.put = async (key, body) => {
+      await new Promise((r) => setTimeout(r, 25));
+      await put(key, body);
+    };
+    const rs = await Promise.all([1, 2, 3].map(() => join(a, { ids, aspect: "9:16" })));
+    expect(rs.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    expect(rs.filter((r) => r.status === 409).every((r) => /espaço/.test(r.body.error))).toBe(true);
+    expect(await count("projects WHERE moment_id IS NULL")).toBe(1);
+    expect(await count("assets WHERE project_id IN (SELECT id FROM projects WHERE moment_id IS NULL)")).toBe(2);
+    // as cópias dos pedidos barrados saem do armazenamento: ficam só as do que foi gravado (vídeo, cópia leve e miniatura de cada corte)
+    expect(s3.keys()).toHaveLength(antes + 6);
+  });
 });

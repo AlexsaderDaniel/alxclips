@@ -28,9 +28,9 @@ beforeEach(async () => {
   await pool.query("TRUNCATE users CASCADE");
 });
 
-async function connect(userId: string | null, query = "", cookieOverride?: string): Promise<{ ws: WebSocket; msgs: MomentView[]; closed: Promise<number>; opened: Promise<void> }> {
+async function connect(userId: string | null, query = "", cookieOverride?: string, port = rt.port): Promise<{ ws: WebSocket; msgs: MomentView[]; closed: Promise<number>; opened: Promise<void> }> {
   const cookie = cookieOverride ?? (userId ? `${SESSION_COOKIE}=${await sealSession({ userId, role: "user" }, SECRET)}` : undefined);
-  const ws = new WebSocket(`ws://localhost:${rt.port}/ws${query}`, { headers: cookie ? { cookie } : {} });
+  const ws = new WebSocket(`ws://localhost:${port}/ws${query}`, { headers: cookie ? { cookie } : {} });
   const msgs: MomentView[] = [];
   ws.on("message", (d) => {
     const m = JSON.parse(String(d));
@@ -154,5 +154,45 @@ describe("servidor em tempo real", () => {
     await sleep(500);
     expect(c2.msgs.map((m) => m.id)).toEqual(["novo"]);
     c2.ws.close();
+  });
+});
+
+describe("conexão que já está aberta", () => {
+  const sealed = async (userId: string, v?: number, ttlSec?: number) =>
+    `${SESSION_COOKIE}=${await sealSession({ userId, role: "user", ...(v ? { v } : {}) }, SECRET, ttlSec)}`;
+
+  it("troca de senha ou suspensão derruba a conexão aberta; o cookie novo da mesma conta segue recebendo", async () => {
+    const fast = await startRealtime({ pool, redisUrl: REDIS_URL, sessionSecret: SECRET, port: 0, recheckMs: 100 });
+    try {
+      const trocou = await seedUser(pool);
+      const suspensa = await seedUser(pool);
+      const velho = await connect(trocou, "", undefined, fast.port);
+      const susp = await connect(suspensa, "", undefined, fast.port);
+      await Promise.all([velho.opened, susp.opened]);
+      await sleep(200); // o servidor registra a conexão logo depois do "open"
+      await pool.query("UPDATE users SET session_version = 1 WHERE id = $1", [trocou]);
+      await pool.query("UPDATE users SET status = 'suspended' WHERE id = $1", [suspensa]);
+      const novo = await connect(null, "", await sealed(trocou, 1), fast.port);
+      await novo.opened;
+      expect(await velho.closed).toBe(4401);
+      expect(await susp.closed).toBe(4401);
+      await sleep(200);
+      await publishMoment(pub, trocou, view("depois"));
+      await sleep(500);
+      expect(velho.msgs).toEqual([]);
+      expect(novo.msgs.map((m) => m.id)).toEqual(["depois"]);
+      novo.ws.close();
+    } finally {
+      await fast.close();
+    }
+  });
+
+  it("a conexão fecha com 4401 quando o cookie vence", async () => {
+    const a = await seedUser(pool);
+    const c = await connect(null, "", await sealed(a, undefined, 1));
+    await c.opened;
+    const t0 = Date.now();
+    expect(await c.closed).toBe(4401);
+    expect(Date.now() - t0).toBeLessThan(2000); // bem antes da conferência periódica (5 s): quem fecha é o vencimento
   });
 });

@@ -2,6 +2,7 @@ import { failedCuts, formatUsd, jobsOverview, limitsAndPauses, liveMonitors } fr
 import { AdminHead, AdminPage, Card, Chip, DataTable, Td, Tr } from "@/components/admin/ui";
 import { StatusChip, type MonitorStatus } from "@/components/ui/chips";
 import { getPool } from "@/lib/db";
+import { requirePageSession } from "@/lib/page-session";
 import { JsonForm } from "../json-form";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: 
 const H2 = "mt-3 font-display text-[21px] font-bold";
 
 export default async function Operacao() {
+  await requirePageSession("admin");
   const pool = getPool();
   const [monitors, jobs, cuts, { limits, pauses, alerts }] = await Promise.all([liveMonitors(pool), jobsOverview(pool), failedCuts(pool), limitsAndPauses(pool)]);
   return (

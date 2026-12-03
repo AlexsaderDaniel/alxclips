@@ -12,8 +12,8 @@
     "id": { "type": "string", "format": "uuid" },
     "revision": { "type": "integer", "minimum": 1, "description": "Sobe a cada gravação; usado no salvamento otimista." },
     "format": { "$ref": "#/$defs/format" },
-    "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
-    "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+    "assets": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/asset" } },
+    "tracks": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/track" } },
     "meta": { "$ref": "#/$defs/projectMeta" },
     "ext": { "type": "object", "description": "Campos de extensão preservados por qualquer leitor." }
   },
@@ -82,6 +82,7 @@
         "locked": { "type": "boolean" },
         "clips": {
           "type": "array",
+          "maxItems": 10000,
           "items": {
             "oneOf": [
               { "$ref": "#/$defs/mediaClip" },
@@ -191,6 +192,7 @@
         "style": { "$ref": "#/$defs/textStyle" },
         "cues": {
           "type": "array",
+          "maxItems": 10000,
           "items": {
             "type": "object",
             "required": ["startMs", "endMs", "text"],
@@ -201,6 +203,7 @@
               "text": { "type": "string", "maxLength": 300 },
               "words": {
                 "type": "array",
+                "maxItems": 1000,
                 "items": {
                   "type": "object",
                   "required": ["text", "startMs", "endMs"],

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatBrl, formatUsd, limitsAndPauses, microUsdToBrlMinor, monthOverview, payablesByProvider, recurringCostsOfMonth } from "@alx/admin";
 import { AdminHead, AdminPage, Card, Chip, DataTable, FX_NOTE, KpiCard, Td, Tr, type Tone } from "@/components/admin/ui";
 import { getPool } from "@/lib/db";
+import { requirePageSession } from "@/lib/page-session";
 import { currentMonth, lastMonths, monthLabel, monthShort, shiftMonth } from "../month";
 import { Despesas } from "./despesas";
 import { MonthsChart } from "./months-chart";
@@ -19,6 +20,7 @@ function delta(cur: number, prev: number, upIsGood: boolean): { text: string; to
 const arrow = "flex h-9 w-9 items-center justify-center rounded-[10px] border border-line-2 text-lg font-bold text-text-2 hover:bg-surface-3 hover:text-text";
 
 export default async function Financeiro({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  await requirePageSession("admin");
   const month = currentMonth((await searchParams).mes);
   const isCurrent = month === currentMonth();
   const pool = getPool();

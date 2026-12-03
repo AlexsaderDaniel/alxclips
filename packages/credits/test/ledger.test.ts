@@ -33,6 +33,20 @@ describe("créditos", () => {
     expect(await getBalance(pool, u)).toBe(70);
   });
 
+  it("debit com um cliente em mãos cobra nele, sem devolvê-lo ao pool, e ele segue usável depois de uma falha", async () => {
+    const u = await seedUser(pool);
+    await grant(pool, u, 10, "admin_grant", `g:${u}`);
+    const c = await pool.connect();
+    try {
+      await debit(c, u, 4, "render", ref(), `d:${u}`);
+      await expect(debit(c, u, 7, "render", ref(), `e:${u}`)).rejects.toThrow(InsufficientCreditsError);
+      expect((await c.query("SELECT 1 AS x")).rows[0].x).toBe(1);
+    } finally {
+      c.release(); // lança se o debit já o tivesse devolvido
+    }
+    expect(await getBalance(pool, u)).toBe(6);
+  });
+
   it("grant repetido com a mesma chave não soma duas vezes", async () => {
     const u = await seedUser(pool);
     await grant(pool, u, 50, "plan_grant", `g:${u}`);
